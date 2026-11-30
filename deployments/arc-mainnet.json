@@ -174,7 +174,41 @@
       "minStake": 500000,
       "tx": "0xd3be90b2796542b47d9b3c5563b80ac68ad057410e943ec6cb261a77ba427602",
       "block": 28496772
+    },
+    {
+      "id": 12,
+      "name": "ETH/BTC 1h",
+      "coin": "ethbtc",
+      "kind": "ratio",
+      "round": 3600,
+      "offset": 50,
+      "feed": "0xcfa995124bad86aCd262518EE292De25E49A5A61",
+      "minStake": 500000,
+      "tx": "0x23b523092e4f6ab187cf42de23d5b407bd1bf881193e15d616757744b7181bf9",
+      "block": 33846804,
+      "commit": "d65ee505c03d53465738e7a38ae7bf77f0cf2fb9"
     }
   ],
-  "deployedAt": "2026-10-29T15:22:31.913Z"
+  "deployedAt": "2026-10-29T15:22:31.913Z",
+  "ratio": {
+    "guards": {
+      "ethbtc": {
+        "address": "0x29c1Dd513338dc4D19c53b72Da00ad6d0a636888",
+        "tx": "0x4b5d441a4d1a92c88ed7fbb2066c26a7bde4bd1dd7b2a8090b9a348dd14a9d4a",
+        "block": 33846778,
+        "top": "0x50FCDD99D6762D1C170DC6A9111db944AEE6D364",
+        "bottom": "0xa109B535C70C8Be9995be64Bb6751AcDB27e03De",
+        "commit": "d65ee505c03d53465738e7a38ae7bf77f0cf2fb9"
+      }
+    },
+    "feeds": {
+      "ethbtc": {
+        "address": "0xcfa995124bad86aCd262518EE292De25E49A5A61",
+        "tx": "0x0968f1e60fdd2252b9dd393b4f9c63c4f9ff305e8732d8cbaeebb349e359cf29",
+        "block": 33846787,
+        "commit": "d65ee505c03d53465738e7a38ae7bf77f0cf2fb9"
+      }
+    },
+    "deployedAt": "2026-11-30T01:36:27.000Z"
+  }
 }
