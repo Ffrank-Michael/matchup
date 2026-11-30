@@ -15,7 +15,7 @@ import { INK, Tile } from "./tile";
 import { usePlayer } from "@/onchain/usePlayer";
 import { GOOGLE_STATUS_TEXT } from "@/lib/circle-calls";
 import { THIN_MARKET_NOTE, usesThinMarket } from "@/lib/price-rule";
-import { doesBetter, localClock, ONE_HOUR_ROUND, RATIO_TIE_LINE, roundRunsLine, roundWindow, ratioSidesLine } from "@/lib/coin-vs-coin";
+import { doesBetter, HOW_PRICES_WORK, localClock, ONE_HOUR_ROUND, RATIO_PRICES_ANCHOR, RATIO_PRICES_LINE, RATIO_TIE_LINE, roundRunsLine, roundWindow, ratioSidesLine } from "@/lib/coin-vs-coin";
 import { useHydrated } from "@/lib/use-hydrated";
 
 export type Side = "UP" | "DOWN";
@@ -390,7 +390,15 @@ export function YourCall({
         </div>
       ) : null}
 
-      {market.kind === "ratio" ? <RatioNotice market={market} /> : null}
+      {/* Coin vs Coin: one short line on where the prices come from, linking to the full paragraph on How it works */}
+      {ratio ? (
+        <p data-testid="ratio-prices-line" className="mt-4 text-center text-[11px] leading-snug opacity-80">
+          {RATIO_PRICES_LINE}{" "}
+          <Link href={`/how-it-works#${RATIO_PRICES_ANCHOR}`} className="font-semibold underline underline-offset-2">
+            {HOW_PRICES_WORK}
+          </Link>
+        </p>
+      ) : null}
       {usesThinMarket(market.key) ? <ThinMarketNotice /> : null}
 
       {/* the rule, in one line */}
@@ -404,30 +412,11 @@ export function YourCall({
   );
 }
 
-/**
- * Coin vs coin, said plainly next to the buttons: what wins, and that the prices are relayed (the trust the market rests on).
- * The same words are on the How it works page.
- */
 /** SOL markets (SOL/USD and SOL vs BTC): the price is a single trade from a thin market (docs/RUNBOOK.md, "Known limits"). */
 function ThinMarketNotice() {
   return (
     <p role="note" data-testid="thin-market-note" className="mt-4 rounded-2xl border-2 px-3.5 py-3 text-[12px] leading-snug" style={{ borderColor: "color-mix(in oklch, black 30%, transparent)" }}>
       {THIN_MARKET_NOTE}
     </p>
-  );
-}
-
-function RatioNotice({ market }: { market: Market }) {
-  const [a, b] = market.pair.split("/");
-  return (
-    <div role="note" className="mt-4 rounded-2xl border-2 px-3.5 py-3 text-[12px] leading-snug" style={{ borderColor: "color-mix(in oklch, black 30%, transparent)" }}>
-      {/* what wins is said once, under the buttons (ratioSidesLine); this note is only about the trust the market rests on */}
-      <p>
-        <span className="font-semibold">The prices are relayed.</span> Our runner works out the {a}/{b} ratio from Bitfinex trades and
-        pushes it to the chain. The contract only checks it is within 2.5% of Chainlink&apos;s own ratio, and a typical hour moves far
-        less than that, so you are trusting the runner to push the real ratio. Each pushed ratio is public on the chain, but the two
-        Bitfinex trades behind it are kept only in the runner&apos;s own log, so you cannot check them yourself yet.
-      </p>
-    </div>
   );
 }

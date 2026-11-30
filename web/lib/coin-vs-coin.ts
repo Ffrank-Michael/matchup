@@ -11,6 +11,36 @@ export const COIN_VS_COIN_HEADING = "Coin vs Coin";
 /** Shown smaller next to the Coin vs Coin heading. */
 export const COIN_VS_COIN_ROUNDS = "1 hour rounds";
 
+// Where a Coin vs Coin price comes from (audit part 2, P2-13: say what really happens, and never that a price can be checked
+// against Bitfinex, because the trades behind it are not published). The call panel has one short line that links to the
+// paragraph on How it works.
+
+/** The call panel's one line for a Coin vs Coin market, followed by a link (HOW_PRICES_WORK) to the paragraph below. */
+export const RATIO_PRICES_LINE = "Prices are relayed from Bitfinex.";
+export const HOW_PRICES_WORK = "How prices work";
+/** The anchor of that paragraph on How it works: /how-it-works#coin-vs-coin-prices */
+export const RATIO_PRICES_ANCHOR = "coin-vs-coin-prices";
+export const PRICES_SOURCE_HEADING = "Where the prices come from";
+/** How far a price may be from Chainlink's own before the check turns it away (the relay's limit, 250 basis points). */
+export const RATIO_CHECK_LIMIT = "2.5%";
+
+/**
+ * The How it works paragraph, in plain words. `pairs` are the live Coin vs Coin pairs as [first coin, second coin]:
+ * "the ETH to BTC price", or "the ETH to BTC and SOL to BTC prices".
+ */
+export function ratioPricesParagraph(pairs: readonly (readonly [string, string])[]): string {
+  const names = pairs.map(([a, b]) => `${a} to ${b}`);
+  const what = names.length > 1 ? `the ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} prices` : `the ${names[0]} price`;
+  const it = names.length > 1 ? "them" : "it";
+  return [
+    `For ${COIN_VS_COIN_HEADING}, Matchup's price runner works out ${what} from live Bitfinex trades and sends ${it} to the Arc chain at the start and at the end of each round.`,
+    `A Chainlink check turns away any price that is more than ${RATIO_CHECK_LIMIT} away from Chainlink's own number.`,
+    "Inside that limit the runner picks the price, so players rely on Matchup to send it fairly.",
+    "Every price sent is public on the chain.",
+    "The trades behind each price are kept in Matchup's own log for now.",
+  ].join(" ");
+}
+
 /** The link back to the home page from How it works, Privacy and Terms. */
 export const BACK_HOME = "Back to Matchup";
 

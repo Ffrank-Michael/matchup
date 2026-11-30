@@ -5,7 +5,7 @@ import type * as React from "react";
 
 import { ContractNote } from "@/components/kairo/contract-note";
 import { AGENTS } from "@/lib/agents";
-import { BACK_HOME, COIN_VS_COIN_HEADING, doesBetter, pickMarketLine } from "@/lib/coin-vs-coin";
+import { BACK_HOME, COIN_VS_COIN_HEADING, doesBetter, pickMarketLine, PRICES_SOURCE_HEADING, RATIO_PRICES_ANCHOR, ratioPricesParagraph } from "@/lib/coin-vs-coin";
 import { LIVE_MATCHUPS } from "@/lib/markets";
 
 export const metadata: Metadata = {
@@ -140,14 +140,13 @@ export default function HowItWorks() {
               ETH wins, even though both coins rose.
             </li>
           </ul>
-          <div role="note" className="mt-3 rounded-2xl border border-border bg-card px-4 py-3 text-[15px] leading-relaxed text-muted-foreground">
-            <span className="font-semibold text-foreground">The prices are relayed.</span> Our runner reads the two coins on
-            Bitfinex, divides them and pushes the ratio to the contract. The contract only accepts a ratio within 2.5% of the
-            ratio of Chainlink&apos;s own prices, and a typical hour moves much less than that (about 0.2%). So the check stops a
-            broken or far-off price, but it does not stop our runner from choosing the result: you are trusting it to push the
-            real ratio. Each pushed ratio is public on the chain, but the two Bitfinex trades it was worked out from are kept only
-            in the runner&apos;s own log, so for now you cannot check a ratio against Bitfinex yourself.
-          </div>
+          {/* where the prices come from: the call panel's "How prices work" link lands here (#coin-vs-coin-prices) */}
+          <section id={RATIO_PRICES_ANCHOR} role="note" className="mt-4 scroll-mt-4 rounded-2xl border border-border bg-card px-4 py-3">
+            <h3 className="text-[15px] font-semibold text-foreground">{PRICES_SOURCE_HEADING}</h3>
+            <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">
+              {ratioPricesParagraph(LIVE_MATCHUPS.map((p) => [p.a, p.b] as const))}
+            </p>
+          </section>
         </>
       ) : null}
 

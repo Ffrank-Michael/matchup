@@ -1,17 +1,57 @@
 // node --test lib/ratio-notice.test.ts
-// The coin-vs-coin trust text must say what really happens (audit part 2, P2-13): the ratio is on chain, the two trades are not
-// published, so nobody may be told they can check a push against Bitfinex.
+// The Coin vs Coin trust text must say what really happens (audit part 2, P2-13): the price is on chain, the trades behind it are
+// not published, so nobody may be told they can check a price against Bitfinex. The call panel has one short line that links to
+// the full paragraph on How it works; the paragraph says the runner picks the price inside the Chainlink limit and the trades are
+// kept in Matchup's own log.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
-const read = (...p: string[]) => fs.readFileSync(path.resolve(import.meta.dirname, "..", ...p), "utf8");
+import {
+  HOW_PRICES_WORK, PRICES_SOURCE_HEADING, RATIO_CHECK_LIMIT, RATIO_PRICES_ANCHOR, RATIO_PRICES_LINE, ratioPricesParagraph,
+} from "./coin-vs-coin.ts";
 
-test("no page claims a ratio push can be checked against Bitfinex", () => {
-  for (const f of [["components", "kairo", "your-call.tsx"], ["app", "how-it-works", "page.tsx"]]) {
-    const text = read(...f).replace(/\s+/g, " ");
-    assert.doesNotMatch(text, /can be checked against Bitfinex/, f.join("/"));
-    assert.match(text, /kept only in the runner&apos;s own log/, f.join("/"));
+const read = (...p: string[]) => fs.readFileSync(path.resolve(import.meta.dirname, "..", ...p), "utf8");
+const panel = read("components", "kairo", "your-call.tsx");
+const howItWorks = read("app", "how-it-works", "page.tsx");
+const ETH_BTC = ratioPricesParagraph([["ETH", "BTC"]]);
+
+test("no page claims a price can be checked against Bitfinex", () => {
+  for (const [name, text] of [["your-call", panel], ["how-it-works", howItWorks], ["paragraph", ETH_BTC]] as const) {
+    const flat = text.replace(/\s+/g, " ");
+    assert.doesNotMatch(flat, /can be checked against Bitfinex/, name);
+    assert.doesNotMatch(flat, /(you|players) can check/i, name);
+  }
+});
+
+test("the How it works paragraph: the agreed meaning, in plain words", () => {
+  assert.equal(
+    ETH_BTC,
+    "For Coin vs Coin, Matchup's price runner works out the ETH to BTC price from live Bitfinex trades and sends it to the Arc chain at the start and at the end of each round. A Chainlink check turns away any price that is more than 2.5% away from Chainlink's own number. Inside that limit the runner picks the price, so players rely on Matchup to send it fairly. Every price sent is public on the chain. The trades behind each price are kept in Matchup's own log for now.",
+  );
+  assert.equal(RATIO_CHECK_LIMIT, "2.5%"); // the relay's limit, 250 basis points (docs/RATIO_MAINNET_CHECKLIST.md)
+  assert.match(ratioPricesParagraph([["ETH", "BTC"], ["SOL", "BTC"]]), /works out the ETH to BTC and SOL to BTC prices from live Bitfinex trades and sends them/);
+  // plain words: no em dashes and none of the technical terms
+  for (const s of [ETH_BTC, RATIO_PRICES_LINE, HOW_PRICES_WORK, PRICES_SOURCE_HEADING]) {
+    assert.doesNotMatch(s, /—/);
+    assert.doesNotMatch(s, /\b(band|pusher|ratio)\b/i);
+  }
+  assert.equal(PRICES_SOURCE_HEADING, "Where the prices come from");
+  assert.ok(howItWorks.includes("{PRICES_SOURCE_HEADING}"));
+  assert.ok(howItWorks.includes("ratioPricesParagraph(LIVE_MATCHUPS.map((p) => [p.a, p.b] as const))"));
+  assert.ok(howItWorks.includes("id={RATIO_PRICES_ANCHOR}"));
+});
+
+test("the call panel: one short line linking to that paragraph, and the old long note is gone", () => {
+  assert.equal(RATIO_PRICES_LINE, "Prices are relayed from Bitfinex.");
+  assert.equal(HOW_PRICES_WORK, "How prices work");
+  assert.equal(RATIO_PRICES_ANCHOR, "coin-vs-coin-prices");
+  assert.ok(panel.includes("{RATIO_PRICES_LINE}"));
+  assert.ok(panel.includes("href={`/how-it-works#${RATIO_PRICES_ANCHOR}`}"));
+  assert.ok(panel.includes("{HOW_PRICES_WORK}"));
+  for (const old of ["RatioNotice", "kept only in the runner", "push the real ratio", "pushes it to the chain"]) {
+    assert.ok(!panel.includes(old), `panel still has: ${old}`);
+    assert.ok(!howItWorks.includes(old), `How it works still has: ${old}`);
   }
 });

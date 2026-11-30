@@ -20,8 +20,8 @@ What gets deployed (the same pieces as the testnet rehearsal, ETH vs BTC only):
 ## Before (decisions and reviews)
 
 - [ ] **Trust is accepted and said plainly.** A 2.5% band against a typical 1-hour ratio move of about 0.2% (median, measured
-      17–24 Nov 2026) means the runner can choose the result of almost any round. The call panel and How it works say so
-      (`RatioNotice` in `web/components/kairo/your-call.tsx`, "Coin vs coin" in `web/app/how-it-works/page.tsx`). Owner decision: go ahead or not.
+      17–24 Nov 2026) means the runner can choose the result of almost any round. How it works says so ("Where the prices come from" in the Coin vs Coin section of
+      `web/app/how-it-works/page.tsx`, words in `web/lib/coin-vs-coin.ts`); the call panel links to it ("How prices work"). Owner decision: go ahead or not.
 - [ ] **Review of `contracts/RatioGuard.sol`** (Arc Studio audit or a second reviewer). It is small, has no owner and no
       storage beyond immutables, but every push depends on it. Part 1 is in `docs/AUDIT_RATIO_PART1.md`; the guard was changed
       after it (version 2: per-leg age limit, decimals checked on every read, expected leg labels), so a review must cover version 2.
