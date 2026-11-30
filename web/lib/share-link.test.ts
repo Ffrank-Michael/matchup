@@ -37,6 +37,8 @@ test("the call panel says plainly what the link did", () => {
   assert.equal(sharedNote(s, 0, 42), null); // the visitor picked another market
   assert.equal(sharedNote(s, 3, null), null); // rounds not read yet
   assert.equal(sharedNote(null, 3, 42), null);
+  // coin vs coin: the choice is a coin, not UP or DOWN
+  assert.equal(sharedNote(s, 3, 42, "ETH or BTC"), "You opened a shared round. Pick ETH or BTC and an amount. Nothing is called until you confirm.");
   for (const t of [SHARED_OPEN_TEXT, SHARED_CLOSED_TEXT, SHARED_LATER_TEXT]) {
     assert.doesNotMatch(t, /—/);
     assert.doesNotMatch(t, /\b(bet|wager|odds)\b/i);

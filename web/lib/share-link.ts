@@ -28,13 +28,18 @@ export function readShare(search: string, markets: readonly MarketLike[]): Share
   return { marketId, key: m.key, roundSeconds: m.roundSeconds, roundIndex };
 }
 
-export const SHARED_OPEN_TEXT = "You opened a shared round. Pick UP or DOWN and an amount. Nothing is called until you confirm.";
+/** The open-round note; `pick` is what to choose between: "UP or DOWN", or for coin vs coin "ETH or BTC". */
+export const sharedOpenText = (pick: string) => `You opened a shared round. Pick ${pick} and an amount. Nothing is called until you confirm.`;
+export const SHARED_OPEN_TEXT = sharedOpenText("UP or DOWN");
 export const SHARED_CLOSED_TEXT = "The shared round has closed. This is the round you can call now.";
 export const SHARED_LATER_TEXT = "The shared round is not open yet. This is the round you can call now.";
 
-/** The note on the call panel for a shared link, or null (no link, the market is not the one shown, or rounds not read yet). */
-export function sharedNote(shared: Shared | null, shownMarketId: number, nextRound: number | null): string | null {
+/**
+ * The note on the call panel for a shared link, or null (no link, the market is not the one shown, or rounds not read yet).
+ * pick: the two choices in words, "UP or DOWN" unless the market is coin vs coin ("ETH or BTC").
+ */
+export function sharedNote(shared: Shared | null, shownMarketId: number, nextRound: number | null, pick = "UP or DOWN"): string | null {
   if (!shared || shared.marketId !== shownMarketId || nextRound === null) return null;
-  if (shared.roundIndex === nextRound) return SHARED_OPEN_TEXT;
+  if (shared.roundIndex === nextRound) return sharedOpenText(pick);
   return shared.roundIndex < nextRound ? SHARED_CLOSED_TEXT : SHARED_LATER_TEXT;
 }
