@@ -1,6 +1,7 @@
 import { waitingLine, type Waiting } from "@/lib/hot-round";
 import { formatPrice, type Market } from "@/lib/markets";
 import { HOUR, type Point } from "@/lib/price-feed";
+import { CARD_TITLE } from "@/lib/text-styles";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,7 +33,7 @@ function Sparkline({ points, nowMs, className }: { points: Point[]; nowMs: numbe
   );
 }
 
-function ChartIcon() {
+export function ChartIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M3 3v18h18" />
@@ -42,7 +43,7 @@ function ChartIcon() {
 }
 
 /** The flame on a round card whose calls are waiting on one side only */
-function FlameIcon() {
+export function FlameIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
       <path d="M12 2c.6 3.2-1 5.1-2.6 7C7.8 10.8 6 12.8 6 15.5A6 6 0 0 0 18 15.5c0-2.4-1.2-4.3-2.4-5.6-.2 1.5-.9 2.6-2 3.1.4-3.4-.4-7.6-1.6-11Z" />
@@ -98,7 +99,7 @@ export function MarketCard({
         )}
       >
         <span className="flex items-baseline gap-2">
-          <span className="text-[13px] font-semibold tracking-tight lg:text-[15px]">{market.label}</span>
+          <span className={CARD_TITLE}>{market.label}</span>
           <span className="hidden text-[12px] text-muted-foreground lg:inline">{market.pair}</span>
           {waiting ? (
             <span

@@ -5,6 +5,7 @@ import type * as React from "react";
 
 import { ContractNote } from "@/components/kairo/contract-note";
 import { AGENTS } from "@/lib/agents";
+import { BACK_HOME, COIN_VS_COIN_HEADING, doesBetter, pickMarketLine } from "@/lib/coin-vs-coin";
 import { LIVE_MATCHUPS } from "@/lib/markets";
 
 export const metadata: Metadata = {
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
 const STEPS: ReadonlyArray<{ title: string; body: React.ReactNode }> = [
   {
     title: "Pick a market.",
-    body: "BTC, ETH or SOL. Each round lasts 5 minutes, 10 minutes, 30 minutes or 1 hour.",
+    body: pickMarketLine(LIVE_MATCHUPS.map((p) => `${p.a} vs ${p.b}`)),
   },
   {
     title: "Make a call.",
@@ -79,7 +80,7 @@ export default function HowItWorks() {
           href="/"
           className="shrink-0 whitespace-nowrap rounded-full border border-border px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Back to markets
+          {BACK_HOME}
         </Link>
       </header>
 
@@ -113,12 +114,12 @@ export default function HowItWorks() {
       {LIVE_MATCHUPS.length ? (
         <>
           <h2 id="coin-vs-coin" className="mt-10 scroll-mt-4 text-[22px] font-bold tracking-[-0.02em]">
-            Coin vs coin
+            {COIN_VS_COIN_HEADING}
           </h2>
           <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
             {LIVE_MATCHUPS.map((p) => `${p.a} vs ${p.b}`).join(" and ")}: which coin does better over the hour? Rounds last 1
-            hour. You call <span className="font-semibold text-foreground">{LIVE_MATCHUPS[0].a} wins</span> or{" "}
-            <span className="font-semibold text-foreground">{LIVE_MATCHUPS[0].b} wins</span>. Only the % move counts: if both coins
+            hour. You call <span className="font-semibold text-foreground">{doesBetter(LIVE_MATCHUPS[0].a)}</span> or{" "}
+            <span className="font-semibold text-foreground">{doesBetter(LIVE_MATCHUPS[0].b)}</span>. Only the % move counts: if both coins
             go up, the one that went up more wins; if both go down, the one that fell less wins.
           </p>
           <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-[15px] leading-relaxed text-muted-foreground">

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type * as React from "react";
 
+import { BACK_HOME } from "@/lib/coin-vs-coin";
+
 /** Where players can write to Matchup. Fill this in before going live; until it holds an "@" it is shown as plain text. */
 export const CONTACT_EMAIL = "playmatchupxyz@gmail.com";
 
@@ -30,7 +32,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
           href="/"
           className="shrink-0 whitespace-nowrap rounded-full border border-border px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Back to markets
+          {BACK_HOME}
         </Link>
       </header>
 

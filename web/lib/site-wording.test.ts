@@ -6,7 +6,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { LIVE_PRICE_NOTE, LIVE_PRICE_SHORT, MONEY_AND_PRICES_NOTE, PERMISSION_NOTE, PERMISSION_USDC } from "./price-rule.ts";
+import {
+  AHEAD_TAG, BACK_HOME, COIN_VS_COIN_HEADING, COIN_VS_COIN_ROUNDS, doesBetter, formatChange, hourChange, lead, leadLine, localClock, pickWords,
+  ONE_HOUR_ROUND, OVER_LAST_HOUR, pickMarketLine, RATIO_TIE_LINE, ratioSidesLine, roundRunsLine, roundWindow, UP_OR_DOWN_HEADING,
+} from "./coin-vs-coin.ts";
+import { CAPTION, CARD_TITLE, HEADING, SECTION_HEADING, SECTION_NOTE } from "./text-styles.ts";
 
+const has = (src: string, text: string) => assert.ok(src.includes(text), `missing: ${text}`);
 const read = (...p: string[]) => fs.readFileSync(path.resolve(import.meta.dirname, "..", ...p), "utf8");
 const howItWorks = read("app", "how-it-works", "page.tsx");
 const home = read("components", "kairo", "kairo-home.tsx");
@@ -53,6 +59,151 @@ test("the one-time permission: the agreed wording, from one shared file, on How 
   assert.match(makeCall, /export const APPROVAL_NOTICE = PERMISSION_NOTE;/);
   assert.match(makeCall, /export const DEFAULT_APPROVAL_USDC = PERMISSION_USDC;/);
   assert.match(read("components", "kairo", "your-call.tsx"), /\{APPROVAL_NOTICE\}/);
+});
+
+// The home page has two sections, "Up or Down" and "Coin vs Coin", with the same heading style. A Coin vs Coin market is a
+// head-to-head card (the two coins' last-hour changes, no ratio), and the call panel names the coin that does better.
+// All the words come from lib/coin-vs-coin.ts, the text styles from lib/text-styles.ts.
+const section = read("components", "kairo", "market-section.tsx");
+const card = read("components", "kairo", "market-card.tsx");
+const matchup = read("components", "kairo", "matchup-card.tsx");
+const panel = read("components", "kairo", "your-call.tsx");
+const legal = read("components", "kairo", "legal-page.tsx");
+
+test("home page: two sections, Up or Down and Coin vs Coin (with 1 hour rounds), in one big section heading style", () => {
+  assert.equal(UP_OR_DOWN_HEADING, "Up or Down");
+  assert.equal(COIN_VS_COIN_HEADING, "Coin vs Coin");
+  assert.equal(COIN_VS_COIN_ROUNDS, "1 hour rounds");
+  has(home, 'heading={UP_OR_DOWN_HEADING}');
+  has(home, 'heading={COIN_VS_COIN_HEADING} note={COIN_VS_COIN_ROUNDS}');
+  has(section, "className={SECTION_HEADING}");
+  has(section, "className={SECTION_NOTE}");
+  // about 22 px on a phone and 26 px on a laptop, medium weight; the note smaller and lighter
+  has(SECTION_HEADING, "text-[22px]");
+  has(SECTION_HEADING, "lg:text-[26px]");
+  has(SECTION_HEADING, "font-medium");
+  has(SECTION_NOTE, "font-normal");
+  has(SECTION_NOTE, "text-muted-foreground");
+  has(read("components", "kairo", "tile.tsx"), "cn(HEADING"); // Your call, Live calls, Your calls, leaderboard
+  has(read("components", "kairo", "agent-strip.tsx"), "cn(HEADING"); // Who's calling?
+  for (const s of [SECTION_HEADING, SECTION_NOTE, HEADING, CARD_TITLE, CAPTION]) assert.doesNotMatch(s, /(^| )(lg:)?p[xl]-/); // no side padding
+});
+
+test("the logo shows its focus ring for the keyboard only, and there is space under the header", () => {
+  has(home, "outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2");
+  assert.doesNotMatch(home, /aria-label="Matchup, home"[\s\S]{0,80}className="[^"]*(^|\s)(focus:|ring-2)/);
+  has(home, "mb-7 flex flex-nowrap items-center justify-between gap-3 lg:mb-9");
+});
+
+test("the old names and lines are gone from the site", () => {
+  const files = [home, section, card, matchup, panel, howItWorks, legal, read("lib", "coin-vs-coin.ts")];
+  for (const src of files) {
+    for (const old of ["Price markets", "Pick BTC, ETH or SOL", "Tap a market, then make your call", "Back to markets", "Rises when", "1 BTC ="]) {
+      assert.ok(!src.includes(old), `still says: ${old}`);
+    }
+    assert.doesNotMatch(src, />\s*Markets\s*</); // no "Markets" heading
+  }
+  assert.ok(!home.includes("MarketsSection") && !home.includes("MarketGroup"));
+  has(howItWorks, "{BACK_HOME}");
+  has(legal, "{BACK_HOME}");
+  assert.equal(BACK_HOME, "Back to Matchup");
+});
+
+test("How it works names the two sections and the Coin vs Coin buttons", () => {
+  assert.equal(
+    pickMarketLine(["ETH vs BTC"]),
+    "Up or Down: BTC, ETH or SOL, in rounds of 5 minutes, 10 minutes, 30 minutes or 1 hour. Coin vs Coin: ETH vs BTC, in 1 hour rounds.",
+  );
+  assert.equal(pickMarketLine([]), "Up or Down: BTC, ETH or SOL, in rounds of 5 minutes, 10 minutes, 30 minutes or 1 hour.");
+  has(howItWorks, "pickMarketLine(");
+  has(howItWorks, "{COIN_VS_COIN_HEADING}");
+  has(howItWorks, "{doesBetter(LIVE_MATCHUPS[0].a)}");
+});
+
+test("price cards are back to name, price, line and 'last hour'", () => {
+  has(card, "className={CARD_TITLE}");
+  has(card, '"last hour"');
+  has(card, "<Sparkline ");
+  has(card, 'data-testid="hot-flame"');
+});
+
+test("face-off card: two panels with the last-hour change, a vs circle, an Ahead tag, one line; no title, bar, ratio or badge", () => {
+  assert.equal(hourChange([[0, 100], [1, 101]]), 1.0000000000000009);
+  assert.equal(hourChange([[0, 100]]), null);
+  assert.equal(hourChange(null), null);
+  assert.equal(formatChange(0.4249), "+0.42%");
+  assert.equal(formatChange(-0.18), "−0.18%");
+  assert.equal(formatChange(0.001), "0.00%");
+  assert.equal(leadLine("ETH", "BTC", 0.18, 0.61), "BTC leads by 0.43% over the last hour");
+  assert.equal(leadLine("ETH", "BTC", 0.42, 0.18), "ETH leads by 0.24% over the last hour");
+  assert.equal(leadLine("ETH", "BTC", 0.3, 0.3), "Level over the last hour");
+  assert.deepEqual(lead("ETH", "BTC", 0.3, 0.3), { leader: null, gap: "0.00%" }); // level: no Ahead tag
+  assert.deepEqual(lead("ETH", "BTC", -0.5, 0.1), { leader: "BTC", gap: "0.60%" });
+  assert.equal(AHEAD_TAG, "Ahead");
+  assert.equal(OVER_LAST_HOUR, "over the last hour");
+  has(home, "pointsA={pointsOf(p.a)}"); // the same last-hour data as the cards' lines
+  has(home, "pointsB={pointsOf(p.b)}");
+  has(matchup, "{AHEAD_TAG}");
+  has(matchup, "leads by <span className=\"font-semibold text-up\">{gap}</span> {OVER_LAST_HOUR}"); // the gap in lime
+  has(matchup, "`Level ${OVER_LAST_HOUR}`");
+  has(matchup, '"border-up bg-up/10"'); // the leader's panel: lime outline and faint tint
+  has(matchup, 'behind && "opacity-50"'); // the other one dimmed
+  has(matchup, "text-foreground tabular-nums"); // the numbers stay white
+  assert.ok(!/text-(up|down)\b[^"]*tabular/.test(matchup), "numbers never green or red");
+  has(matchup, ">\n              vs\n");
+  has(matchup, '"unavailable"');
+  assert.ok(!matchup.includes("lead-bar"), "no bar");
+  assert.ok(!matchup.includes("{market.label}"), "no ETH vs BTC title inside the card");
+  assert.ok(!/>\s*last hour\s*</.test(matchup), "'last hour' only in the line under the panels");
+  has(matchup, 'data-testid="hot-flame"'); // the flame stays
+  has(matchup, "shadow-[0_0_28px_-6px_var(--color-up)]"); // the selected glow, as on the coin cards
+  assert.ok(!/coin vs coin/i.test(matchup.replace(/^\s*(\/\/|\/?\*).*$/gm, "")), "no COIN VS COIN badge on the card");
+  assert.ok(!matchup.includes("formatRatio") && !matchup.includes("formatPrice"), "no ratio number on the card");
+  assert.ok(!panel.includes("ratio-call-badge"), "no badge on the call panel either");
+});
+
+test("call panel: 1 hour round pill, 'ETH does better' / 'BTC does better', what each side means and the tie rule", () => {
+  assert.equal(ONE_HOUR_ROUND, "1 hour round");
+  assert.equal(doesBetter("ETH"), "ETH does better");
+  assert.equal(ratioSidesLine("ETH", "BTC"), "ETH does better: ETH gains more, or loses less, than BTC. BTC does better: the other way round.");
+  assert.equal(RATIO_TIE_LINE, "If they end equal, everyone is refunded.");
+  has(panel, "{ONE_HOUR_ROUND}");
+  has(panel, 'doesBetter(ratio[s === "UP" ? 0 : 1])');
+  has(panel, "ratioSidesLine(ratio[0], ratio[1])} {RATIO_TIE_LINE}");
+  assert.ok(!panel.includes("line={"), "no sentence under Your call");
+});
+
+test("agents' picks use the market's side names: 'ETH does better' / 'BTC does better' on Coin vs Coin, UP / DOWN elsewhere", () => {
+  assert.deepEqual(pickWords({ kind: "ratio", pair: "ETH/BTC" }), { UP: "ETH does better", DOWN: "BTC does better" });
+  assert.equal(pickWords({ kind: "coin", pair: "BTC/USD" }), null);
+  const pill = read("components", "kairo", "call-pill.tsx");
+  has(pill, "{words[call]}");
+  has(pill, '{call === "UP" ? "▲" : "▼"}'); // price markets keep the arrow and UP / DOWN
+  has(read("components", "kairo", "agent-strip.tsx"), "words={pickWords}");
+  has(read("components", "kairo", "agent-leaderboard.tsx"), "words={pickWords}");
+  has(home, "const sideWords = pickWords(market);");
+  assert.equal((home.match(/pickWords=\{sideWords\}/g) ?? []).length, 2); // the strip and the leaderboard
+});
+
+test("call panel: when the round being called runs, in local time, from the contract's next round, after hydration only", () => {
+  assert.equal(roundRunsLine("4:01 PM", "5:01 PM"), "Round runs 4:01 PM to 5:01 PM, result right after");
+  // BTC/USD 5m: lock offset 0, 300 s rounds; round 5 starts at 1500 and ends at 1800
+  assert.deepEqual(roundWindow({ lockOffset: 0, roundSeconds: 300 }, 5), { start: 1500, end: 1800 });
+  // ETH/BTC 1h: offset 50 s, 3600 s rounds
+  assert.deepEqual(roundWindow({ lockOffset: 50, roundSeconds: 3600 }, 498902), { start: 1796047250, end: 1796050850 });
+  // the same rule as the Live calls list: lock = round * roundSeconds + lockOffset
+  has(read("components", "kairo", "live-calls.tsx"), "const lock = roundIndex * market.roundSeconds + market.lockOffset;");
+  has(panel, "hydrated && chain ? roundWindow(market, chain.nextRound) : null");
+  has(panel, "roundRunsLine(localClock(roundTimes.start), localClock(roundTimes.end))");
+  assert.match(localClock(0), /\d/);
+});
+
+test("no em dashes in the section and Coin vs Coin wording", () => {
+  for (const s of [
+    UP_OR_DOWN_HEADING, COIN_VS_COIN_HEADING, COIN_VS_COIN_ROUNDS, ONE_HOUR_ROUND, BACK_HOME, RATIO_TIE_LINE,
+    doesBetter("ETH"), ratioSidesLine("ETH", "BTC"), leadLine("ETH", "BTC", 0.42, 0.18), pickMarketLine(["ETH vs BTC"]),
+    AHEAD_TAG, OVER_LAST_HOUR, roundRunsLine("4:01 PM", "5:01 PM"),
+  ]) assert.doesNotMatch(s, /—/);
 });
 
 test("no text says Matchup itself takes the money or has access to it", () => {

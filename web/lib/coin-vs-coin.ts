@@ -1,0 +1,100 @@
+// The words the home page, the call panel and How it works use for the two kinds of market, in one place so they stay the same
+// everywhere and the wording test (lib/site-wording.test.ts) can check them. Plain language, no em dashes.
+//
+// "Up or Down": BTC, ETH, SOL. Will the price be higher or lower at the end of the round?
+// "Coin vs Coin": ETH vs BTC. Which coin does better over the hour? On the chain it is an UP/DOWN market whose price is one
+// coin's USD price divided by the other's (lib/ratio.ts), but the page talks about the two coins, not the ratio.
+
+/** The two sections of the home page (and of How it works). */
+export const UP_OR_DOWN_HEADING = "Up or Down";
+export const COIN_VS_COIN_HEADING = "Coin vs Coin";
+/** Shown smaller next to the Coin vs Coin heading. */
+export const COIN_VS_COIN_ROUNDS = "1 hour rounds";
+
+/** The link back to the home page from How it works, Privacy and Terms. */
+export const BACK_HOME = "Back to Matchup";
+
+/**
+ * How it works, step 1 ("Pick a market."): the two kinds, by their section names. `pairs` are the live Coin vs Coin markets
+ * ("ETH vs BTC"); with none, only Up or Down is named.
+ */
+export function pickMarketLine(pairs: readonly string[]): string {
+  const upOrDown = `${UP_OR_DOWN_HEADING}: BTC, ETH or SOL, in rounds of 5 minutes, 10 minutes, 30 minutes or 1 hour.`;
+  return pairs.length ? `${upOrDown} ${COIN_VS_COIN_HEADING}: ${pairs.join(" or ")}, in ${COIN_VS_COIN_ROUNDS}.` : upOrDown;
+}
+
+/** The call panel's only time frame for a Coin vs Coin market, in place of the time frame buttons. */
+export const ONE_HOUR_ROUND = "1 hour round";
+
+/** A button on the call panel: "ETH does better". */
+export const doesBetter = (coin: string) => `${coin} does better`;
+
+/**
+ * How an agent's pick is written for a market, in the same words as the call panel's buttons: for Coin vs Coin
+ * { UP: "ETH does better", DOWN: "BTC does better" } (UP is the first coin on the chain); null for an Up or Down market,
+ * which keeps UP and DOWN.
+ */
+export function pickWords(market: { kind: string; pair: string }): { UP: string; DOWN: string } | null {
+  if (market.kind !== "ratio") return null;
+  const [a, b] = market.pair.split("/");
+  return { UP: doesBetter(a), DOWN: doesBetter(b) };
+}
+
+/** The explanation under the two buttons: what each side means, then the tie rule (the contract refunds equal prices). */
+export const ratioSidesLine = (a: string, b: string) => `${a} does better: ${a} gains more, or loses less, than ${b}. ${b} does better: the other way round.`;
+export const RATIO_TIE_LINE = "If they end equal, everyone is refunded.";
+
+/** A price change in percent, from the first to the last point of the hour: 0.42 means +0.42%. Null without two prices. */
+export function hourChange(points: readonly (readonly [number, number])[] | null): number | null {
+  if (!points || points.length < 2) return null;
+  const first = points[0][1];
+  const last = points[points.length - 1][1];
+  if (!(first > 0) || !(last > 0)) return null;
+  return (last / first - 1) * 100;
+}
+
+/** "+0.42%", "−0.18%", "0.00%": two decimals, with the sign. */
+export function formatChange(pct: number): string {
+  const r = Math.round(pct * 100) / 100;
+  if (r === 0) return "0.00%";
+  return `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(2)}%`;
+}
+
+/** The tag on the panel of the coin that is ahead. */
+export const AHEAD_TAG = "Ahead";
+
+/** The end of the line under the panels: the changes are over the last hour. */
+export const OVER_LAST_HOUR = "over the last hour";
+
+/**
+ * Who leads, for the line under the two panels: the leader and the gap ("0.43%", the difference of the two moves rounded to
+ * two decimals), or leader null when they are level.
+ */
+export function lead(a: string, b: string, changeA: number, changeB: number): { leader: string | null; gap: string } {
+  const gap = Math.round((changeA - changeB) * 100) / 100;
+  return { leader: gap === 0 ? null : gap > 0 ? a : b, gap: `${Math.abs(gap).toFixed(2)}%` };
+}
+
+/** The same line as plain text: "BTC leads by 0.43% over the last hour", or "Level over the last hour". */
+export function leadLine(a: string, b: string, changeA: number, changeB: number): string {
+  const { leader, gap } = lead(a, b, changeA, changeB);
+  return leader ? `${leader} leads by ${gap} ${OVER_LAST_HOUR}` : `Level ${OVER_LAST_HOUR}`;
+}
+
+/**
+ * The call panel's line under the countdown: when the round being called runs, in the visitor's own clock, e.g.
+ * "Round runs 4:01 PM to 5:01 PM, result right after". `start` and `end` are already written as local times.
+ */
+export const roundRunsLine = (start: string, end: string) => `Round runs ${start} to ${end}, result right after`;
+
+/**
+ * The start and end (unix seconds) of round `round` of a market: it starts at its lock, lockOffset + round * roundSeconds
+ * (docs/RULES.md rule 2, the same rule as the contract and the Live calls list), and ends one round length later.
+ */
+export function roundWindow(market: { lockOffset: number; roundSeconds: number }, round: number): { start: number; end: number } {
+  const start = market.lockOffset + round * market.roundSeconds;
+  return { start, end: start + market.roundSeconds };
+}
+
+/** A unix time as the visitor's local clock time ("4:01 PM" or "16:01", as their device writes times). */
+export const localClock = (unixSec: number) => new Date(unixSec * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });

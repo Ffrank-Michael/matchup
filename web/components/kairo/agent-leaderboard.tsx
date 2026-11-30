@@ -46,12 +46,15 @@ export function AgentCard({
   on,
   onToggle,
   compact,
+  pickWords = null,
 }: {
   agent: Agent;
   live?: AgentLive;
   on: boolean;
   onToggle: () => void;
   compact?: boolean;
+  /** The market's own names for the sides (Coin vs Coin: "ETH does better" / "BTC does better"); null keeps UP and DOWN */
+  pickWords?: { UP: string; DOWN: string } | null;
 }) {
   const call = live?.call ?? null;
   const last5 = live?.last5;
@@ -87,7 +90,7 @@ export function AgentCard({
 
       {/* the current call */}
       <div className={compact ? "mt-3" : "mt-4"}>
-        <CallPill call={call} skipped={live?.skipped} />
+        <CallPill call={call} skipped={live?.skipped} words={pickWords} />
         <CallSource info={live} />
         <AgentReason agent={agent} info={live} />
       </div>
@@ -186,6 +189,7 @@ export function AgentLeaderboard({
   backing,
   onBack,
   live = {},
+  pickWords = null,
   index,
   className,
 }: {
@@ -193,6 +197,8 @@ export function AgentLeaderboard({
   onBack: (key: AgentKey | null) => void;
   /** What the contract says about each agent; empty until it is live */
   live?: Partial<Record<AgentKey, AgentLive>>;
+  /** The selected market's names for the sides (Coin vs Coin: "ETH does better" / "BTC does better"); null keeps UP and DOWN */
+  pickWords?: { UP: string; DOWN: string } | null;
   index: number;
   className?: string;
 }) {
@@ -200,7 +206,7 @@ export function AgentLeaderboard({
     <Tile
       title="Agent leaderboard"
       index={index}
-      className={cn("p-4 sm:p-5", className)}
+      className={className}
     >
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {AGENTS.map((agent) => (
@@ -210,6 +216,7 @@ export function AgentLeaderboard({
               live={live[agent.key]}
               on={backing === agent.key}
               onToggle={() => onBack(backing === agent.key ? null : agent.key)}
+              pickWords={pickWords}
             />
           </li>
         ))}

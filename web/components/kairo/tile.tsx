@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { HEADING } from "@/lib/text-styles";
 import { cn } from "@/lib/utils";
 
 // The Web3 Bento tile look: 26px rounded card, quiet title, rise-in animation (see globals.css).
@@ -51,7 +52,7 @@ export function Tile({
       style={{ animationDelay: `${index * 70}ms`, ...(accent ? { color: INK } : null) }}
     >
       <header className="mb-4 flex items-center justify-between gap-3">
-        <h2 className={cn("text-[13px] font-medium", accent ? "font-semibold opacity-75" : "text-muted-foreground")}>{title}</h2>
+        <h2 className={cn(HEADING, "min-w-0")}>{title}</h2>
         {action}
       </header>
       {children ?? <NotLive onAccent={accent} className="flex-1" />}

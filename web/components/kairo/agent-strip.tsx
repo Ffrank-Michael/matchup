@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { AGENTS, type AgentKey, type AgentLive } from "@/lib/agents";
+import { HEADING } from "@/lib/text-styles";
 import { cn } from "@/lib/utils";
 
 import { AgentAvatar } from "./agent-avatar";
@@ -18,11 +19,14 @@ export function AgentStrip({
   backing,
   onBack,
   live = {},
+  pickWords = null,
   className,
 }: {
   backing: AgentKey | null;
   onBack: (key: AgentKey | null) => void;
   live?: Partial<Record<AgentKey, AgentLive>>;
+  /** The market's own names for the sides (Coin vs Coin: "ETH does better" / "BTC does better"); null keeps UP and DOWN */
+  pickWords?: { UP: string; DOWN: string } | null;
   className?: string;
 }) {
   const [open, setOpen] = React.useState<AgentKey | null>(null);
@@ -31,8 +35,8 @@ export function AgentStrip({
   const on = agent !== null && backing === agent.key;
 
   return (
-    <section aria-label="Agents" className={cn("rounded-[26px] border border-border bg-card p-3 sm:p-4", className)}>
-      <h2 className="px-1 pb-2 text-[13px] font-medium text-muted-foreground">Who&apos;s calling?</h2>
+    <section aria-label="Agents" className={cn("rounded-[26px] border border-border bg-card p-5", className)}>
+      <h2 className={cn(HEADING, "mb-4")}>Who&apos;s calling?</h2>
       <ul className="grid grid-cols-4 gap-1">
         {AGENTS.map((a) => {
           const selected = open === a.key;
@@ -68,7 +72,7 @@ export function AgentStrip({
             {agent.name} <span className="font-medium" style={{ color: agent.colour }}>· {agent.tagline}</span>
           </p>
           <div className="mt-3">
-            <CallPill call={info?.call ?? null} skipped={info?.skipped} />
+            <CallPill call={info?.call ?? null} skipped={info?.skipped} words={pickWords} />
             <CallSource info={info} />
           </div>
           <AgentReason agent={agent} info={info} />

@@ -15,6 +15,8 @@ import { INK, Tile } from "./tile";
 import { usePlayer } from "@/onchain/usePlayer";
 import { GOOGLE_STATUS_TEXT } from "@/lib/circle-calls";
 import { THIN_MARKET_NOTE, usesThinMarket } from "@/lib/price-rule";
+import { doesBetter, localClock, ONE_HOUR_ROUND, RATIO_TIE_LINE, roundRunsLine, roundWindow, ratioSidesLine } from "@/lib/coin-vs-coin";
+import { useHydrated } from "@/lib/use-hydrated";
 
 export type Side = "UP" | "DOWN";
 
@@ -96,6 +98,9 @@ export function YourCall({
   index: number;
   className?: string;
 }) {
+  const ratio = market.kind === "ratio" ? (market.pair.split("/") as [string, string]) : null; // ["ETH", "BTC"]
+  const hydrated = useHydrated();
+  const roundTimes = hydrated && chain ? roundWindow(market, chain.nextRound) : null;
   const parsed = amount === "" || amount === "." ? null : Number(amount);
   const minStake = chain ? Number(chain.minStake) / 1e6 : 0.1; // the market's own minimum, read from the contract
   const tooSmall = parsed !== null && parsed < minStake;
@@ -137,7 +142,9 @@ export function YourCall({
       : backing && !side
         ? `Waiting for ${backing.name}`
         : !side
-        ? `Pick ${market.sides.UP} or ${market.sides.DOWN}`
+        ? ratio
+          ? `Pick ${ratio[0]} or ${ratio[1]}`
+          : `Pick ${market.sides.UP} or ${market.sides.DOWN}`
         : amountRaw === null || parsed === null
           ? "Enter an amount"
           : !connected
@@ -151,14 +158,14 @@ export function YourCall({
                       <span className="hidden sm:inline">{`Back ${backing.name} · ${market.sides[side]} on ${market.label} · ${frameWords(market.roundSeconds)} · ${dollars(parsed)}`}</span>
                     </>
                   )
-                : market.kind === "ratio"
-                  ? `Call ${market.sides[side]} · ${market.label} · ${frameWords(market.roundSeconds)} · ${dollars(parsed)}`
+                : ratio
+                  ? `Call ${doesBetter(ratio[side === "UP" ? 0 : 1])} · ${market.label} · ${frameWords(market.roundSeconds)} · ${dollars(parsed)}`
                   : `Call ${side} on ${market.key} · ${frameWords(market.roundSeconds)} · ${dollars(parsed)}`;
 
   return (
     <Tile
       id="your-call"
-      title={`Your call · ${market.kind === "ratio" ? market.label : market.pair}`}
+      title={`Your call · ${ratio ? market.label : market.pair}`}
       accent
       action={
         <span className="rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider" style={{ borderColor: "color-mix(in oklch, black 35%, transparent)" }}>
@@ -166,7 +173,7 @@ export function YourCall({
         </span>
       }
       index={index}
-      className={cn("p-4 sm:p-6", className)}
+      className={className}
     >
       {sharedNote ? (
         <p data-testid="shared-note" className="mb-3 rounded-2xl px-3 py-2 text-[12px] font-semibold leading-snug" style={{ background: "color-mix(in oklch, black 12%, transparent)" }}>
@@ -184,6 +191,14 @@ export function YourCall({
           <p className="mt-1 text-[12px] font-medium opacity-75">Calling for the next round closes in</p>
         </div>
       </div>
+      {/* When the round being called runs, in the visitor's own clock. From the contract's next round (the same round the countdown
+        counts down to): it starts at its lock (docs/RULES.md rule 2: lockOffset + round * roundLength) and ends one round length
+        later. Only in the browser after hydration (the server knows neither the round nor the visitor's time zone). */}
+      {roundTimes ? (
+        <p data-testid="round-runs" className="mt-2 text-[12px] font-semibold leading-snug">
+          {roundRunsLine(localClock(roundTimes.start), localClock(roundTimes.end))}
+        </p>
+      ) : null}
 
       {backing ? (
         <div className="mt-4">
@@ -198,7 +213,16 @@ export function YourCall({
         </div>
       ) : null}
 
-      {/* time frame: one row */}
+      {/* time frame: one row of buttons; a Coin vs Coin market has only 1-hour rounds, so it shows that as one pill instead */}
+      {ratio ? (
+        <span
+          data-testid="one-hour-round"
+          className="mt-4 inline-flex self-start rounded-full px-3.5 py-1.5 text-[13px] font-bold leading-none"
+          style={{ background: INK, color: "var(--color-up)" }}
+        >
+          {ONE_HOUR_ROUND}
+        </span>
+      ) : (
       <div role="group" aria-label="Time frame" className="mt-4">
         <p className="mb-1.5 text-[12px] font-semibold opacity-75">Time frame</p>
         <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${frames.length}, minmax(0, 1fr))` }}>
@@ -219,13 +243,14 @@ export function YourCall({
           })}
         </div>
       </div>
+      )}
 
       {/* UP / DOWN (coin vs coin: "ETH wins" / "BTC wins", which are UP / DOWN on the chain) */}
       <div role="group" aria-label="Your call" className="mt-4 grid grid-cols-2 gap-3">
         {(
           [
-            ["UP", market.kind === "ratio" ? `${market.sides.UP.replace(" wins", "")} does better` : "Higher than start price", "var(--color-up)"],
-            ["DOWN", market.kind === "ratio" ? `${market.sides.DOWN.replace(" wins", "")} does better` : "Lower than start price", "var(--color-down)"],
+            ["UP", "Higher than start price", "var(--color-up)"],
+            ["DOWN", "Lower than start price", "var(--color-down)"],
           ] as const
         ).map(([s, hint, colour]) => {
           const on = side === s;
@@ -241,15 +266,31 @@ export function YourCall({
               className="flex h-[88px] flex-col items-center justify-center gap-0.5 rounded-2xl border-2 text-[26px] font-bold tracking-[-0.02em] transition-[background-color,transform] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 motion-reduce:transition-none"
               style={on ? { background: INK, borderColor: INK, color: colour } : { background: "color-mix(in oklch, white 28%, transparent)", borderColor: "color-mix(in oklch, black 20%, transparent)", color: INK }}
             >
-              <span aria-hidden className="text-[20px] leading-none">
-                {s === "UP" ? "▲" : "▼"}
-              </span>
-              <span className={market.kind === "ratio" ? "text-[20px] sm:text-[22px]" : undefined}>{market.sides[s]}</span>
-              <span className="text-[11px] font-medium opacity-70">{hint}</span>
+              {ratio ? (
+                // coin vs coin: the coin, big, then "does better" (no arrow: neither coin has to go up)
+                <>
+                  <span className="sr-only">{doesBetter(ratio[s === "UP" ? 0 : 1])}</span>
+                  <span aria-hidden className="text-[28px] leading-none">{ratio[s === "UP" ? 0 : 1]}</span>
+                  <span aria-hidden className="text-[15px] font-semibold leading-tight">does better</span>
+                </>
+              ) : (
+                <>
+                  <span aria-hidden className="text-[20px] leading-none">
+                    {s === "UP" ? "▲" : "▼"}
+                  </span>
+                  <span>{market.sides[s]}</span>
+                  <span className="text-[11px] font-medium opacity-70">{hint}</span>
+                </>
+              )}
             </button>
           );
         })}
       </div>
+      {ratio ? (
+        <p data-testid="ratio-sides-line" className="mt-2 text-[12px] font-medium leading-snug opacity-80">
+          {ratioSidesLine(ratio[0], ratio[1])} {RATIO_TIE_LINE}
+        </p>
+      ) : null}
 
       {/* amount */}
       <div className="mt-5">
@@ -296,7 +337,10 @@ export function YourCall({
       {chain ? (
         <div className="mt-5 rounded-2xl px-3.5 py-3 text-[13px] leading-snug" style={{ background: "color-mix(in oklch, black 10%, transparent)" }}>
           <p className="font-mono font-semibold tabular-nums">
-            ▲ {market.sides.UP} {usdc(chain.upTotal)} · ▼ {market.sides.DOWN} {usdc(chain.downTotal)}
+            {/* Coin vs Coin: the coins' names, as on the buttons (no arrows: neither coin has to go up) */}
+            {ratio
+              ? `${ratio[0]} ${usdc(chain.upTotal)} · ${ratio[1]} ${usdc(chain.downTotal)}`
+              : <>▲ {market.sides.UP} {usdc(chain.upTotal)} · ▼ {market.sides.DOWN} {usdc(chain.downTotal)}</>}
           </p>
           <p className="mt-1.5">
             {estimate?.kind === "refund" ? (
@@ -377,10 +421,8 @@ function RatioNotice({ market }: { market: Market }) {
   const [a, b] = market.pair.split("/");
   return (
     <div role="note" className="mt-4 rounded-2xl border-2 px-3.5 py-3 text-[12px] leading-snug" style={{ borderColor: "color-mix(in oklch, black 30%, transparent)" }}>
-      <p className="font-semibold">
-        {a} wins if {a}&apos;s % move over the hour beats {b}&apos;s. Both can go up or down: only which one does better counts.
-      </p>
-      <p className="mt-1.5">
+      {/* what wins is said once, under the buttons (ratioSidesLine); this note is only about the trust the market rests on */}
+      <p>
         <span className="font-semibold">The prices are relayed.</span> Our runner works out the {a}/{b} ratio from Bitfinex trades and
         pushes it to the chain. The contract only checks it is within 2.5% of Chainlink&apos;s own ratio, and a typical hour moves far
         less than that, so you are trusting the runner to push the real ratio. Each pushed ratio is public on the chain, but the two

@@ -16,7 +16,9 @@ import {
   secondsToNextLock,
   type MarketKey,
 } from "@/lib/markets";
+import { COIN_VS_COIN_HEADING, COIN_VS_COIN_ROUNDS, pickWords, UP_OR_DOWN_HEADING } from "@/lib/coin-vs-coin";
 import { waitingSide } from "@/lib/hot-round";
+import { MatchupRow } from "@/lib/matchup-row";
 import { readShare, sharedNote, type Shared } from "@/lib/share-link";
 import { hourPoints, lastPrice, usePriceFeed } from "@/lib/price-feed";
 import { LIVE_PRICE_SHORT } from "@/lib/price-rule";
@@ -42,6 +44,8 @@ import { ChartSheet } from "./chart-sheet";
 import { LiveCalls } from "./live-calls";
 import { LivePill } from "./live-pill";
 import { MarketCard } from "./market-card";
+import { MarketSection } from "./market-section";
+import { MatchupCard } from "./matchup-card";
 import { PhoneMenu } from "./phone-menu";
 import { RoundCardProvider } from "./round-card";
 import { WalletButton } from "./wallet-button";
@@ -107,6 +111,7 @@ export function KairoHome() {
   const nowMs = now === null ? null : now * 1000;
   // The selected coin + time frame is ONE market on the chain; the timer, call panel and live calls follow it.
   const market = marketFor(selected, frame);
+  const sideWords = pickWords(market); // the agents' picks in the call panel's words on Coin vs Coin ("ETH does better"), else null
   // Everything about rounds and money comes from the contract (read every few seconds); null until it has been read.
   const { markets: chainMarkets } = useMarkets();
   const { roundsByMarket } = useAllRounds(chainMarkets);
@@ -132,7 +137,7 @@ export function KairoHome() {
   // The three AI agents' one-sentence reasons for that open round (or that the AI could not decide), from the runner's notes.
   const openRound = selectedChain?.nextRound ?? null;
   // what a share link did, for the call panel (null when the page was not opened from one)
-  const shareNote = sharedNote(shared, market.id, openRound);
+  const shareNote = sharedNote(shared, market.id, openRound, market.kind === "ratio" ? market.pair.replace("/", " or ") : undefined);
   const notes = useAgentNotes(market.id, openRound === null ? [] : [openRound]);
   // The guide calls: every agent's call on every round, made whether or not anyone plays (no money, nothing on chain).
   const guide = useGuideCalls(market.id, openRound);
@@ -187,11 +192,11 @@ export function KairoHome() {
     <RoundCardProvider roundsByMarket={roundsByMarket} nowSec={now} me={me}>
       <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col px-4 py-4 sm:px-8 sm:py-8">
         {/* Top bar */}
-        <header className="kairo-rise relative z-20 mb-2 flex flex-nowrap items-center justify-between gap-3 px-1">
+        <header className="kairo-rise relative z-20 mb-7 flex flex-nowrap items-center justify-between gap-3 lg:mb-9">
           <Link
             href="/"
             aria-label="Matchup, home"
-            className="flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex items-center rounded-md outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring" // the ring only for keyboard focus; no grey box on a phone tap
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/matchup-logo.svg" alt="Matchup" width={154} height={40} className="h-10 w-auto max-w-none sm:h-12" />
@@ -208,13 +213,11 @@ export function KairoHome() {
           </div>
         </header>
 
-        <div className="flex flex-col gap-3">
-          {/* 1. One card per coin (name, live price, last hour): all three in ONE row, also on a phone. Tapping one picks that market in the call panel. */}
-          <div
-            role="group"
-            aria-label="Markets"
-            className="grid grid-cols-3 gap-2 lg:gap-3"
-          >
+        <div className="flex flex-col gap-6 lg:gap-8">
+          {/* 1. Up or Down: one card per coin (name, live price, last hour), all three in ONE row, also on a phone.
+            Tapping a card picks that market in the call panel. */}
+          <MarketSection id="up-or-down" heading={UP_OR_DOWN_HEADING}>
+          <div className="grid grid-cols-3 gap-2 lg:gap-3">
             {COINS.map((c, i) => {
               const m = marketFor(c.key, frame);
               return (
@@ -234,23 +237,24 @@ export function KairoHome() {
               );
             })}
           </div>
+          </MarketSection>
 
-          {/* 1b. Coin vs coin (ETH vs BTC, SOL vs BTC): only when the deployment has such markets. 1-hour rounds only. */}
+          {/* 2. Coin vs Coin (ETH vs BTC; only when the deployment has such markets, 1-hour rounds only): one head-to-head card
+            per pair. On a laptop the cards share a row (1 full width, 2 halves, 3 thirds, then a new row); on a phone each is full
+            width (lib/matchup-row.ts). The two coins' last-hour changes come from their own last-hour points (the coin cards' lines). */}
           {LIVE_MATCHUPS.length ? (
-            <div role="group" aria-label="Coin vs coin markets" className="flex flex-col gap-1.5">
-              <p className="px-1 text-[12px] font-semibold text-muted-foreground">
-                Coin vs coin · which coin does better over the hour · prices relayed from Bitfinex
-              </p>
-              <div className="grid grid-cols-2 gap-2 lg:gap-3">
+            <MarketSection id="coin-vs-coin" heading={COIN_VS_COIN_HEADING} note={COIN_VS_COIN_ROUNDS}>
+              <MatchupRow pairs={LIVE_MATCHUPS.length}>
                 {LIVE_MATCHUPS.map((p, i) => {
                   const m = marketFor(p.key, frame);
                   return (
-                    <MarketCard
+                    <MatchupCard
                       key={p.key}
                       market={m}
-                      price={priceOf(p.key)}
-                      points={pointsOf(p.key)}
-                      nowMs={nowMs}
+                      a={p.a}
+                      b={p.b}
+                      pointsA={pointsOf(p.a)}
+                      pointsB={pointsOf(p.b)}
                       feedFailed={feedFailed}
                       selected={p.key === selected}
                       onSelect={() => setSelected(p.key)}
@@ -260,12 +264,12 @@ export function KairoHome() {
                     />
                   );
                 })}
-              </div>
-            </div>
+              </MatchupRow>
+            </MarketSection>
           ) : null}
 
           {/* 2 to 6. The same tiles on phone and laptop, only arranged differently.
-            Phone: one column in this order: agents, your call, live calls, your calls, leaderboard (the order classes).
+            Phone: one column in this order: your call, agents, live calls, your calls, leaderboard (the order classes).
             Laptop: two independent columns, each from the top at its natural height (nothing stretches, nothing sticks):
             [agents, live calls, your calls | your call, leaderboard].
             The wrapper is "contents" on a phone, so its tiles take part in the one-column order. */}
@@ -275,7 +279,8 @@ export function KairoHome() {
                 backing={backing}
                 onBack={backAgent}
                 live={agentLive}
-                className="order-1 lg:order-none"
+                pickWords={sideWords}
+                className="order-2 lg:order-none"
               />
               <LiveCalls
                 market={market}
@@ -335,12 +340,13 @@ export function KairoHome() {
               }
               sharedNote={shareNote}
               index={5}
-              className="order-2 lg:order-none"
+              className="order-1 lg:order-none"
             />
             <AgentLeaderboard
               backing={backing}
               onBack={backAgent}
               live={agentLive}
+              pickWords={sideWords}
               index={8}
               className="order-5 lg:order-none"
             />
