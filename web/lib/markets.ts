@@ -20,16 +20,26 @@ export const COINS = [
  * "BTC wins". Only shown when the deployment has such a market (1-hour rounds only).
  */
 export const MATCHUPS = [
-  { key: "ETHBTC", pair: "ETH/BTC", a: "ETH", b: "BTC" },
-  { key: "SOLBTC", pair: "SOL/BTC", a: "SOL", b: "BTC" },
+  { key: "ETHBTC", pair: "ETH/BTC", a: "ETH", b: "BTC", multiExchange: false },
+  { key: "SOLBTC", pair: "SOL/BTC", a: "SOL", b: "BTC", multiExchange: false },
+  // planned (SOL vs HYPE): its prices come from several exchanges (the runner's multi-exchange rule), not Bitfinex alone. Shown only
+  // once the deployment file has the market, like every pair here.
+  { key: "SOLHYPE", pair: "SOL/HYPE", a: "SOL", b: "HYPE", multiExchange: true },
 ] as const;
+
+/**
+ * Coins that are only one side of a coin-vs-coin pair: no Up or Down market of their own (HYPE, in SOL vs HYPE). The site still
+ * needs their live price and last hour for the head-to-head card; lib/price-feed.ts subscribes to them only while a live pair uses them.
+ */
+export const LEG_COINS = [{ key: "HYPE", pair: "HYPE/USD" }] as const;
 
 export type CoinKey = (typeof COINS)[number]["key"];
 export type MatchupKey = (typeof MATCHUPS)[number]["key"];
-export type MarketKey = CoinKey | MatchupKey;
+export type LegKey = (typeof LEG_COINS)[number]["key"];
+export type MarketKey = CoinKey | MatchupKey | LegKey;
 
-/** Every key that can have a live price: the three coins, then the coin-vs-coin pairs. */
-export const ALL_KEYS: readonly MarketKey[] = [...COINS.map((c) => c.key), ...MATCHUPS.map((m) => m.key)];
+/** Every key that can have a live price: the three coins, the coin-vs-coin pairs, then the leg-only coins. */
+export const ALL_KEYS: readonly MarketKey[] = [...COINS.map((c) => c.key), ...MATCHUPS.map((m) => m.key), ...LEG_COINS.map((c) => c.key)];
 
 export const isMatchupKey = (key: MarketKey): key is MatchupKey => MATCHUPS.some((m) => m.key === key);
 export const matchupOf = (key: MarketKey) => MATCHUPS.find((m) => m.key === key) ?? null;

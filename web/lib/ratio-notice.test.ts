@@ -9,7 +9,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 import {
-  HOW_PRICES_WORK, PRICES_SOURCE_HEADING, RATIO_CHECK_LIMIT, RATIO_PRICES_ANCHOR, RATIO_PRICES_LINE, ratioPricesParagraph,
+  HOW_PRICES_WORK, MULTI_EXCHANGE_RULE, multiExchangeNote, PRICES_SOURCE_HEADING, RATIO_CHECK_LIMIT, RATIO_PRICES_ANCHOR, RATIO_PRICES_LINE,
+  RATIO_PRICES_LINE_MULTI, ratioPricesLine, ratioPricesParagraph,
 } from "./coin-vs-coin.ts";
 
 const read = (...p: string[]) => fs.readFileSync(path.resolve(import.meta.dirname, "..", ...p), "utf8");
@@ -39,7 +40,7 @@ test("the How it works paragraph: the agreed meaning, in plain words", () => {
   }
   assert.equal(PRICES_SOURCE_HEADING, "Where the prices come from");
   assert.ok(howItWorks.includes("{PRICES_SOURCE_HEADING}"));
-  assert.ok(howItWorks.includes("ratioPricesParagraph(LIVE_MATCHUPS.map((p) => [p.a, p.b] as const))"));
+  assert.ok(howItWorks.includes("ratioPricesParagraph(LIVE_MATCHUPS.map((p) => [p.a, p.b, p.multiExchange] as const))"));
   assert.ok(howItWorks.includes("id={RATIO_PRICES_ANCHOR}"));
 });
 
@@ -47,11 +48,38 @@ test("the call panel: one short line linking to that paragraph, and the old long
   assert.equal(RATIO_PRICES_LINE, "Prices are relayed from Bitfinex.");
   assert.equal(HOW_PRICES_WORK, "How prices work");
   assert.equal(RATIO_PRICES_ANCHOR, "coin-vs-coin-prices");
-  assert.ok(panel.includes("{RATIO_PRICES_LINE}"));
+  assert.ok(panel.includes("{ratioPricesLine(!!matchupOf(market.key)?.multiExchange)}"));
   assert.ok(panel.includes("href={`/how-it-works#${RATIO_PRICES_ANCHOR}`}"));
   assert.ok(panel.includes("{HOW_PRICES_WORK}"));
   for (const old of ["RatioNotice", "kept only in the runner", "push the real ratio", "pushes it to the chain"]) {
     assert.ok(!panel.includes(old), `panel still has: ${old}`);
     assert.ok(!howItWorks.includes(old), `How it works still has: ${old}`);
+  }
+});
+
+// SOL vs HYPE (plan step 8): its prices come from several exchanges, and the words say so. ETH vs BTC's words are unchanged.
+test("a pair priced from several exchanges: the panel line, the paragraph and the How it works note say so", () => {
+  assert.equal(ratioPricesLine(false), RATIO_PRICES_LINE);
+  assert.equal(ratioPricesLine(true), "Prices are relayed from several exchanges.");
+  assert.equal(RATIO_PRICES_LINE_MULTI, "Prices are relayed from several exchanges.");
+  // ETH vs BTC alone: word for word the agreed paragraph (the first test)
+  assert.equal(ratioPricesParagraph([["ETH", "BTC", false]]), ETH_BTC);
+  const both = ratioPricesParagraph([["ETH", "BTC", false], ["SOL", "HYPE", true]]);
+  assert.match(both, /^For Coin vs Coin, Matchup's price runner works out the ETH to BTC price from live Bitfinex trades and the SOL to HYPE price from live trades on several exchanges, and sends them to the Arc chain at the start and at the end of each round. /);
+  assert.ok(both.includes(MULTI_EXCHANGE_RULE));
+  assert.ok(both.endsWith("Every price sent is public on the chain. The trades behind each price are kept in Matchup's own log for now."));
+  const alone = ratioPricesParagraph([["SOL", "HYPE", true]]);
+  assert.match(alone, /works out the SOL to HYPE price from live trades on several exchanges and sends it to the Arc chain/);
+  assert.equal(
+    MULTI_EXCHANGE_RULE,
+    "A price from several exchanges uses each exchange's middle price over a short window, and only when at least two exchanges agree closely; otherwise there is no price and everyone gets their money back.",
+  );
+  assert.equal(multiExchangeNote(["SOL vs HYPE"]), `For SOL vs HYPE, each coin's start and end price comes from several exchanges instead (see "Where the prices come from" below).`);
+  assert.equal(multiExchangeNote([]), "");
+  assert.ok(howItWorks.includes("{MULTI_NOTE ? <li>{MULTI_NOTE}</li> : null}"));
+  for (const t of [both, alone, RATIO_PRICES_LINE_MULTI, MULTI_EXCHANGE_RULE, multiExchangeNote(["SOL vs HYPE"])]) {
+    assert.doesNotMatch(t, /—/);
+    assert.doesNotMatch(t, /\b(band|pusher|ratio)\b/i);
+    assert.doesNotMatch(t, /can be checked against/);
   }
 });

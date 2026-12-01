@@ -5,7 +5,7 @@ import * as React from "react";
 
 
 import type { Agent } from "@/lib/agents";
-import { formatCountdown, frameWords, type Market } from "@/lib/markets";
+import { formatCountdown, frameWords, matchupOf, type Market } from "@/lib/markets";
 import { WAITING_TEXT } from "@/lib/one-sided";
 import { cn } from "@/lib/utils";
 import { APPROVAL_NOTICE, BETA_LIMIT_USDC, estimatePayout, STATUS_TEXT, useMakeCall, usdc, useUsdc, useWalletStatus } from "@/onchain";
@@ -15,7 +15,7 @@ import { INK, Tile } from "./tile";
 import { usePlayer } from "@/onchain/usePlayer";
 import { GOOGLE_STATUS_TEXT } from "@/lib/circle-calls";
 import { THIN_MARKET_NOTE, usesThinMarket } from "@/lib/price-rule";
-import { doesBetter, HOW_PRICES_WORK, localClock, ONE_HOUR_ROUND, RATIO_PRICES_ANCHOR, RATIO_PRICES_LINE, RATIO_TIE_LINE, roundRunsLine, roundWindow, ratioSidesLine } from "@/lib/coin-vs-coin";
+import { doesBetter, HOW_PRICES_WORK, localClock, ONE_HOUR_ROUND, RATIO_PRICES_ANCHOR, ratioPricesLine, RATIO_TIE_LINE, roundRunsLine, roundWindow, ratioSidesLine } from "@/lib/coin-vs-coin";
 import { useHydrated } from "@/lib/use-hydrated";
 
 export type Side = "UP" | "DOWN";
@@ -393,7 +393,7 @@ export function YourCall({
       {/* Coin vs Coin: one short line on where the prices come from, linking to the full paragraph on How it works */}
       {ratio ? (
         <p data-testid="ratio-prices-line" className="mt-4 text-center text-[11px] leading-snug opacity-80">
-          {RATIO_PRICES_LINE}{" "}
+          {ratioPricesLine(!!matchupOf(market.key)?.multiExchange)}{" "}
           <Link href={`/how-it-works#${RATIO_PRICES_ANCHOR}`} className="font-semibold underline underline-offset-2">
             {HOW_PRICES_WORK}
           </Link>

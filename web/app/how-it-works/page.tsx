@@ -5,8 +5,11 @@ import type * as React from "react";
 
 import { ContractNote } from "@/components/kairo/contract-note";
 import { AGENTS } from "@/lib/agents";
-import { BACK_HOME, COIN_VS_COIN_HEADING, doesBetter, pickMarketLine, PRICES_SOURCE_HEADING, RATIO_PRICES_ANCHOR, ratioPricesParagraph } from "@/lib/coin-vs-coin";
+import { BACK_HOME, COIN_VS_COIN_HEADING, doesBetter, multiExchangeNote, pickMarketLine, PRICES_SOURCE_HEADING, RATIO_PRICES_ANCHOR, ratioPricesParagraph } from "@/lib/coin-vs-coin";
 import { LIVE_MATCHUPS } from "@/lib/markets";
+
+/** The line for the pairs priced from several exchanges (SOL vs HYPE), or "" when none is live. */
+const MULTI_NOTE = multiExchangeNote(LIVE_MATCHUPS.filter((p) => p.multiExchange).map((p) => `${p.a} vs ${p.b}`));
 
 export const metadata: Metadata = {
   title: "How it works | Matchup",
@@ -130,6 +133,8 @@ export default function HowItWorks() {
               short window of trades for BTC and ETH, a single trade for SOL. The last minute does not count, and too few
               trades means no price and money back.
             </li>
+            {/* a pair priced from several exchanges (SOL vs HYPE) does not follow the rules above: say so, and point to the paragraph */}
+            {MULTI_NOTE ? <li>{MULTI_NOTE}</li> : null}
             <li>
               Ratio up at the end: {LIVE_MATCHUPS[0].a} wins. Ratio down: {LIVE_MATCHUPS[0].b} wins. Exactly the same ratio
               (both coins moved by the same %): everyone gets their money back.
@@ -144,7 +149,7 @@ export default function HowItWorks() {
           <section id={RATIO_PRICES_ANCHOR} role="note" className="mt-4 scroll-mt-4 rounded-2xl border border-border bg-card px-4 py-3">
             <h3 className="text-[15px] font-semibold text-foreground">{PRICES_SOURCE_HEADING}</h3>
             <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">
-              {ratioPricesParagraph(LIVE_MATCHUPS.map((p) => [p.a, p.b] as const))}
+              {ratioPricesParagraph(LIVE_MATCHUPS.map((p) => [p.a, p.b, p.multiExchange] as const))}
             </p>
           </section>
         </>

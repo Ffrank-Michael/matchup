@@ -206,6 +206,31 @@ test("no em dashes in the section and Coin vs Coin wording", () => {
   ]) assert.doesNotMatch(s, /—/);
 });
 
+// SOL vs HYPE (plan step 8): the card is the same face-off, shown only once the deployment file has the market.
+test("SOL vs HYPE: listed with HYPE as a leg-only coin, hidden until the deployment has it, HYPE subscribed only then", () => {
+  const markets = read("lib", "markets.ts");
+  has(markets, '{ key: "SOLHYPE", pair: "SOL/HYPE", a: "SOL", b: "HYPE", multiExchange: true }');
+  has(markets, 'export const LEG_COINS = [{ key: "HYPE", pair: "HYPE/USD" }] as const;');
+  // the row shows LIVE_MATCHUPS only: the pairs with a market in the deployment file
+  has(markets, "export const LIVE_MATCHUPS = MATCHUPS.filter((p) => MARKETS.some((m) => m.key === p.key));");
+  has(home, "{LIVE_MATCHUPS.length ? (");
+  has(home, "LIVE_MATCHUPS.map((p, i) => {");
+  for (const f of ["arc-mainnet.json", "arc-testnet.json"]) {
+    const dep = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "..", "..", "deployments", f), "utf8"));
+    assert.ok(!dep.markets.some((m: { name: string }) => m.name.startsWith("SOL/HYPE ")), `${f} has no SOL/HYPE market, so the card is hidden`);
+  }
+  // the live price and last hour of HYPE: one more Bitfinex channel, only while a live pair uses HYPE
+  const feed = read("lib", "price-feed.ts");
+  has(feed, 'HYPE: "tHYPE:USD"');
+  has(feed, "...LEG_COINS.filter((l) => LIVE_MATCHUPS.some((p) => [p.a, p.b].some((c) => String(c) === l.key))).map((l) => l.key),");
+  has(feed, "for (const k of FEED_KEYS) {");
+  // no Bitfinex-only start cross-check for a pair priced from several exchanges
+  has(read("app", "api", "start-price", "route.ts"), 'if (coin === "SOLHYPE") return Response.json({ price: null });');
+  has(read("lib", "use-start-price.ts"), "const checkable = coin !== null && !matchupOf(coin)?.multiExchange;");
+  // and it is not marked as a single-trade SOL market
+  assert.doesNotMatch(read("lib", "price-rule.ts"), /THIN_MARKET_KEYS[^\n]*SOLHYPE/);
+});
+
 test("no text says Matchup itself takes the money or has access to it", () => {
   const wallet = read("components", "kairo", "wallet-button.tsx");
   for (const [name, src] of [["how-it-works", howItWorks], ["wallet-button", wallet], ["useMakeCall", read("onchain", "useMakeCall.ts")]] as const) {

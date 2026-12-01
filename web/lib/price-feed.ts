@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { COINS, MATCHUPS, type CoinKey, type MarketKey } from "@/lib/markets";
+import { COINS, LEG_COINS, LIVE_MATCHUPS, MATCHUPS, type CoinKey, type LegKey, type MarketKey } from "@/lib/markets";
 import { ratioCandles } from "@/lib/ratio";
 
 // The ONE source of prices on the site: Bitfinex's free public websocket (no key).
@@ -15,7 +15,8 @@ import { ratioCandles } from "@/lib/ratio";
 //
 // Every place on the page takes its price from here, so two places can never disagree.
 // Limits (Bitfinex docs): 20 new connections per minute per IP and 25 channels per connection.
-// We open ONE connection with 3 channels and share it between all components.
+// We open ONE connection with 3 channels (4 once a live coin-vs-coin pair uses a leg-only coin such as HYPE) and share it between
+// all components. HYPE is quiet on Bitfinex (often no trade for minutes): its candles have gaps, and nothing is invented in between.
 // A quiet market only updates when somebody trades; nothing is invented in between.
 
 export type Candle = {
@@ -37,12 +38,17 @@ export type FeedState = {
 };
 
 const URL = "wss://api-pub.bitfinex.com/ws/2";
-const SYMBOL: Record<CoinKey, string> = { BTC: "tBTCUSD", ETH: "tETHUSD", SOL: "tSOLUSD" };
+const SYMBOL: Record<CoinKey | LegKey, string> = { BTC: "tBTCUSD", ETH: "tETHUSD", SOL: "tSOLUSD", HYPE: "tHYPE:USD" };
+/** The coins the connection subscribes to: the three coins, plus a leg-only coin only while a live pair uses it (no channel for nothing). */
+export const FEED_KEYS: readonly (CoinKey | LegKey)[] = [
+  ...COINS.map((c) => c.key),
+  ...LEG_COINS.filter((l) => LIVE_MATCHUPS.some((p) => [p.a, p.b].some((c) => String(c) === l.key))).map((l) => l.key),
+];
 const KEEP = 240;
 const SILENT_MS = 25_000; // Bitfinex sends a heartbeat every ~15 s; longer silence means a dead connection
 const STOP_DELAY_MS = 3_000; // keep the connection a moment after the last listener leaves (page changes, StrictMode)
 
-const EMPTY: FeedState = { status: "connecting", candles: { BTC: null, ETH: null, SOL: null, ETHBTC: null, SOLBTC: null } };
+const EMPTY: FeedState = { status: "connecting", candles: { BTC: null, ETH: null, SOL: null, HYPE: null, ETHBTC: null, SOLBTC: null, SOLHYPE: null } };
 
 /** The coins' candles plus every coin-vs-coin pair worked out from them. */
 function withPairs(coins: Record<MarketKey, Candle[] | null>): Record<MarketKey, Candle[] | null> {
@@ -78,12 +84,12 @@ function connect() {
   if (!running) return;
   const socket = new WebSocket(URL);
   ws = socket;
-  const channels = new Map<number, CoinKey>();
+  const channels = new Map<number, CoinKey | LegKey>();
 
   socket.onopen = () => {
     lastMessageAt = Date.now();
-    for (const m of COINS) {
-      socket.send(JSON.stringify({ event: "subscribe", channel: "candles", key: `trade:1m:${SYMBOL[m.key]}` }));
+    for (const k of FEED_KEYS) {
+      socket.send(JSON.stringify({ event: "subscribe", channel: "candles", key: `trade:1m:${SYMBOL[k]}` }));
     }
   };
 
@@ -98,8 +104,8 @@ function connect() {
     if (!Array.isArray(d)) {
       const e = d as { event?: string; key?: string; chanId?: number; code?: number };
       if (e.event === "subscribed" && typeof e.chanId === "number" && typeof e.key === "string") {
-        const m = COINS.find((x) => e.key === `trade:1m:${SYMBOL[x.key]}`);
-        if (m) channels.set(e.chanId, m.key);
+        const k = FEED_KEYS.find((x) => e.key === `trade:1m:${SYMBOL[x]}`);
+        if (k) channels.set(e.chanId, k);
       } else if (e.event === "info" && e.code === 20051) {
         socket.close(); // Bitfinex asks clients to reconnect
       }

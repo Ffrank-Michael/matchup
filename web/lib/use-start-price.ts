@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import type { MarketKey } from "@/lib/markets";
+import { matchupOf, type MarketKey } from "@/lib/markets";
 
 // The start price of a round that has begun, for the dashed line on the charts. Once the contract has recorded it (it does that
 // when the round is settled) that number wins; until then the site asks /api/start-price, which finds the same trade the price
@@ -14,7 +14,9 @@ export function useStartPrice(coin: MarketKey | null, lockSec: number | null, no
   const key = coin !== null && lockSec !== null ? `${coin}:${lockSec}` : null;
   const [, bump] = React.useReducer((n: number) => n + 1, 0);
   const started = key !== null && nowSec !== null && lockSec !== null && nowSec >= lockSec + 2;
-  const need = started && onChain === null && !found.has(key);
+  // a pair priced from several exchanges (SOL vs HYPE) has no Bitfinex-only cross-check: only the chain's start price is shown
+  const checkable = coin !== null && !matchupOf(coin)?.multiExchange;
+  const need = started && checkable && onChain === null && !found.has(key);
 
   React.useEffect(() => {
     if (!need || key === null) return;

@@ -59,6 +59,9 @@ export async function GET(request: Request) {
   const coin = searchParams.get("coin") ?? "";
   const lock = Number(searchParams.get("lock"));
   const now = Math.floor(Date.now() / 1000);
+  // a pair priced from several exchanges (SOL vs HYPE): the site does not cross-check its start (this route reads Bitfinex only,
+  // the runner's rule needs several exchanges). The start price shown comes from the chain, as for every round.
+  if (coin === "SOLHYPE") return Response.json({ price: null });
   const legs = PAIRS[coin];
   if ((!SYMBOLS[coin] && !legs) || !Number.isInteger(lock) || lock > now || lock < now - 6 * 3600) return Response.json({ error: "bad request" }, { status: 400 });
 

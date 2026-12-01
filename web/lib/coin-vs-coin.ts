@@ -17,6 +17,10 @@ export const COIN_VS_COIN_ROUNDS = "1 hour rounds";
 
 /** The call panel's one line for a Coin vs Coin market, followed by a link (HOW_PRICES_WORK) to the paragraph below. */
 export const RATIO_PRICES_LINE = "Prices are relayed from Bitfinex.";
+/** The same line for a pair priced from several exchanges (SOL vs HYPE). */
+export const RATIO_PRICES_LINE_MULTI = "Prices are relayed from several exchanges.";
+/** The call panel's line for a pair: from several exchanges or from Bitfinex. */
+export const ratioPricesLine = (multiExchange: boolean) => (multiExchange ? RATIO_PRICES_LINE_MULTI : RATIO_PRICES_LINE);
 export const HOW_PRICES_WORK = "How prices work";
 /** The anchor of that paragraph on How it works: /how-it-works#coin-vs-coin-prices */
 export const RATIO_PRICES_ANCHOR = "coin-vs-coin-prices";
@@ -24,22 +28,44 @@ export const PRICES_SOURCE_HEADING = "Where the prices come from";
 /** How far a price may be from Chainlink's own before the check turns it away (the relay's limit, 250 basis points). */
 export const RATIO_CHECK_LIMIT = "2.5%";
 
+/** "the ETH to BTC price", "the ETH to BTC and SOL to BTC prices". */
+const priceNames = (names: readonly string[]) =>
+  names.length > 1 ? `the ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} prices` : `the ${names[0]} price`;
+
+/** How the prices from several exchanges are made, said once (SOL vs HYPE; runner/multiMedian.mjs). */
+export const MULTI_EXCHANGE_RULE =
+  "A price from several exchanges uses each exchange's middle price over a short window, and only when at least two exchanges agree closely; otherwise there is no price and everyone gets their money back.";
+
 /**
- * The How it works paragraph, in plain words. `pairs` are the live Coin vs Coin pairs as [first coin, second coin]:
- * "the ETH to BTC price", or "the ETH to BTC and SOL to BTC prices".
+ * The How it works paragraph, in plain words. `pairs` are the live Coin vs Coin pairs as [first coin, second coin, from several
+ * exchanges?]: "the ETH to BTC price from live Bitfinex trades", and for a pair priced from several exchanges (SOL vs HYPE)
+ * "the SOL to HYPE price from live trades on several exchanges", with how those prices are made.
  */
-export function ratioPricesParagraph(pairs: readonly (readonly [string, string])[]): string {
-  const names = pairs.map(([a, b]) => `${a} to ${b}`);
-  const what = names.length > 1 ? `the ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} prices` : `the ${names[0]} price`;
-  const it = names.length > 1 ? "them" : "it";
+export function ratioPricesParagraph(pairs: readonly (readonly [string, string] | readonly [string, string, boolean])[]): string {
+  const name = ([a, b]: readonly [string, string, boolean?]) => `${a} to ${b}`;
+  const bitfinex = pairs.filter((p) => !p[2]).map(name);
+  const several = pairs.filter((p) => p[2]).map(name);
+  const it = pairs.length > 1 ? "them" : "it";
+  const sources = [
+    bitfinex.length ? `${priceNames(bitfinex)} from live Bitfinex trades` : null,
+    several.length ? `${priceNames(several)} from live trades on several exchanges` : null,
+  ].filter(Boolean).join(" and ");
   return [
-    `For ${COIN_VS_COIN_HEADING}, Matchup's price runner works out ${what} from live Bitfinex trades and sends ${it} to the Arc chain at the start and at the end of each round.`,
+    `For ${COIN_VS_COIN_HEADING}, Matchup's price runner works out ${sources}${bitfinex.length && several.length ? "," : ""} and sends ${it} to the Arc chain at the start and at the end of each round.`,
+    ...(several.length ? [MULTI_EXCHANGE_RULE] : []),
     `A Chainlink check turns away any price that is more than ${RATIO_CHECK_LIMIT} away from Chainlink's own number.`,
     "Inside that limit the runner picks the price, so players rely on Matchup to send it fairly.",
     "Every price sent is public on the chain.",
     "The trades behind each price are kept in Matchup's own log for now.",
   ].join(" ");
 }
+
+/**
+ * How it works, Coin vs Coin: the round's price rules above are those of Up or Down (a window for BTC and ETH, a single trade for
+ * SOL). A pair priced from several exchanges does not follow them; this line says so ("" when there is none). `names`: "SOL vs HYPE".
+ */
+export const multiExchangeNote = (names: readonly string[]) =>
+  names.length ? `For ${names.join(" and ")}, each coin's start and end price comes from several exchanges instead (see "${PRICES_SOURCE_HEADING}" below).` : "";
 
 /** The link back to the home page from How it works, Privacy and Terms. */
 export const BACK_HOME = "Back to Matchup";
