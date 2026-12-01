@@ -96,7 +96,8 @@ export function validateSet(setName) {
  */
 export function judgeGuard(feed, coin, now) {
   const bad = [];
-  if (feed.description !== COINS[coin].label) bad.push(`description is "${feed.description}", expected "${COINS[coin].label}"`);
+  const label = coinOf(coin).label;
+  if (feed.description !== label) bad.push(`description is "${feed.description}", expected "${label}"`);
   if (Number(feed.decimals) !== FEED_DECIMALS) bad.push(`decimals are ${feed.decimals}, expected ${FEED_DECIMALS}`);
   if (!(feed.answer > 0n)) bad.push(`latest answer is ${feed.answer}, expected above zero`);
   if (!(feed.updatedAt > 0)) bad.push('latest answer has no time');
@@ -135,31 +136,38 @@ export const PLANNED_COINS = {
 // Offset 250 s: no other market locks then (the coins lock at 0, 100 and 200 s of every 5 minutes; ETH/BTC at 50 s, the testnet
 // SOL/BTC at 150 s of every hour), so no two markets ever need a price at the same second.
 export const PLANNED_RATIO = {
-  solhype: { pair: 'SOL/HYPE', label: 'SOL / HYPE', top: 'sol', bottom: 'hype', round: 3600, offset: 250, bandBps: 250 },
+  solhype: { pair: 'SOL/HYPE', label: 'SOL / HYPE', top: 'sol', bottom: 'hype', round: 3600, offset: 250, bandBps: 250, priceSource: "several exchanges'" },
 };
 
 // Each Chainlink leg may be at most this old in the RatioGuard (its own check, tighter than the relay's 26 h): the feeds on Arc
 // update on a deviation threshold or after 24 hours (docs/SUBMISSION.md), so a healthy leg is never older than 24 h; 1 h of margin.
 export const RATIO_LEG_MAX_AGE_SECONDS = 25 * 3600;
+// The ratio helpers below also know the planned SOL vs HYPE (PLANNED_RATIO, PLANNED_COINS) for scripts/deploy-ratio-mainnet.mjs; a
+// key in the live tables always wins, so every ETH vs BTC and SOL vs BTC result is exactly what it was.
+function coinOf(coin) { return COINS[coin] ?? PLANNED_COINS[coin]; }
+function ratioPairOf(key) { return RATIO_PAIRS[key] ?? PLANNED_RATIO[key]; }
 /** What each leg's description() must say; the RatioGuard refuses other feeds at deploy, so the two cannot be swapped. */
-export const ratioLegLabel = (coin, setName) => (setName === 'mainnet' ? COINS[coin].label : standInDescription(coin));
+export const ratioLegLabel = (coin, setName) => (setName === 'mainnet' ? coinOf(coin).label : standInDescription(coin));
 /** The RatioGuard constructor arguments for a pair, given the two leg feed addresses (top first). */
 export function ratioGuardArgs(key, topFeed, bottomFeed, setName) {
-  const p = RATIO_PAIRS[key];
+  const p = ratioPairOf(key);
   return [topFeed, bottomFeed, RATIO_LEG_MAX_AGE_SECONDS, RATIO_LEG_MAX_AGE_SECONDS, ratioLegLabel(p.top, setName), ratioLegLabel(p.bottom, setName), ratioGuardDescription(key)];
 }
-export const ratioBandBps = (key) => COINS[RATIO_PAIRS[key].top].bandBps + COINS[RATIO_PAIRS[key].bottom].bandBps;
-export const ratioMarketName = (m) => `${RATIO_PAIRS[m.pair].pair} ${m.round / 3600}h`;
+/** The relay band: the sum of the two coins' own bands, or the planned pair's own band (HYPE has no Up or Down market). */
+export const ratioBandBps = (key) => (RATIO_PAIRS[key] ? COINS[RATIO_PAIRS[key].top].bandBps + COINS[RATIO_PAIRS[key].bottom].bandBps : PLANNED_RATIO[key].bandBps);
+export const ratioMarketName = (m) => `${ratioPairOf(m.pair).pair} ${m.round / 3600}h`;
 export const ratioGuardDescription = (key) => {
-  const p = RATIO_PAIRS[key];
-  return `Matchup ratio guard ${p.label}: Chainlink ${COINS[p.top].pair} divided by Chainlink ${COINS[p.bottom].pair}`;
+  const p = ratioPairOf(key);
+  return `Matchup ratio guard ${p.label}: Chainlink ${coinOf(p.top).pair} divided by Chainlink ${coinOf(p.bottom).pair}`;
 };
 export function ratioRelayDescription(key, setName) {
-  const p = RATIO_PAIRS[key];
+  const p = ratioPairOf(key);
   const band = percent(ratioBandBps(key));
+  // a planned pair is priced from several exchanges (runner/multiMedian.mjs), not from Bitfinex alone
+  const source = p.priceSource ?? 'Bitfinex';
   return setName === 'mainnet'
-    ? `Matchup relay ${p.label}: Bitfinex ${COINS[p.top].pair} / ${COINS[p.bottom].pair}, checked against Chainlink's ratio within ${band}`
-    : `Matchup relay ${p.label} (TESTNET REHEARSAL): Bitfinex ${COINS[p.top].pair} / ${COINS[p.bottom].pair}, checked against the stand-ins' ratio within ${band}`;
+    ? `Matchup relay ${p.label}: ${source} ${coinOf(p.top).pair} / ${coinOf(p.bottom).pair}, checked against Chainlink's ratio within ${band}`
+    : `Matchup relay ${p.label} (TESTNET REHEARSAL): ${source} ${coinOf(p.top).pair} / ${coinOf(p.bottom).pair}, checked against the stand-ins' ratio within ${band}`;
 }
 
 /** Every problem in the coin-vs-coin list, given the arena's existing markets (names and shapes), as readable strings. Pure. */

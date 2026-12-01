@@ -3,20 +3,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getAddress, zeroAddress } from 'viem';
-import { parseArgs, ethBtcMarket, isChecksummed, judgeSource, SOURCE_PATHS, onServer, judgeLeg, expectedRatio, costAndNeed, run, PAIR, MIN_NEED_RAW } from './deploy-ratio-mainnet.mjs';
+import { parseArgs, ethBtcMarket, pairSpec, PAIRS, isChecksummed, judgeSource, SOURCE_PATHS, onServer, judgeLeg, expectedRatio, costAndNeed, run, PAIR, MIN_NEED_RAW } from './deploy-ratio-mainnet.mjs';
 import { UNDERSTAND_FLAG } from './deployFlags.mjs';
-import { CHAINLINK_MAINNET, RATIO_LEG_MAX_AGE_SECONDS, ratioGuardDescription, ratioRelayDescription, MIN_STAKE } from './markets.mjs';
+import { CHAINLINK_MAINNET, PLANNED_COINS, PLANNED_RATIO, RATIO_LEG_MAX_AGE_SECONDS, ratioGuardDescription, ratioRelayDescription, MIN_STAKE } from './markets.mjs';
+import { PROPOSED_SOL_HYPE_LEG_RULES, RATIO_LEG_RULES } from '../runner/exchangePrices.mjs';
 
 const FAKE_KEY = '0x' + 'ab'.repeat(32);
 
 // ---------------------------------------------------------------- refusals on the command line
 
 test('no flag is a dry run; only the long flag sends; --verify-only never sends', () => {
-  assert.deepEqual(parseArgs([]), { send: false, verifyOnly: false, error: null });
-  assert.deepEqual(parseArgs(['--pair', 'ethbtc']), { send: false, verifyOnly: false, error: null });
-  assert.deepEqual(parseArgs(['--pair=ETH/BTC']), { send: false, verifyOnly: false, error: null });
-  assert.deepEqual(parseArgs([UNDERSTAND_FLAG]), { send: true, verifyOnly: false, error: null });
-  assert.deepEqual(parseArgs(['--verify-only', UNDERSTAND_FLAG]), { send: false, verifyOnly: true, error: null });
+  assert.deepEqual(parseArgs([]), { send: false, verifyOnly: false, pair: 'ethbtc', error: null });
+  assert.deepEqual(parseArgs(['--pair', 'ethbtc']), { send: false, verifyOnly: false, pair: 'ethbtc', error: null });
+  assert.deepEqual(parseArgs(['--pair=ETH/BTC']), { send: false, verifyOnly: false, pair: 'ethbtc', error: null });
+  assert.deepEqual(parseArgs([UNDERSTAND_FLAG]), { send: true, verifyOnly: false, pair: 'ethbtc', error: null });
+  assert.deepEqual(parseArgs(['--verify-only', UNDERSTAND_FLAG]), { send: false, verifyOnly: true, pair: 'ethbtc', error: null });
+  // SOL vs HYPE is a pair this script knows; whether it may be deployed is decided later (pairSpec)
+  for (const v of ['solhype', 'SOL/HYPE', 'sol-hype']) assert.deepEqual(parseArgs(['--pair', v]), { send: false, verifyOnly: false, pair: 'solhype', error: null }, v);
 });
 
 test('SOL vs BTC is refused, by any spelling', () => {
@@ -141,10 +144,12 @@ function fakeIo(over = {}) {
     [`${ETH_RELAY}.pusher`]: over.ethRelayPusher ?? PUSHER,
     [`${BTC_RELAY}.guard`]: over.btcRelayGuard ?? BTC,
     [`${ETH_RELAY}.guard`]: over.ethRelayGuard ?? ETH,
+    ...over.extraReads,
   };
   // contracts the fake chain knows besides Chainlink: address -> { code, reads }. A sender may add to it.
   const contracts = { ...over.contracts };
   const io = {
+    rules: over.rules,
     source: 'source' in over ? over.source : { commit: 'c'.repeat(40), clean: true, changes: [] },
     log: (s) => lines.push(s),
     explorer: 'https://explorer.arc.io',
@@ -631,4 +636,122 @@ test('F-12: --verify-only reports each wrong setting as exactly one FAIL', async
 
 test('F-12: --verify-only before anything is deployed stops with a clear message', async () => {
   await assert.rejects(run(verifyOnly, fakeIo().io), /has no ETH vs BTC deployment yet/);
+});
+
+// ---------------------------------------------------------------- SOL vs HYPE (SOL vs HYPE plan, step 7)
+
+const SOL = getAddress(CHAINLINK_MAINNET.sol);
+const HYPE = getAddress(PLANNED_COINS.hype.chainlinkMainnet);
+const SOL_RELAY = getAddress('0x5f6952050147e922c7aa1264896aa62bafbc5462');
+const ETHBTC_GUARD = getAddress('0x' + '7a'.repeat(20));
+const ETHBTC_RELAY = getAddress('0x' + '7b'.repeat(20));
+const ON = { 'SOL/HYPE': PROPOSED_SOL_HYPE_LEG_RULES }; // the multi-exchange rule switched on for both legs (in these tests only)
+const solhype = { send: false, verifyOnly: false, pair: 'solhype' };
+
+/** The mainnet file as it is today: twelve coin markets, the SOL relay, and ETH/BTC 1h as market 12. */
+function stateWithEthBtc() {
+  const st = fakeState();
+  st.feeds.sol = { address: SOL_RELAY };
+  st.guards.sol = { address: SOL, kind: 'Chainlink proxy' };
+  st.ratio = { guards: { ethbtc: { address: ETHBTC_GUARD } }, feeds: { ethbtc: { address: ETHBTC_RELAY } } };
+  st.markets.push({ id: 12, name: 'ETH/BTC 1h', coin: 'ethbtc', kind: 'ratio', round: 3600, offset: 50, feed: ETHBTC_RELAY });
+  return st;
+}
+/** A fake chain with SOL and HYPE Chainlink legs (prices that make the fake guard's 0.03 ratio) and the live SOL relay. */
+const solHypeIo = ({ legs: legOver, ...over } = {}) => fakeIo({
+  state: stateWithEthBtc(),
+  legs: { [SOL]: { description: 'SOL / USD', answer: 3_000n * 10n ** 8n, updatedAt: NOW - 600 }, [HYPE]: { description: 'HYPE / USD', answer: 100_000n * 10n ** 8n, updatedAt: NOW - 60 }, ...legOver },
+  extraReads: { [`${SOL_RELAY}.guard`]: SOL },
+  ...over,
+});
+
+test('the pairs: ETH vs BTC and SOL vs HYPE; SOL vs HYPE is refused until the multi-exchange rule is on for BOTH legs', () => {
+  assert.deepEqual(PAIRS, ['ethbtc', 'solhype']);
+  assert.deepEqual(RATIO_LEG_RULES, {}); // switched off today
+  const off = pairSpec('solhype');
+  assert.equal(off.problems.length, 1);
+  assert.match(off.problems[0], /SOL vs HYPE is refused until the runner's multi-exchange price rule is switched on for both legs/);
+  assert.match(pairSpec('solhype', { rules: { 'SOL/HYPE': { 'SOL/USD': PROPOSED_SOL_HYPE_LEG_RULES['SOL/USD'] } } }).problems[0], /refused until/); // one leg only
+  const on = pairSpec('solhype', { rules: ON });
+  assert.deepEqual(on.problems, []);
+  assert.deepEqual([on.title, on.pairName, on.top, on.bottom, on.topFeed, on.bottomFeed, on.band], ['SOL vs HYPE', 'SOL/HYPE', 'sol', 'hype', SOL, HYPE, PLANNED_RATIO.solhype.bandBps]);
+  assert.deepEqual(on.market, { pair: 'solhype', round: 3600, offset: 250 });
+  // the HYPE address must be written checksummed too (F-3)
+  assert.match(pairSpec('solhype', { rules: ON, planned: { hype: { chainlinkMainnet: HYPE.toLowerCase() } } }).problems[0], /HYPE\/USD address .* not a valid checksummed address/);
+  // ETH vs BTC: exactly the agreed settings, as before
+  const eb = pairSpec('ethbtc');
+  assert.deepEqual([eb.problems, eb.topFeed, eb.bottomFeed, eb.band, eb.market.offset], [[], ETH, BTC, 250, 50]);
+  assert.match(pairSpec('solbtc').problems[0], /not a pair this script deploys/);
+});
+
+test('SOL vs HYPE: the dry run stops at once while the rule is off, before reading anything', async () => {
+  const f = solHypeIo();
+  await assert.rejects(run(solhype, f.io), /SOL vs HYPE settings are wrong or not allowed yet:[\s\S]*refused until the runner's multi-exchange price rule/);
+  assert.doesNotMatch(f.text(), /Check Chainlink/);
+});
+
+test('SOL vs HYPE with the rule on: the dry run plans the next free id, the SOL relay checks SOL, HYPE is judged on chain', async () => {
+  const f = solHypeIo({ rules: ON });
+  const res = await run(solhype, f.io);
+  assert.equal(res.ok, true);
+  assert.deepEqual(res.sent, []);
+  assert.equal(f.saves(), 0);
+  const t = f.text();
+  assert.ok(t.includes(`The live SOL relay uses exactly this Chainlink feed as its guard: ${SOL}`));
+  assert.match(t, /HYPE\/USD has no live relay to compare with/);
+  assert.ok(t.includes(`${SOL} (Chainlink SOL/USD), expected label "SOL / USD"`));
+  assert.ok(t.includes(`${HYPE} (Chainlink HYPE/USD), expected label "HYPE / USD"`));
+  assert.ok(t.includes(`"${ratioGuardDescription('solhype')}", 18 decimals`));
+  assert.ok(t.includes(`"${ratioRelayDescription('solhype', 'mainnet')}"`));
+  assert.match(ratioRelayDescription('solhype', 'mainnet'), /several exchanges' SOL\/USD \/ HYPE\/USD/);
+  assert.match(t, /band +250 bps \(2\.5%\)/);
+  assert.ok(t.includes('name "SOL/HYPE 1h", feed = the relay from step 2'));
+  assert.match(t, /offset 250 s, .*it becomes market id 13/); // after ETH/BTC (12): the next free id
+  assert.match(t, /Chainlink SOL\/HYPE now: 0\.03/);
+  assert.match(t, /--pair solhype --i-understand-this-spends-real-usdc/);
+});
+
+test('SOL vs HYPE: a bad HYPE leg (wrong label or too old) stops the dry run', async () => {
+  for (const hype of [
+    { description: 'HYPE / EUR', answer: 1n, updatedAt: NOW },
+    { description: 'HYPE / USD', answer: 1n, updatedAt: NOW - RATIO_LEG_MAX_AGE_SECONDS - 10 },
+  ]) {
+    const f = solHypeIo({ rules: ON, legs: { [HYPE]: hype } });
+    await assert.rejects(run(solhype, f.io), /Chainlink HYPE\/USD check failed/);
+    assert.doesNotMatch(f.text(), /The plan/);
+  }
+});
+
+test('SOL vs HYPE end to end (rule on): guard SOL over HYPE, relay with its own band, market at the next free id, verify passes', async () => {
+  const f = solHypeIo({ rules: ON });
+  const sender = chainSender(f);
+  f.io.sender = sender;
+  const res = await run({ send: true, verifyOnly: false, pair: 'solhype' }, f.io);
+  assert.equal(res.ok, true);
+  assert.deepEqual(res.sent, ['Deploy RatioGuard SOL/HYPE', 'Deploy relay feed SOL/HYPE', 'Create market SOL/HYPE 1h']);
+  assert.deepEqual(sender.calls, [
+    ['deploy', 'RatioGuard', [SOL, HYPE, RATIO_LEG_MAX_AGE_SECONDS, RATIO_LEG_MAX_AGE_SECONDS, 'SOL / USD', 'HYPE / USD', ratioGuardDescription('solhype')]],
+    ['deploy', 'relay', [OWNER, PUSHER, GUARD, PLANNED_RATIO.solhype.bandBps, ratioRelayDescription('solhype', 'mainnet')]],
+    ['write', 'createMarket', ['SOL/HYPE 1h', RELAY, zeroAddress, 3600, 250, MIN_STAKE]],
+  ]);
+  const saved = f.snapshots.at(-1);
+  assert.deepEqual(saved.markets[13], { id: 13, name: 'SOL/HYPE 1h', coin: 'solhype', kind: 'ratio', round: 3600, offset: 250, feed: RELAY, minStake: 500000, tx: txHash(3), block: 103, commit: COMMIT });
+  assert.deepEqual(saved.ratio.guards.ethbtc, { address: ETHBTC_GUARD }); // ETH/BTC untouched
+  const t = f.text();
+  assert.match(t, /the Chainlink feeds are the ones the live SOL relay uses/);
+  assert.match(t, /guard: bottom is Chainlink HYPE\/USD/);
+  assert.match(t, /market SOL\/HYPE 1h is id 13, one of the arena's 14 markets/);
+  assert.match(t, /All checks passed/);
+  assert.doesNotMatch(t, /FAIL/);
+});
+
+test('a pair whose market already exists is refused: ETH vs BTC cannot be deployed twice (use --verify-only)', async () => {
+  const f = fakeIo({ state: stateWithEthBtc(), extraReads: { [`${SOL_RELAY}.guard`]: SOL } });
+  f.contracts[ETHBTC_GUARD] = { code: ART.ratioGuard.deployedBytecode, reads: guardReads() };
+  f.contracts[ETHBTC_RELAY] = { code: ART.relay.deployedBytecode, reads: relayReads(ETHBTC_GUARD) };
+  await assert.rejects(run(dry, f.io), /market ETH\/BTC 1h already exists \(id 12\)\. Nothing to deploy: check it with --pair ethbtc --verify-only/);
+});
+
+test('the arena and the file must agree on the market count; the new id is the next free one', async () => {
+  await assert.rejects(run(solhype, solHypeIo({ rules: ON, marketCount: 14 }).io), /the arena has 14 markets and the file lists 13; they must agree/);
 });
