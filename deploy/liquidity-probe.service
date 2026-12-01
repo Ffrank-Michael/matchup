@@ -1,0 +1,40 @@
+# Matchup: logs how many SOL/USD and HYPE/USD trades Bitfinex, Coinbase, Kraken and Bitstamp have in the runner's 60 s and 90 s
+# windows, each exchange's median and the combined median, every minute (scripts/liquidity-probe.mjs).
+# READ ONLY: no keys, no wallet, no transactions, public market data only. It does not read .env.
+# Install on the server (Ubuntu, user "ubuntu", repo in /home/ubuntu/arc-arena):
+#   sudo cp deploy/liquidity-probe.service /etc/systemd/system/matchup-liquidity-probe.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now matchup-liquidity-probe
+#   systemctl status matchup-liquidity-probe         is it running?
+#   journalctl -u matchup-liquidity-probe -f         live log (Ctrl+C to leave it)
+#   node scripts/liquidity-probe.mjs --summary --days 7   trades per window, thin windows, gaps (in /home/ubuntu/arc-arena)
+#   sudo systemctl disable --now matchup-liquidity-probe   stop it for good (the log file stays)
+
+[Unit]
+Description=Matchup SOL and HYPE liquidity probe (read only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/arc-arena
+ExecStart=/usr/local/bin/node scripts/liquidity-probe.mjs --every 60
+Restart=always
+RestartSec=60
+
+# Small: 8 public requests a minute, one after another (2 of them to Bitfinex, which the runner also uses). Keep it far below the
+# runner on the 1 GB machine.
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=96
+MemoryMax=200M
+
+# It only writes data/liquidity-probe.jsonl (about 1 kB a minute, roughly 10 MB a week).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu/arc-arena/data
+
+[Install]
+WantedBy=multi-user.target
