@@ -8,16 +8,37 @@ import { SYMBOLS } from './exchangePrices.mjs';
 import { isRatioPair, legsOf } from './pairs.mjs';
 
 /**
+ * Bitfinex symbols for CANDLES (the agents' charts): the price symbols plus HYPE. HYPE is deliberately NOT in SYMBOLS (runner/
+ * exchangePrices.mjs): it has no single-exchange price, only the multi-exchange rule. A chart is guidance, not a price.
+ */
+export const CANDLE_SYMBOLS = { ...SYMBOLS, 'HYPE/USD': 'tHYPE:USD' };
+
+/**
+ * Quiet coins whose last trade is carried into the minutes with no trade, for at most this many seconds, when they are the second
+ * coin of a pair (HYPE in SOL vs HYPE): Bitfinex HYPE trades only a few times an hour, so "minutes in which both coins traded"
+ * would leave almost no SOL/HYPE candles. A quiet minute's price is simply the last trade; nothing is invented beyond that.
+ */
+export const CARRY_FORWARD_SECONDS = { 'HYPE/USD': 30 * 60 };
+
+/**
  * Ratio candles (top / bottom, e.g. ETH/USD / BTC/USD) for the minutes in which BOTH coins traded. Open and close are exact
  * (top open / bottom open, top close / bottom close). A minute's true high and low of the ratio are not known from two separate
  * candles (the two highs need not happen at the same moment), so high and low are only the larger and smaller of open and
  * close: a candle with no wicks, never an invented extreme.
  */
-export function ratioCandles(top, bottom) {
+export function ratioCandles(top, bottom, { carryBottomSeconds = 0 } = {}) {
   const byTime = new Map(bottom.map((c) => [c.time, c]));
+  const sorted = carryBottomSeconds > 0 ? [...bottom].sort((x, y) => x.time - y.time) : [];
+  let i = -1; // the last bottom candle at or before the top candle's minute (top is oldest first)
   const out = [];
   for (const t of top) {
-    const b = byTime.get(t.time);
+    let b = byTime.get(t.time);
+    if (!b && carryBottomSeconds > 0) {
+      // a quiet bottom minute: its price is the last trade before it, if that trade is recent enough (a flat candle at that close)
+      while (i + 1 < sorted.length && sorted[i + 1].time <= t.time) i++;
+      const last = sorted[i];
+      if (last && t.time - last.time <= carryBottomSeconds) b = { time: t.time, open: last.close, close: last.close };
+    }
     if (!b || !(b.open > 0) || !(b.close > 0)) continue;
     const open = t.open / b.open;
     const close = t.close / b.close;
@@ -39,11 +60,11 @@ export function createCandles({ fetchFn = fetch, nowMs = Date.now, ttlMs = 30_00
   async function get(pair, { force = false } = {}) {
     if (isRatioPair(pair)) {
       const [top, bottom] = legsOf(pair);
-      return ratioCandles(await get(top, { force }), await get(bottom, { force }));
+      return ratioCandles(await get(top, { force }), await get(bottom, { force }), { carryBottomSeconds: CARRY_FORWARD_SECONDS[bottom] ?? 0 });
     }
     const hit = cache[pair];
     if (!force && hit && nowMs() - hit.at < ttlMs) return hit.candles;
-    const symbol = SYMBOLS[pair];
+    const symbol = CANDLE_SYMBOLS[pair];
     if (!symbol) throw new Error(`no candle source for market ${pair}`);
     const res = await fetchFn(`${BASE}/trade:1m:${symbol}/hist?limit=${count + 4}`, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`Bitfinex answered HTTP ${res.status} for ${symbol} candles`);

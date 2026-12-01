@@ -264,3 +264,16 @@ test('the AI prompts name a ratio pair in full and say what UP and DOWN mean', (
   const usd = buildBatchPrompt({ coin: 'BTC/USD', candles, frames: [{ label: '5m', roundSeconds: 300, secondsToLock: 200 }] }).user;
   assert.doesNotMatch(usd, /not a dollar price/);
 });
+
+// ---- SOL vs HYPE (plan step 9): the agents see what the pair means, and the guide covers its market ----
+test('SOL vs HYPE: the AI prompt explains the pair, and the guide gives its open round to the agents', async () => {
+  const { buildGuidePrompt: guidePrompt } = await import('../agents/ai.mjs');
+  const { dueRounds } = await import('./guide.mjs');
+  const candles = Array.from({ length: 40 }, (_, i) => ({ time: 1_800_000_000 + i * 60, open: 1.1, close: 1.1 + i / 1000, high: 1.2, low: 1 }));
+  const p = guidePrompt({ agent: 'chart-reader', coins: [{ coin: 'SOL/HYPE', candles, frames: [{ label: '1h', roundSeconds: 3600, secondsToLock: 1200 }] }] }).user;
+  assert.match(p, /SOL\/HYPE is not a dollar price: it is SOL\/USD divided by HYPE\/USD/);
+  assert.match(p, /UP means SOL beats HYPE/);
+  const due = dueRounds([{ id: 13, name: 'SOL/HYPE 1h', roundLength: 3600, startOffset: 250, nextRound: 500_000, paused: false }], 250 + 499_999 * 3600 + 600);
+  assert.equal(due.length, 1);
+  assert.deepEqual([due[0].coin, due[0].short, due[0].label], ['SOL/HYPE', 'SOL/HYPE', '1h']);
+});

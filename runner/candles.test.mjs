@@ -49,3 +49,52 @@ test('force skips the saved answer', async () => {
   await candles.get('ETH/USD', { force: true });
   assert.equal(calls.length, 2);
 });
+
+// ---- SOL vs HYPE (plan step 9): HYPE candles for the agents' charts ----
+import { CANDLE_SYMBOLS, CARRY_FORWARD_SECONDS, ratioCandles } from './candles.mjs';
+import { SYMBOLS } from './exchangePrices.mjs';
+
+const NOW9 = 1_800_000_000_000; // ms, on a minute boundary
+/** A fake Bitfinex candle answer: one candle for each minute in `minutes` (minutes before now), newest first, at `price`. */
+const candleRows = (minutes, price) => minutes.map((m) => [NOW9 - (m + 1) * 60_000, price, price, price, price, 1]).sort((a, b) => b[0] - a[0]);
+const fakeCandleFetch = (byPair) => async (url) => {
+  const sym = /trade:1m:([^/]+)\/hist/.exec(url)[1];
+  const rows = byPair[sym];
+  if (!rows) return { ok: false, status: 404, json: async () => [] };
+  return { ok: true, status: 200, json: async () => rows };
+};
+
+test('HYPE has a candle symbol for the charts, but still no price symbol', () => {
+  assert.equal(CANDLE_SYMBOLS['HYPE/USD'], 'tHYPE:USD');
+  assert.equal(SYMBOLS['HYPE/USD'], undefined);
+  for (const [pair, sym] of Object.entries(SYMBOLS)) assert.equal(CANDLE_SYMBOLS[pair], sym); // the price coins unchanged
+  assert.deepEqual(CARRY_FORWARD_SECONDS, { 'HYPE/USD': 1800 });
+});
+
+test('a quiet second coin: its last trade fills the minutes after it, for at most the limit, as a flat candle', () => {
+  const top = [0, 1, 2, 3, 4, 40].map((m) => ({ time: 6000 + m * 60, open: 72, close: 72 }));
+  const bottom = [{ time: 6000, open: 64, close: 64 }, { time: 6000 + 3 * 60, open: 60, close: 66 }];
+  assert.deepEqual(ratioCandles(top, bottom).map((c) => c.time), [6000, 6180]); // without carrying: both coins traded only twice
+  const carried = ratioCandles(top, bottom, { carryBottomSeconds: 1800 });
+  assert.deepEqual(carried.map((c) => c.time), [6000, 6060, 6120, 6180, 6240]); // minute 40 is 37 minutes after HYPE's last trade: left out
+  assert.equal(carried[1].open, 72 / 64); // minute 1: HYPE's last close (64), flat
+  assert.equal(carried[4].close, 72 / 66); // minute 4: the close of minute 3
+});
+
+test('SOL/HYPE candles from a quiet HYPE: enough for the agents; ETH/BTC keeps "both coins traded" only', async () => {
+  const everyMinute = Array.from({ length: 130 }, (_, i) => i);
+  const c = createCandles({
+    nowMs: () => NOW9,
+    fetchFn: fakeCandleFetch({
+      tSOLUSD: candleRows(everyMinute, 72),
+      'tHYPE:USD': candleRows(everyMinute.filter((m) => m % 10 === 0), 64), // a trade every 10 minutes
+      tETHUSD: candleRows(everyMinute, 1650),
+      tBTCUSD: candleRows(everyMinute.filter((m) => m % 10 === 0), 59000),
+    }),
+  });
+  const solhype = await c.get('SOL/HYPE');
+  assert.ok(solhype.length >= 110, `${solhype.length} SOL/HYPE candles`);
+  assert.ok(solhype.every((k) => k.close === 72 / 64));
+  const ethbtc = await c.get('ETH/BTC');
+  assert.ok(ethbtc.length <= 13, `${ethbtc.length} ETH/BTC candles: only the minutes both traded, as before`);
+});
