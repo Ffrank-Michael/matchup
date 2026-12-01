@@ -1,5 +1,8 @@
 // Compiles the contracts with the same settings as foundry.toml (solc 0.8.28, cancun,
 // optimizer on, 200 runs) so the deploy script does not need Foundry on this PC.
+// compile(commit) builds the contracts as they were at that git commit (read with git show), for verifying a contract on
+// the explorer that was deployed from older source; files that did not exist then are left out. compile() reads the disk.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -16,10 +19,20 @@ const FILES = [
   'contracts/RatioGuard.sol',
 ];
 
-export function compile() {
+const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
+const existsAt = (commit, f) => {
+  try { git('cat-file', '-e', `${commit}:${f}`); return true; } catch { return false; }
+};
+
+export function compile(commit) {
   if (solc.version().indexOf('0.8.28') !== 0) throw new Error('Expected solc 0.8.28, got ' + solc.version());
   const sources = {};
-  for (const f of FILES) sources[f] = { content: fs.readFileSync(path.join(ROOT, f), 'utf8') };
+  if (commit) {
+    for (const f of FILES) if (existsAt(commit, f)) sources[f] = { content: git('show', `${commit}:${f}`) };
+    if (!sources['contracts/PredictionArena.sol']) throw new Error(`No contracts at commit ${commit}`);
+  } else {
+    for (const f of FILES) sources[f] = { content: fs.readFileSync(path.join(ROOT, f), 'utf8') };
+  }
   const ozDir = path.join(ROOT, 'node_modules', '@openzeppelin', 'contracts') + path.sep;
 
   const input = {
@@ -47,6 +60,7 @@ export function compile() {
   if (errors.length) throw new Error('Compile failed:\n' + errors.map((e) => e.formattedMessage).join('\n'));
 
   const pick = (file, name) => {
+    if (commit && !out.contracts[file]) return null; // not in the source at that commit (RatioGuard before 2026-11-24)
     const c = out.contracts[file][name];
     return {
       abi: c.abi,

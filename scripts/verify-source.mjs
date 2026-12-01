@@ -3,6 +3,8 @@
 // Needs no secrets. Chainlink's own proxies (mainnet guards) are not ours and are skipped.
 // On the testnet it also covers the coin vs coin contracts when the file has them (st.ratio): each pair's RatioGuard and its
 // GuardedRelayFeed. Mainnet keeps its list as it is.
+// Testnet contracts deployed from source that changed later are verified against the commit they were built from
+// (TESTNET_SOURCE below); each one's standard input is compiled from that commit. The output names the source used.
 //   node scripts/verify-source.mjs [--set rehearsal|mainnet]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,18 +13,30 @@ import { ROOT } from './lib.mjs';
 import { compile } from './compile.mjs';
 import { COINS, RATIO_PAIRS } from './markets.mjs';
 
-/** The contracts to verify for a deployment record `st`: name and address of each. Exported for the test. */
+/**
+ * Testnet (--set rehearsal) only: the git commit each contract's deployed code was compiled from, when the source has changed
+ * since. Checked against the chain on 2026-12-01 (runtime and creation code, metadata ignored):
+ *   arena and the three USD relays: deployed 2026-10-26 16:54 +0100 from f92512b; later the arena was rewritten (2026-10-28/29)
+ *     and the relay's constructor label check went from "Kairo relay " to "Matchup relay " (e38ddb6), so today's source no
+ *     longer matches their creation code.
+ *   the two RatioGuards: deployed 2026-11-24 11:38 +0100 from 08dc7f4, an hour before "RatioGuard v2" (1c5a0e4).
+ * Everything else (the MockPriceFeed stand-ins, the coin vs coin relays) matches today's source. Mainnet uses none of this.
+ */
+export const TESTNET_SOURCE = { arena: 'f92512b', usdRelay: 'f92512b', ratioGuard: '08dc7f4' };
+
+/** The contracts to verify for a deployment record `st`: name, address and source commit (null: today's source). Exported for the test. */
 export function verifyTargets(st, mainnet) {
-  const targets = [{ name: 'PredictionArena', address: st.arena.address }];
+  const src = (key) => (mainnet ? null : TESTNET_SOURCE[key]);
+  const targets = [{ name: 'PredictionArena', address: st.arena.address, commit: src('arena') }];
   for (const coin of Object.keys(COINS)) {
-    targets.push({ name: `GuardedRelayFeed (${COINS[coin].pair})`, address: st.feeds[coin].address });
-    if (!mainnet) targets.push({ name: `MockPriceFeed, Chainlink stand-in (${COINS[coin].pair})`, address: st.guards[coin].address });
+    targets.push({ name: `GuardedRelayFeed (${COINS[coin].pair})`, address: st.feeds[coin].address, commit: src('usdRelay') });
+    if (!mainnet) targets.push({ name: `MockPriceFeed, Chainlink stand-in (${COINS[coin].pair})`, address: st.guards[coin].address, commit: null });
   }
   // coin vs coin (testnet only, and only when deployed): "ethbtc" -> "ETH/BTC"
   if (!mainnet && st.ratio) {
     const pairName = (key) => RATIO_PAIRS[key]?.pair ?? key.toUpperCase();
-    for (const [key, g] of Object.entries(st.ratio.guards ?? {})) if (g?.address) targets.push({ name: `RatioGuard (${pairName(key)})`, address: g.address });
-    for (const [key, f] of Object.entries(st.ratio.feeds ?? {})) if (f?.address) targets.push({ name: `GuardedRelayFeed (${pairName(key)})`, address: f.address });
+    for (const [key, g] of Object.entries(st.ratio.guards ?? {})) if (g?.address) targets.push({ name: `RatioGuard (${pairName(key)})`, address: g.address, commit: src('ratioGuard') });
+    for (const [key, f] of Object.entries(st.ratio.feeds ?? {})) if (f?.address) targets.push({ name: `GuardedRelayFeed (${pairName(key)})`, address: f.address, commit: null });
   }
   return targets;
 }
@@ -37,7 +51,12 @@ async function main() {
   const stateFile = path.join(ROOT, 'deployments', MAINNET ? 'arc-mainnet.json' : 'arc-testnet.json');
   if (!fs.existsSync(stateFile)) throw new Error(`No ${path.basename(stateFile)} yet. Deploy first.`);
   const st = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-  const { standardInput } = compile();
+  // one standard input per source: today's, or a target's own commit (compiled once each)
+  const inputs = new Map();
+  const inputFor = (commit) => {
+    if (!inputs.has(commit)) inputs.set(commit, compile(commit ?? undefined).standardInput);
+    return inputs.get(commit);
+  };
 
   const targets = verifyTargets(st, MAINNET);
 
@@ -59,6 +78,7 @@ async function main() {
 
   let failed = 0;
   for (const t of targets) {
+    if (!MAINNET) t.name += ` [source: ${t.commit ?? 'current'}]`;
     const before = await status(t.address);
     if (before && before.is_verified) {
       console.log(`${t.name}: already verified (${before.is_fully_verified ? 'full' : 'partial'} match) ${EXPLORER}/address/${t.address}?tab=contract`);
@@ -68,7 +88,7 @@ async function main() {
     form.append('compiler_version', COMPILER);
     form.append('license_type', 'mit');
     form.append('autodetect_constructor_args', 'true');
-    form.append('files[0]', new Blob([JSON.stringify(standardInput)], { type: 'application/json' }), 'standard-input.json');
+    form.append('files[0]', new Blob([JSON.stringify(inputFor(t.commit))], { type: 'application/json' }), 'standard-input.json');
     let res;
     try {
       res = await retrying(`${EXPLORER}/api/v2/smart-contracts/${t.address}/verification/via/standard-input`, { method: 'POST', body: form });
