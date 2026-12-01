@@ -1,4 +1,4 @@
-# Handoff: SOL vs HYPE (multi-exchange price), state on 1 Dec 2026 (after step 9)
+# Handoff: SOL vs HYPE (multi-exchange price), state on 1 Dec 2026 (after step 10)
 
 A short note so the work can go on without Claude Code. Everything below is on the `hot` branch, **not pushed**.
 
@@ -14,6 +14,8 @@ A short note so the work can go on without Claude Code. Everything below is on t
 | 7 | `618338e` | `scripts/deploy-ratio-mainnet.mjs` takes `--pair ethbtc\|solhype`, uses the next free market id, refuses a market that already exists, and refuses SOL/HYPE until the rule is switched on for both legs. Checked read-only against mainnet: ETH/BTC `--verify-only` passes all 22 checks. |
 | 8 | `3ac839f` | Website: the SOL vs HYPE face-off card, hidden until the deployment file has the market; HYPE live price and candles (Bitfinex, subscribed only then); "Prices are relayed from several exchanges." and the "Where the prices come from" wording for this pair. |
 | 9 | `5a23074` | Agents: HYPE candles (`runner/candles.mjs`, `CANDLE_SYMBOLS`), with HYPE's last trade carried into quiet minutes for up to 30 minutes. Measured: 118 SOL/HYPE candles instead of 20. |
+| Scoring | `a20d273` | The agents' picks on SOL/HYPE are scored with the same multi-exchange rule and windows as the runner when it pushed no price; when the rule refuses, the round gets no result (never a guess); HYPE is never asked from Bitfinex. |
+| 10 | `8beb3eb` | Phone alerts (`runner/alerts.mjs`): 3 two-sided refunds in a row on a market, an exchange failing for 30 minutes, a Chainlink feed older than 20 h, runner gas under 1 USDC. Rate limited and saved in `data/alerts-mainnet.json`. Listed in `docs/RUNBOOK.md`, section 2. |
 
 **The price rule** (one coin, one window; `runner/multiMedian.mjs`):
 1. Per exchange: its trades in the window. It counts only with a full answer and at least **2** trades. Its price is its median.
@@ -71,11 +73,9 @@ sudo systemctl daemon-reload && sudo systemctl enable --now matchup-liquidity-pr
 - In `PLANNED_RATIO.solhype`: `bandBps`. Keep 250 if the measured gap's worst case stays well under 2.5%.
 - Update the tests that pin these numbers.
 
-**D. Still to build** (each with tests; nothing live changes until G). Done: HYPE candles (step 9), the deploy script (step 7) and the website (step 8).
-1. **`runner/guide.mjs` scoring fallback for SOL/HYPE (needed before go-live).** The agents' picks are scored from the runner's price log when the runner pushed a price, otherwise from Bitfinex trades. On mainnet the runner pushes only for rounds with calls on both sides, so most rounds use the Bitfinex fallback, and Bitfinex alone has no HYPE price there: most SOL/HYPE picks would show "no result". Use `runner/exchanges.mjs` and `multiMedian` (the same rule) in that fallback for a pair listed in `RATIO_LEG_RULES`.
-2. Phone alerts (`runner/supervise.mjs` notify): 3 refunds in a row on a market; an exchange failing for 30 minutes; a Chainlink leg older than 20 h; gas under 1 USDC. None of these alert today.
-3. Publish each push's per-exchange trades (they are already in the price log), so anyone can recompute a price.
-4. Optional: the site's live HYPE price and last-hour change come from Bitfinex only (display), and HYPE trades rarely there, so the SOL vs HYPE card may often show "…" for HYPE. A second live source for the site (for example Bitstamp's public websocket) would fix that.
+**D. Still to build** (each with tests; nothing live changes until G). Done: HYPE candles (9), the deploy script (7), the website (8), the scoring fallback, and the phone alerts (10).
+1. Publish each push's per-exchange trades (they are already in the price log), so anyone can recompute a price.
+2. Optional: the site's live HYPE price and last-hour change come from Bitfinex only (display), and HYPE trades rarely there, so the SOL vs HYPE card may often show "…" for HYPE. A second live source for the site (for example Bitstamp's public websocket) would fix that.
 
 **E. Testnet rehearsal:** a full SOL/HYPE round (two calls, start and end push, settle, claim) on a v2 testnet arena. Arc testnet may have no HYPE Chainlink feed; then use a stand-in feed.
 
@@ -84,6 +84,9 @@ sudo systemctl daemon-reload && sudo systemctl enable --now matchup-liquidity-pr
 **G. Mainnet: needs the owner's approval at each step:**
 1. **Approve:** the band (permanent) and go or no-go, with the probe and gap numbers in hand.
 2. **Approve:** update the server runner first, so it can price SOL/HYPE before the market exists:
+   Note: this runner code also turns ON the four new phone alerts for TODAY's markets (refunds in a row, a failing exchange, an old
+   Chainlink feed, low gas). They are rate limited, and a quiet day sends none; but expect a "runner gas is low" alert if the runner
+   wallet holds under 1 USDC. This happens at the next server update whatever its reason, not only for SOL vs HYPE.
    ```
    git pull
    sudo systemctl restart kairo-runner
@@ -114,7 +117,7 @@ node --test agents/agents.test.mjs agents/ai.test.mjs
 npm run test:scripts
 cd web && npm test && npx eslint .
 ```
-On 1 Dec 2026 (after step 9) all pass: runner 314, agents 64, scripts 123, web 143.
+On 1 Dec 2026 (after step 10) all pass: runner 330, agents 64, scripts 123, web 143.
 
 To see the SOL vs HYPE card before it exists, make a local-only preview:
 1. In `web/`, add a made-up `"SOL/HYPE 1h"` entry to `web/lib/deployment.generated.json`.
