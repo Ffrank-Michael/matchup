@@ -25,6 +25,10 @@
 //   When a round ends each call is scored against the Bitfinex price at its start and end: the same prices the runner put on chain
 //   (its price log) when the round was played, otherwise the first trade after the lock and the last trade before the end, asked from
 //   Bitfinex's trade history. Won, lost, or no result when the two prices are equal. No gas, no settle.
+//   A coin-vs-coin pair whose legs use the multi-exchange rule (runner/exchangePrices.mjs RATIO_LEG_RULES, SOL vs HYPE) is never
+//   scored from Bitfinex alone: each leg is worked out exactly as the runner would (the same windows, runner/multiMedian.mjs). When
+//   the rule refuses for good (too few trades, the exchanges disagree) the round gets NO RESULT, never a guess; while an exchange
+//   only failed it is tried again later.
 // Nothing here ever prints a key.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,8 +36,11 @@ import { ROOT } from '../scripts/lib.mjs';
 import { askGemini, buildGuidePrompt, guideSchema, parseGuide, coinShort, frameLabel, MIN_CANDLES, COULDNT_DECIDE, WINDOW_AGENTS, lookbackWindow, windowSide } from '../agents/ai.mjs';
 import { lockTime } from './plan.mjs';
 import { readPriceLog } from './priceLog.mjs';
-import { SYMBOLS } from './exchangePrices.mjs';
+import { SYMBOLS, RATIO_LEG_RULES } from './exchangePrices.mjs';
 import { isRatioPair, legsOf, ratio18, toUsd8 } from './pairs.mjs';
+import { CFG } from './config.mjs';
+import { multiMedian } from './multiMedian.mjs';
+import { fetchJson as fetchJsonDefault, readTrades as readTradesDefault } from './exchanges.mjs';
 
 export const GUIDE_AGENTS = ['trend-follower', 'contrarian', 'chart-reader', 'coin-flipper'];
 export const GUIDE_AI_AGENTS = ['trend-follower', 'contrarian', 'chart-reader'];
@@ -139,6 +146,8 @@ export async function freshCandles(candleSource, coin, { nowMs = Date.now, sleep
 export function createGuide({
   env = process.env, live = false, log = () => {}, getCandles, askFn = askGemini, fetchFn = fetch, now = () => Date.now(),
   random = Math.random, file = GUIDE_FILE, stateFile = GUIDE_STATE_FILE, priceFile = GUIDE_PRICE_FILE, chainPriceLog = () => readPriceLog(),
+  ratioLegRules = RATIO_LEG_RULES, // the coin-vs-coin legs priced from several exchanges (none today): scored the same way
+  readTrades = null,               // (exchange, pair, fromSec, toSec) -> runner/exchanges.mjs readTrades; tests pass a fake
   cfg: over = {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), models = GUIDE_MODELS, agentModels = AGENT_MODELS, fallbackModels = FALLBACK_MODELS,
 } = {}) {
   const cfg = { ...GUIDE_CFG, ...over };
@@ -363,21 +372,66 @@ export function createGuide({
     return map;
   }
 
-  const fetched = new Map();      // "coin:time:kind" -> { usd, at }
+  const readLeg = readTrades ?? ((ex, pair, from, to) => readTradesDefault(ex, pair, from, to, { fetchJson: (u) => fetchJsonDefault(u, { fetchFn }) }));
+  const fetched = new Map();      // "coin:time:kind" -> { usd, at } (or { refused } for a multi-exchange leg that has no price)
   const failedUntil = new Map();  // "coin:time:kind" -> ms
   let lastFetch = 0, attempts = 0;
-  /** The Bitfinex trade for a round's start (first at or after lock + 2 s) or end (last at or before the end). null when not available yet. */
+  /**
+   * One leg of a coin-vs-coin pair from several exchanges, exactly as the runner prices it (runner/exchangePrices.mjs multiQuote):
+   * the start window [time + startAfter, + seconds), the end window closing endMargin before the end. Returns { usd, at, from },
+   * { refused } when the rule refuses for good (scored as no result), or null when it is not ready or an exchange failed (later).
+   */
+  async function multiLegPrice(ratioPair, leg, rule, time, kind) {
+    const key = `${ratioPair}:${leg}:${time}:${kind}`;
+    if (fetched.has(key)) return fetched.get(key);
+    if ((failedUntil.get(key) ?? 0) > now()) return null;
+    const fromSec = kind === 'start' ? time + CFG.startAfter : time - CFG.endMargin - rule.seconds;
+    const toSec = fromSec + rule.seconds;
+    if (nowSec() < toSec + rule.settleSec) return null;
+    attempts++;
+    const answers = await Promise.all(rule.sources.map((ex) => readLeg(ex, leg, fromSec, toSec)));
+    const results = Object.fromEntries(rule.sources.map((ex, i) => [ex, answers[i]]));
+    const r = multiMedian(results, fromSec, toSec, rule);
+    if (r.ok) {
+      const lastMs = Math.max(...r.used.flatMap((ex) => (results[ex].trades ?? []).filter((t) => t.ms >= fromSec * 1000 && t.ms < toSec * 1000).map((t) => t.ms)));
+      const hit = { usd: r.usd, at: Math.floor(lastMs / 1000), from: `${r.used.length} exchanges` };
+      fetched.set(key, hit);
+      append(priceFile, { v: 1, label: 'GUIDE CALLS - NO MONEY, NOTHING ON CHAIN', coin: leg, pair: ratioPair, kind, forTime: time, priceUsd: r.usd, windowFrom: fromSec, windowTo: toSec, source: 'several exchanges', used: r.used, dropped: r.dropped, recordedAt: nowSec() });
+      return hit;
+    }
+    if (r.final) {
+      const miss = { refused: `${leg}: ${r.reason}` };
+      fetched.set(key, miss);
+      log(`GUIDE: no ${ratioPair} ${kind} price (${leg}: ${r.reason}); the round gets no result`);
+      return miss;
+    }
+    failedUntil.set(key, now() + cfg.retryFetchMs);
+    log(`GUIDE: no ${leg} ${kind} price from several exchanges for ${hhmm(time * 1000)} UTC yet (${r.reason}); trying again later`);
+    return null;
+  }
+
+  /**
+   * A round's start (first trade at or after lock + 2 s) or end (last trade at or before the end) price: the runner's price log
+   * when it has it, otherwise Bitfinex's trade history; a coin-vs-coin pair is the ratio of its two legs, and a leg in
+   * RATIO_LEG_RULES is priced from several exchanges (multiLegPrice). null when not available yet; { refused } for no result.
+   */
   async function priceAt(coin, time, kind) {
     const key = `${coin}:${time}:${kind}`;
     const onChain = chainPriceMap().get(key);
     if (onChain) return onChain;
-    if (isRatioPair(coin)) { // a coin-vs-coin round is scored on the ratio of the two coins' own trades, the same rule as the runner
+    if (isRatioPair(coin)) { // a coin-vs-coin round is scored on the ratio of the two coins' own prices, the same rule as the runner
       const [top, bottom] = legsOf(coin);
-      const a = await priceAt(top, time, kind);
-      const b = a ? await priceAt(bottom, time, kind) : null;
+      const rules = ratioLegRules?.[coin] ?? {};
+      const leg = (l) => (rules[l] ? multiLegPrice(coin, l, rules[l], time, kind) : priceAt(l, time, kind));
+      const a = await leg(top);
+      if (a?.refused) return a;
+      const b = a ? await leg(bottom) : null;
+      if (b?.refused) return b;
       if (!a || !b) return null;
       return { usd: Number(ratio18(toUsd8(a.usd), toUsd8(b.usd))) / 1e18, at: Math.max(a.at, b.at), from: a.from === b.from ? a.from : `${a.from} and ${b.from}` };
     }
+    // a coin with no Bitfinex symbol (HYPE) is never asked for: it is priced only from several exchanges, as a leg above
+    if (!SYMBOLS[coin]) return null;
     if (fetched.has(key)) return fetched.get(key);
     if ((failedUntil.get(key) ?? 0) > now()) return null;
     const gap = lastFetch + cfg.fetchGapMs - now();
@@ -419,8 +473,16 @@ export function createGuide({
     for (const [k, recs] of [...rounds].sort((a, b) => a[1][0].end - b[1][0].end)) {
       const { coin, lock, end, m, r, market } = recs[0];
       const s = await priceAt(coin, lock, 'start');
-      const e = s ? await priceAt(coin, end, 'end') : null;
-      if (s && e) {
+      const e = s && !s.refused ? await priceAt(coin, end, 'end') : null;
+      const noPrice = s?.refused ?? e?.refused ?? null;
+      if (noPrice) {
+        // the multi-exchange rule refused (too few trades, the exchanges disagree): no result, never a guess
+        const entry = { type: 'score', m, r, market, coin, lock, end, startPrice: null, endPrice: null, res: 'FLAT', noPrice, at: t };
+        scored.add(k); resultsOf.set(k, entry);
+        append(file, entry);
+        done.push([resField(m, r), JSON.stringify({ start: null, end: null, res: 'FLAT', noPrice, at: t })]);
+        log(`GUIDE scored ${market} round ${r}: no price (${noPrice}) -> no result for every agent`);
+      } else if (s && e) {
         // the end trade must not come before the start trade: otherwise the market did not trade during the round
         const outcome = e.at < s.at ? 'FLAT' : outcomeOf(s.usd, e.usd);
         const entry = { type: 'score', m, r, market, coin, lock, end, startPrice: s.usd, endPrice: e.usd, startAt: s.at, endAt: e.at, res: outcome, at: t };

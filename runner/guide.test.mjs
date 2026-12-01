@@ -52,6 +52,7 @@ function setup(over = {}) {
     env: { GEMINI_API_KEY: 'k', UPSTASH_REDIS_REST_URL: 'https://redis.test', UPSTASH_REDIS_REST_TOKEN: 't', ...(over.env ?? {}) }, live: over.live ?? true,
     log: (m) => logs.push(m), getCandles: async () => candles, askFn, fetchFn, now: () => clock.ms, random: over.random ?? (() => 0.7),
     chainPriceLog: over.chainPriceLog ?? (() => []), sleep: async () => {}, ...files, cfg: over.cfg, ...(over.models ? { models: over.models } : {}),
+    ...(over.guide ?? {}),
   });
   return { g, logs, clock, asks, redis, files, dir, snap: { markets: over.markets ?? markets() } };
 }
@@ -565,4 +566,84 @@ test('live: an AI answer against its own rule is not saved: that call shows as s
   const m0 = markets()[0];
   assert.equal(t.g.calls.get(callField(0, m0.nextRound, 'trend-follower')).s, 'called');
   assert.notEqual(t.g.calls.get(callField(0, m0.nextRound, 'contrarian'))?.s, 'called');
+});
+
+// ------------------------------------------------------------------------------------------------ SOL vs HYPE: scored from several exchanges
+
+import { PROPOSED_SOL_HYPE_LEG_RULES } from './exchangePrices.mjs';
+
+// SOL/HYPE 1h locks at T0 + 250 (T0 is a multiple of 3600) and ends at T0 + 3850
+const solHype = () => [mk(13, 'SOL/HYPE 1h', 3600, 250, T0 + 250)];
+const ON = { 'SOL/HYPE': PROPOSED_SOL_HYPE_LEG_RULES };
+/** A fake reader of the four exchanges: prices(exchange, pair, kind) -> trade prices placed inside the window, or { error }. */
+function fakeExchanges(prices) {
+  const asked = [];
+  const read = async (ex, pair, fromSec, toSec) => {
+    asked.push({ ex, pair, fromSec, toSec });
+    const kind = fromSec < T0 + 3000 ? 'start' : 'end';
+    const v = prices(ex, pair, kind);
+    if (!v) return { notListed: `${ex}: not listed` };
+    if (!Array.isArray(v)) return v;
+    return { trades: v.map((price, i) => ({ ms: (fromSec + 1 + i) * 1000, price })), complete: true };
+  };
+  return { read, asked };
+}
+/** Redis is answered; anything else (Bitfinex) is recorded, and fails the test unless `bitfinexOk`. */
+const noBitfinex = (t, urls, bitfinexOk = false) => async (url, init) => {
+  if (String(url).startsWith('https://redis.test')) { t().redis.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ result: 1 }) }; }
+  urls.push(String(url));
+  if (!bitfinexOk) throw new Error('Bitfinex must not be asked: ' + url);
+  return { ok: true, json: async () => [[1, (T0 + 260) * 1000, 1, 72]] };
+};
+async function runSolHype(over) {
+  const urls = [];
+  let t;
+  t = setup({ markets: solHype(), fetchFn: noBitfinex(() => t, urls, over.bitfinexOk), guide: over.guide });
+  t.g.tick(t.snap); await settle(); // the Coin Flipper calls the round
+  t.clock.ms = (T0 + 3850 + 30) * 1000;
+  for (let pass = 0; pass < 3; pass++) { t.g.tick(t.snap); await settle(); await settle(); }
+  return { t, urls };
+}
+
+test('SOL/HYPE: a round nobody pushed a price for is scored from several exchanges, never from Bitfinex alone', async () => {
+  const ex = fakeExchanges((_ex, pair, kind) => (pair === 'SOL/USD' ? (kind === 'start' ? [72, 72] : [73, 73]) : [64, 64]));
+  const { t, urls } = await runSolHype({ guide: { ratioLegRules: ON, readTrades: ex.read } });
+  assert.ok(t.g.scored.has(`13:${solHype()[0].nextRound}`), 'scored');
+  assert.deepEqual(urls, [], 'Bitfinex was never asked');
+  const logged = t.logs.find((l) => l.startsWith('GUIDE scored SOL/HYPE 1h'));
+  assert.match(logged, /\(4 exchanges\)/);
+  assert.match(logged, /UP won/); // SOL rose, HYPE did not: SOL did better
+  // the runner's own windows: start from lock + 2 s, end closing 60 s before the end, 90 s each
+  const startAsk = ex.asked.find((a) => a.pair === 'SOL/USD' && a.fromSec < T0 + 3000);
+  const endAsk = ex.asked.find((a) => a.pair === 'SOL/USD' && a.fromSec > T0 + 3000);
+  assert.deepEqual([startAsk.fromSec, startAsk.toSec], [T0 + 252, T0 + 342]);
+  assert.deepEqual([endAsk.fromSec, endAsk.toSec], [T0 + 3850 - 60 - 90, T0 + 3850 - 60]);
+  assert.deepEqual([...new Set(ex.asked.map((a) => a.ex))].sort(), ['bitfinex', 'bitstamp', 'coinbase', 'kraken']);
+});
+
+test('SOL/HYPE: when the rule refuses (the exchanges disagree), the round gets no result, never a guess', async () => {
+  const ex = fakeExchanges((exName, pair) => (pair === 'HYPE/USD' ? (exName === 'bitfinex' ? [64, 64] : exName === 'bitstamp' ? [70, 70] : null) : [72, 72]));
+  const { t, urls } = await runSolHype({ guide: { ratioLegRules: ON, readTrades: ex.read } });
+  assert.deepEqual(urls, []);
+  const logged = t.logs.find((l) => l.startsWith('GUIDE scored SOL/HYPE 1h'));
+  assert.match(logged, /no price \(HYPE\/USD: the exchanges disagree/);
+  assert.match(logged, /no result for every agent/);
+  const res = t.redis.filter((c) => c[0] === 'EVAL').flatMap((c) => c.slice(4)).find((x) => typeof x === 'string' && x.includes('"res":"FLAT"'));
+  assert.ok(res && JSON.parse(res).noPrice, 'saved as FLAT (the site shows "no result"), with the reason');
+});
+
+test('SOL/HYPE: while an exchange only failed and too few answered, the round waits (tried again later), not scored', async () => {
+  const ex = fakeExchanges((exName) => (exName === 'bitfinex' ? [72, 72] : exName === 'coinbase' ? { error: 'fetch failed' } : null));
+  const { t, urls } = await runSolHype({ guide: { ratioLegRules: ON, readTrades: ex.read } });
+  assert.deepEqual(urls, []);
+  assert.equal(t.g.scored.size, 0);
+  assert.ok(t.logs.some((l) => /no SOL\/USD start price from several exchanges .* trying again later/.test(l)));
+});
+
+test('SOL/HYPE with the rule switched off: HYPE is never priced from Bitfinex, so the round is never scored on a guess', async () => {
+  const ex = fakeExchanges(() => [72, 72]);
+  const { t, urls } = await runSolHype({ guide: { readTrades: ex.read }, bitfinexOk: true }); // RATIO_LEG_RULES is empty today
+  assert.equal(ex.asked.length, 0);
+  assert.ok(urls.every((u) => !u.includes('undefined') && !u.includes('HYPE')), urls.join(' '));
+  assert.equal(t.g.scored.size, 0);
 });
