@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { endedWords, sideText } from "@/lib/coin-vs-coin";
 
 
 import { AGENTS } from "@/lib/agents";
@@ -90,12 +91,9 @@ export function LiveCalls({
             const winner =
               s?.state === 1 ? "UP" : s?.state === 2 ? "DOWN" : null;
             const refunded = s?.state === 3;
-            const status = roundStatusOf(
-              lock,
-              end,
-              nowSec,
-              winner ?? (refunded ? "Refunded" : null),
-            );
+            // Up or Down: "UP", "DOWN", "Refunded" as before; Coin vs Coin: "ETH did better" or "Level" (lib/coin-vs-coin.ts)
+            const ended = endedWords(market, winner, refunded, s?.startPrice ?? null, s?.endPrice ?? null);
+            const status = roundStatusOf(lock, end, nowSec, ended.result, ended.plain);
             const isLive = status.kind === "live";
             return (
               <section
@@ -201,7 +199,7 @@ export function LiveCalls({
                                 color: INK,
                               }}
                             >
-                              {c.side === "UP" ? `▲ ${market.sides.UP}` : `▼ ${market.sides.DOWN}`}
+                              {sideText(market, c.side)}
                             </span>
                             <span className="font-mono tabular-nums">
                               {usdc(c.amount)}

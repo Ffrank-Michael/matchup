@@ -25,6 +25,7 @@ export function RoundChart({
   endPrice,
   myCall,
   formatValue = formatUsd,
+  labelsOnly = false,
   className,
 }: {
   /** The round's lock and end, in ms */
@@ -42,6 +43,8 @@ export function RoundChart({
   myCall: { side: "UP" | "DOWN"; label: string } | null;
   /** How a price is written on the start and end lines (dollars by default; "0.0339 BTC" for coin vs coin) */
   formatValue?: (value: number) => string;
+  /** Coin vs Coin: the dashed lines say just "start" and "end", no figure that reads like a price */
+  labelsOnly?: boolean;
   className?: string;
 }) {
   const uid = React.useId().replace(/:/g, "");
@@ -245,7 +248,7 @@ export function RoundChart({
               opacity={0.75}
               className="font-mono"
             >
-              start {formatValue(startPrice)}
+              {labelsOnly ? "start" : `start ${formatValue(startPrice)}`}
             </text>
           </>
         ) : null}
@@ -313,7 +316,7 @@ export function RoundChart({
               fill="currentColor"
               className="font-mono"
             >
-              end {formatValue(endPrice)}
+              {labelsOnly ? "end" : `end ${formatValue(endPrice)}`}
             </text>
           </g>
         ) : null}

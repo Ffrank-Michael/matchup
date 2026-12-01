@@ -23,6 +23,7 @@ import { START_DIFFERS, START_NOT_ON_CHAIN, startsDiffer } from "@/lib/chain-sta
 import { useChainStart } from "@/onchain/useChainStart";
 import { cn } from "@/lib/utils";
 import { winningSide } from "@/lib/winning";
+import { endedWords, leaderWords, RATIO_LEVEL_END, RATIO_LEVEL_NOW, ratioChartCaption, ratioLeadLine, resultWords, sideText } from "@/lib/coin-vs-coin";
 import {
   settledPayout,
   settledSplit,
@@ -41,7 +42,7 @@ import {
 import { AgentAvatar } from "./agent-avatar";
 import { AiNoteFootnote, CallNote, SkippedNotes } from "./agent-reason";
 import { MatchedLine } from "./matched-line";
-import { PriceProof } from "./price-proof";
+import { PriceProof, RatioMove } from "./price-proof";
 import { RoundBadge, roundStatusOf } from "./round-badge";
 import { RoundChart } from "./round-chart";
 import { INK } from "./tile";
@@ -62,14 +63,14 @@ const chainPriceOf = (market: Market | undefined, raw: number | null) => (raw ==
 const sideColour = (side: "UP" | "DOWN") =>
   side === "UP" ? "var(--color-up)" : "var(--color-down)";
 
-/** A side as a coloured pill. words: the market's own names for the sides ("ETH wins" / "BTC wins" for coin vs coin). */
-function SidePill({ side, words }: { side: "UP" | "DOWN"; words?: { UP: string; DOWN: string } }) {
+/** A side as a coloured pill: "▲ UP" / "▼ DOWN", or for coin vs coin "ETH does better" (no arrow; lib/coin-vs-coin.ts sideText). */
+function SidePill({ side, market }: { side: "UP" | "DOWN"; market?: Market | null }) {
   return (
     <span
       className="rounded-full px-2.5 py-0.5 text-[12px] font-bold"
       style={{ background: sideColour(side), color: INK }}
     >
-      {side === "UP" ? `▲ ${words?.UP ?? "UP"}` : `▼ ${words?.DOWN ?? "DOWN"}`}
+      {sideText(market, side)}
     </span>
   );
 }
@@ -189,6 +190,7 @@ export function WatchSheet({
   const open = watch !== null;
 
   const market = w ? MARKETS.find((m) => m.id === w.marketId) : undefined;
+  const ratio = market?.kind === "ratio"; // a Coin vs Coin round: the coins' names, never UP, DOWN or "the price is above"
   const round = w
     ? roundsByMarket?.[w.marketId]?.find((r) => r.roundIndex === w.roundIndex)
     : undefined;
@@ -426,12 +428,11 @@ export function WatchSheet({
             <p className="mt-0.5 flex items-center gap-2 text-[12px] text-muted-foreground">
               {lock !== null && end !== null ? (
                 <RoundBadge
-                  status={roundStatusOf(
-                    lock,
-                    end,
-                    nowSec,
-                    settled ? (winner as string) : refunded ? "Refunded" : null,
-                  )}
+                  status={(() => {
+                    // Up or Down: "UP", "DOWN", "Refunded" as before; Coin vs Coin: "ETH did better" or "Level"
+                    const e = endedWords(market, settled ? (winner as "UP" | "DOWN") : null, refunded, startPrice, endPrice);
+                    return roundStatusOf(lock, end, nowSec, e.result, e.plain);
+                  })()}
                 />
               ) : null}
               {lock !== null && end !== null
@@ -509,13 +510,19 @@ export function WatchSheet({
                 >
                   <p className="text-[13px] font-semibold opacity-80">
                     {refunded
-                      ? `Round refunded · ${refundReasonText(settlement?.reason)}`
-                      : `Ended ${winner && market ? market.sides[winner] : winner}${mySide ? (won ? " ✓" : "") : ""}`}
+                      ? ratio && startPrice !== null && startPrice === endPrice
+                        ? RATIO_LEVEL_END
+                        : `Round refunded · ${refundReasonText(settlement?.reason)}`
+                      : ratio
+                        ? `Ended · ${resultWords(market, winner)}${mySide ? (won ? " ✓" : "") : ""}`
+                        : `Ended ${winner && market ? market.sides[winner] : winner}${mySide ? (won ? " ✓" : "") : ""}`}
                   </p>
                   <p className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.03em]">
                     {mySide === null
                       ? settled
-                        ? `Start ${fmt(startPrice ?? 0)} → End ${fmt(endPrice ?? 0)}`
+                        ? ratio
+                          ? resultWords(market, winner)
+                          : `Start ${fmt(startPrice ?? 0)} → End ${fmt(endPrice ?? 0)}`
                         : "No one's money was lost"
                       : refunded
                         ? `You get your ${usdc(myAmount)} back`
@@ -525,7 +532,12 @@ export function WatchSheet({
                             ? `You lost ${usdc(split.matched)} · ${usdc(split.unmatched)} comes back`
                             : `You lost ${usdc(myAmount)}`}
                   </p>
-                  {mySide !== null && settled ? (
+                  {ratio && market && (settled || (refunded && startPrice !== null)) ? (
+                    // Coin vs Coin: one plain line, the figures behind "Details"
+                    <p className="mt-1 text-[13px] font-medium opacity-80">
+                      <RatioMove market={market} start={startPrice} end={endPrice} />
+                    </p>
+                  ) : mySide !== null && settled ? (
                     <p className="mt-1 text-[13px] font-medium opacity-80">
                       Start {fmt(startPrice ?? 0)} → End{" "}
                       {fmt(endPrice ?? 0)}
@@ -574,12 +586,16 @@ export function WatchSheet({
                       {lead === null
                         ? START_NOT_ON_CHAIN
                         : lead === "LEVEL"
-                          ? "Level with the start price"
+                          ? ratio
+                            ? RATIO_LEVEL_NOW
+                            : "Level with the start price"
                           : mySide
                             ? mySide === lead
                               ? "You're winning"
                               : "You're losing"
-                            : `${lead} is winning`}
+                            : ratio && market
+                              ? leaderWords(market, lead)
+                              : `${lead} is winning`}
                     </p>
                     <div className="shrink-0 text-right">
                       <p className="font-mono text-[28px] font-semibold leading-none tabular-nums">
@@ -596,9 +612,11 @@ export function WatchSheet({
                     <p className="mt-2 text-[13px] font-semibold">{END_BEING_TAKEN}</p>
                   ) : lead && lead !== "LEVEL" ? (
                     <p className="mt-2 text-[13px] font-medium opacity-80">
-                      {lead === "UP"
-                        ? "▲ The price is above the start price, so UP is ahead."
-                        : "▼ The price is below the start price, so DOWN is ahead."}
+                      {ratio && market
+                        ? ratioLeadLine(market, lead)
+                        : lead === "UP"
+                          ? "▲ The price is above the start price, so UP is ahead."
+                          : "▼ The price is below the start price, so DOWN is ahead."}
                     </p>
                   ) : null}
                   {startNote ? <p role="note" className="mt-2 text-[12px] font-semibold">{startNote}</p> : null}
@@ -621,6 +639,7 @@ export function WatchSheet({
                       startPrice={startPrice}
                       endPrice={endPrice}
                       formatValue={fmt}
+                      labelsOnly={ratio}
                       myCall={
                         mySide && myLabel
                           ? { side: mySide, label: myLabel }
@@ -629,8 +648,9 @@ export function WatchSheet({
                     />
                   ) : null}
                   <p className="px-1 pt-1 text-[11px] text-muted-foreground">
-                    Bitfinex last trade, updated every second · dashed line =
-                    start price
+                    {ratio && market
+                      ? ratioChartCaption(market)
+                      : "Bitfinex last trade, updated every second · dashed line = start price"}
                   </p>
                 </div>
               )}
@@ -655,7 +675,7 @@ export function WatchSheet({
                   <Row label="Time frame">{frame}</Row>
                   <Row label="Your call">
                     <span className="inline-flex items-center gap-2">
-                      <SidePill side={mySide} words={market?.sides} /> {usdc(myAmount)}
+                      <SidePill side={mySide} market={market} /> {usdc(myAmount)}
                     </span>
                   </Row>
                   {backedAgent ? (
@@ -904,7 +924,7 @@ export function WatchSheet({
                           </span>
                         </span>
                         <span className="flex shrink-0 items-center gap-2">
-                          <SidePill side={p.side} words={market?.sides} />
+                          <SidePill side={p.side} market={market} />
                           <span className="w-16 text-right font-mono tabular-nums">
                             {usdc(p.amount)}
                           </span>

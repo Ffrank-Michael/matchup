@@ -79,7 +79,7 @@ export const MARKETS: Market[] = deployment.markets.flatMap((m): Market[] => {
   const coin = COINS.find((c) => m.name.startsWith(`${c.pair} `));
   if (coin) return [{ ...base, key: coin.key, pair: coin.pair, kind: "coin", label: coin.key, sides: { UP: "UP", DOWN: "DOWN" }, decimals: 8 }];
   const pair = MATCHUPS.find((c) => m.name.startsWith(`${c.pair} `));
-  if (pair) return [{ ...base, key: pair.key, pair: pair.pair, kind: "ratio", label: `${pair.a} vs ${pair.b}`, sides: { UP: `${pair.a} wins`, DOWN: `${pair.b} wins` }, decimals: 18 }];
+  if (pair) return [{ ...base, key: pair.key, pair: pair.pair, kind: "ratio", label: `${pair.a} vs ${pair.b}`, sides: { UP: `${pair.a} does better`, DOWN: `${pair.b} does better` }, decimals: 18 }];
   return [];
 });
 

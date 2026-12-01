@@ -10,6 +10,10 @@ import {
   AHEAD_TAG, BACK_HOME, COIN_VS_COIN_HEADING, COIN_VS_COIN_ROUNDS, doesBetter, formatChange, hourChange, lead, leadLine, localClock, pickWords,
   ONE_HOUR_ROUND, OVER_LAST_HOUR, pickMarketLine, RATIO_TIE_LINE, ratioSidesLine, roundRunsLine, roundWindow, UP_OR_DOWN_HEADING,
 } from "./coin-vs-coin.ts";
+import {
+  DETAILS, endedWords, leaderWords, RATIO_LEVEL_END, RATIO_LEVEL_NOW, ratioChartCaption, ratioDetailsLine, ratioLeadLine, ratioMoveLine,
+  resultWords, sideText, wonWords,
+} from "./coin-vs-coin.ts";
 import { CAPTION, CARD_TITLE, HEADING, SECTION_HEADING, SECTION_NOTE } from "./text-styles.ts";
 
 const has = (src: string, text: string) => assert.ok(src.includes(text), `missing: ${text}`);
@@ -230,6 +234,83 @@ test("SOL vs HYPE: listed with HYPE as a leg-only coin, hidden until the deploym
   // and it is not marked as a single-trade SOL market
   assert.doesNotMatch(read("lib", "price-rule.ts"), /THIN_MARKET_KEYS[^\n]*SOLHYPE/);
 });
+
+// Coin vs Coin rounds in coin words (the Watch panel, Your calls, round history, Live calls, the round card): never UP, DOWN, an
+// arrow, "wins" or "the price is above/below". Up or Down markets keep their words exactly.
+const ETHBTC = { kind: "ratio", pair: "ETH/BTC", sides: { UP: "ETH does better", DOWN: "BTC does better" } };
+const SOLHYPE = { kind: "ratio", pair: "SOL/HYPE", sides: { UP: "SOL does better", DOWN: "HYPE does better" } };
+const BTCUSD = { kind: "coin", pair: "BTC/USD", sides: { UP: "UP", DOWN: "DOWN" } };
+
+test("Coin vs Coin round words: pills, results, the banner, the chart caption, the move line and Details", () => {
+  assert.equal(sideText(ETHBTC, "UP"), "ETH does better");
+  assert.equal(sideText(ETHBTC, "DOWN"), "BTC does better");
+  assert.equal(sideText(SOLHYPE, "DOWN"), "HYPE does better");
+  assert.equal(resultWords(ETHBTC, "DOWN"), "BTC did better");
+  assert.equal(resultWords(ETHBTC, null), "Level");
+  assert.equal(wonWords(ETHBTC, "UP"), "ETH did better");
+  assert.deepEqual(endedWords(ETHBTC, "UP", false), { result: "ETH did better", plain: true });
+  assert.deepEqual(endedWords(ETHBTC, null, true, 0.0279, 0.0279), { result: "Level", plain: true }); // level: refunded
+  assert.deepEqual(endedWords(ETHBTC, null, true, 0.0279, null), { result: "Refunded", plain: false }); // no price
+  assert.equal(RATIO_LEVEL_END, "Level, everyone is refunded.");
+  assert.equal(ratioLeadLine(ETHBTC, "DOWN"), "BTC is ahead. ETH is down against BTC since the start.");
+  assert.equal(ratioLeadLine(ETHBTC, "UP"), "ETH is ahead. ETH is up against BTC since the start.");
+  assert.equal(ratioLeadLine(SOLHYPE, "DOWN"), "HYPE is ahead. SOL is down against HYPE since the start.");
+  assert.equal(leaderWords(ETHBTC, "DOWN"), "BTC is ahead");
+  assert.equal(ratioChartCaption(ETHBTC), "Above the dashed line, ETH is ahead. Below it, BTC is ahead.");
+  assert.equal(ratioMoveLine(ETHBTC, "-0.068%"), "ETH moved -0.068% against BTC over the round");
+  assert.equal(ratioDetailsLine(ETHBTC), "The round compares the price of ETH in BTC at the start and at the end.");
+  assert.equal(DETAILS, "Details");
+});
+
+test("Up or Down markets keep their words exactly", () => {
+  assert.equal(sideText(BTCUSD, "UP"), "▲ UP");
+  assert.equal(sideText(BTCUSD, "DOWN"), "▼ DOWN");
+  assert.equal(resultWords(BTCUSD, "UP"), "UP");
+  assert.equal(wonWords(BTCUSD, "DOWN"), "DOWN won");
+  assert.deepEqual(endedWords(BTCUSD, null, true, 5, 5), { result: "Refunded", plain: false });
+  assert.deepEqual(endedWords(BTCUSD, "DOWN", false), { result: "DOWN", plain: false });
+  const watch = read("components", "kairo", "watch-sheet.tsx");
+  has(watch, '"▲ The price is above the start price, so UP is ahead."');
+  has(watch, '"▼ The price is below the start price, so DOWN is ahead."');
+  has(watch, '"Level with the start price"');
+  has(watch, '"Bitfinex last trade, updated every second · dashed line = start price"');
+  has(read("components", "kairo", "price-chart.tsx"), "WINNING_TEXT[winning]");
+});
+
+test("no Coin vs Coin text says UP, DOWN, wins, an arrow or 'price is above/below'", () => {
+  const texts = [];
+  for (const m of [ETHBTC, SOLHYPE]) {
+    for (const s of ["UP", "DOWN"] as const) texts.push(sideText(m, s), resultWords(m, s) ?? "", wonWords(m, s), ratioLeadLine(m, s), leaderWords(m, s), doesBetter(m.pair.split("/")[s === "UP" ? 0 : 1]));
+    texts.push(resultWords(m, null) ?? "", ratioChartCaption(m), ratioMoveLine(m, "+0.12%"), ratioDetailsLine(m), ...Object.values(m.sides));
+  }
+  texts.push(RATIO_LEVEL_END, RATIO_LEVEL_NOW);
+  for (const t of texts) {
+    assert.doesNotMatch(t, /\bUP\b|\bDOWN\b/, t);
+    assert.doesNotMatch(t, /price is (above|below)/i, t);
+    assert.doesNotMatch(t, /\bwins?\b|▲|▼|—/, t);
+  }
+  // the market's own side names (lib/markets.ts) are the coin words too
+  has(read("lib", "markets.ts"), "sides: { UP: `${pair.a} does better`, DOWN: `${pair.b} does better` }");
+});
+
+test("every place that shows a round uses the coin words for Coin vs Coin", () => {
+  const watch = read("components", "kairo", "watch-sheet.tsx");
+  for (const t of ["ratioLeadLine(market, lead)", "RATIO_LEVEL_NOW", "leaderWords(market, lead)", "ratioChartCaption(market)", "labelsOnly={ratio}", "<RatioMove market={market}", "RATIO_LEVEL_END", "resultWords(market, winner)", "sideText(market, side)", "endedWords(market,"]) has(watch, t);
+  const card = read("components", "kairo", "round-card.tsx");
+  for (const t of ["wonWords(market, winner)", "endedWords(market,", "RATIO_LEVEL_END", "ratioMoveLine(market, p.move)", "{DETAILS}", "ratioDetailsLine(market)", "sideText(market, side)"]) has(card, t);
+  for (const f of ["your-calls.tsx", "live-calls.tsx"]) { const src = read("components", "kairo", f); has(src, "sideText(market"); has(src, "endedWords(market"); assert.ok(!/▲ \$\{market/.test(src), f); }
+  const history = read("components", "kairo", "round-history.tsx");
+  has(history, "ratioMoveLine(market, p.move)");
+  has(history, "endedWords(market,");
+  const proof = read("components", "kairo", "price-proof.tsx");
+  has(proof, 'if (m?.kind === "ratio") {');
+  has(proof, "ratioMoveLine(m, pair.move)");
+  has(proof, "{DETAILS}");
+  has(proof, "Verify");
+  has(read("components", "kairo", "round-badge.tsx"), '<span className="normal-case tracking-normal">{status.result}</span>'); // "ENDED · BTC did better"
+  has(read("components", "kairo", "round-chart.tsx"), '{labelsOnly ? "start" : `start ${formatValue(startPrice)}`}');
+});
+
 
 test("no text says Matchup itself takes the money or has access to it", () => {
   const wallet = read("components", "kairo", "wallet-button.tsx");

@@ -2,7 +2,9 @@
 
 import * as React from "react";
 
-import { formatPrice, formatPricePair, frameWords, MARKETS } from "@/lib/markets";
+import { DETAILS, endedWords, RATIO_LEVEL_END, ratioDetailsLine, ratioMoveLine, sideText, wonWords } from "@/lib/coin-vs-coin";
+
+import { formatPrice, formatPricePair, frameWords, MARKETS, type Market } from "@/lib/markets";
 import { useBackedAgents } from "@/lib/backed";
 import { whoIs, whoName } from "@/lib/players";
 import { oneSidedNote } from "@/lib/one-sided";
@@ -34,14 +36,14 @@ const clock = (unixSec: number) =>
 const sideColour = (side: "UP" | "DOWN") =>
   side === "UP" ? "var(--color-up)" : "var(--color-down)";
 
-/** A side as a coloured pill. words: the market's own names for the sides ("ETH wins" / "BTC wins" for coin vs coin). */
-function SidePill({ side, words }: { side: "UP" | "DOWN"; words?: { UP: string; DOWN: string } }) {
+/** A side as a coloured pill: "▲ UP" / "▼ DOWN", or for coin vs coin "ETH does better" (no arrow; lib/coin-vs-coin.ts sideText). */
+function SidePill({ side, market }: { side: "UP" | "DOWN"; market?: Market | null }) {
   return (
     <span
       className="rounded-full px-2.5 py-0.5 text-[12px] font-bold"
       style={{ background: sideColour(side), color: INK }}
     >
-      {side === "UP" ? `▲ ${words?.UP ?? "UP"}` : `▼ ${words?.DOWN ?? "DOWN"}`}
+      {sideText(market, side)}
     </span>
   );
 }
@@ -197,14 +199,13 @@ function RoundCard({
     );
   }, [calls, me]);
 
+  // Up or Down: "UP", "DOWN", "Refunded" as before; Coin vs Coin: "ETH did better" or "Level"
+  const ended = endedWords(market, settled ? (winner as "UP" | "DOWN") : null, refunded, settlement?.startPrice ?? null, settlement?.endPrice ?? null);
+  const level = market?.kind === "ratio" && ended.result === "Level";
+  const [details, setDetails] = React.useState(false);
   const status =
     lock !== null && end !== null
-      ? roundStatusOf(
-          lock,
-          end,
-          nowSec,
-          settled ? (winner as string) : refunded ? "Refunded" : null,
-        )
+      ? roundStatusOf(lock, end, nowSec, ended.result, ended.plain)
       : null;
 
   return (
@@ -287,8 +288,10 @@ function RoundCard({
               >
                 <p className="text-[13px] font-semibold opacity-80">
                   {winner
-                    ? `${market?.sides[winner] ?? winner} won`
-                    : refunded
+                    ? wonWords(market, winner)
+                    : level
+                      ? RATIO_LEVEL_END
+                      : refunded
                       ? `Refunded · ${refundReasonText(settlement?.reason)}`
                       : "Not settled yet"}
                 </p>
@@ -297,12 +300,32 @@ function RoundCard({
                   (settlement.startPrice !== null ||
                     settlement.endPrice !== null)
                     ? settlement.startPrice !== null && settlement.endPrice !== null
-                      ? (() => { const p = formatPricePair(market, settlement.startPrice, settlement.endPrice); return `Start ${p.start} → End ${p.end}${p.move ? ` (${p.move})` : ""}`; })()
+                      ? (() => {
+                          const p = formatPricePair(market, settlement.startPrice, settlement.endPrice);
+                          // Coin vs Coin: one plain line; the figures are behind "Details" below
+                          if (market?.kind === "ratio" && p.move) return ratioMoveLine(market, p.move);
+                          return `Start ${p.start} → End ${p.end}${p.move ? ` (${p.move})` : ""}`;
+                        })()
                       : `Start ${settlement.startPrice !== null ? formatPrice(market, settlement.startPrice) : "none"} → End ${settlement.endPrice !== null ? formatPrice(market, settlement.endPrice) : "none"}`
                     : refunded
                       ? "No prices were recorded"
                       : "Prices are recorded when the round is settled"}
                 </p>
+                {market?.kind === "ratio" && settlement && (settlement.startPrice !== null || settlement.endPrice !== null) ? (
+                  <div className="mt-2 text-[12px]">
+                    <button type="button" aria-expanded={details} onClick={() => setDetails((d) => !d)} className="font-medium underline underline-offset-2">
+                      {DETAILS}
+                    </button>
+                    {details ? (
+                      <p data-testid="ratio-details" className="mt-1 opacity-80">
+                        {ratioDetailsLine(market)}{" "}
+                        <span className="font-mono tabular-nums">
+                          Start {settlement.startPrice !== null ? formatPrice(market, settlement.startPrice) : "none"} → End {settlement.endPrice !== null ? formatPrice(market, settlement.endPrice) : "none"}
+                        </span>
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
 
               {waitNote ? (
@@ -312,14 +335,14 @@ function RoundCard({
               ) : null}
 
               <dl className="mt-4 divide-y divide-border rounded-2xl border border-border px-4">
-                <Row label="Start price">
+                <Row label={market.kind === "ratio" ? `Start (${market.pair.replace("/", " in ")})` : "Start price"}>
                   <PriceProof
                     coin={market.key}
                     price={settlement?.startPrice ?? null}
                     push={startPush}
                   />
                 </Row>
-                <Row label="End price">
+                <Row label={market.kind === "ratio" ? `End (${market.pair.replace("/", " in ")})` : "End price"}>
                   <PriceProof
                     coin={market.key}
                     price={settlement?.endPrice ?? null}
@@ -423,7 +446,7 @@ function RoundCard({
                           </span>
                         </span>
                         <span className="flex shrink-0 items-center gap-2">
-                          <SidePill side={p.side} words={market?.sides} />
+                          <SidePill side={p.side} market={market} />
                           <span className="font-mono tabular-nums">
                             {usdc(p.amount)}
                           </span>

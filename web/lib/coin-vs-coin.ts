@@ -154,3 +154,74 @@ export function roundWindow(market: { lockOffset: number; roundSeconds: number }
 
 /** A unix time as the visitor's local clock time ("4:01 PM" or "16:01", as their device writes times). */
 export const localClock = (unixSec: number) => new Date(unixSec * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+// ---- a Coin vs Coin round in words (the Watch panel, Your calls, round history, Live calls, the round card) ----
+// Up or Down markets keep their own words ("▲ UP", "DOWN won", "The price is above the start price"); every helper below returns
+// those unchanged for them. A Coin vs Coin market never shows UP, DOWN, an arrow or "price is above/below": only its two coins.
+
+/** The little a helper needs of a market (lib/markets.ts Market). */
+type SidesMarket = { kind: string; pair: string; sides: { UP: string; DOWN: string } };
+type Side = "UP" | "DOWN";
+
+const isRatio = (m: SidesMarket | null | undefined): boolean => m?.kind === "ratio";
+/** ["ETH", "BTC"]: the first coin is UP on the chain, the second DOWN. */
+const coinsOf = (m: SidesMarket) => m.pair.split("/") as [string, string];
+const coinOf = (m: SidesMarket, side: Side) => coinsOf(m)[side === "UP" ? 0 : 1];
+
+/** A call as shown on a pill or in a list: "▲ UP" / "▼ DOWN", or "ETH does better" (no arrow). */
+export function sideText(m: SidesMarket | null | undefined, side: Side): string {
+  if (isRatio(m)) return doesBetter(coinOf(m!, side));
+  return `${side === "UP" ? "▲" : "▼"} ${m?.sides[side] ?? side}`;
+}
+
+/** How a round ended, after "Ended ·": "UP" / "DOWN" as before, or "ETH did better" / "Level". */
+export function resultWords(m: SidesMarket | null | undefined, winner: Side | null): string | null {
+  if (!isRatio(m)) return winner;
+  return winner ? `${coinOf(m!, winner)} did better` : "Level";
+}
+/** The same, for "won" lines: "UP won" as before, or "ETH did better". */
+export const wonWords = (m: SidesMarket | null | undefined, winner: Side) => (isRatio(m) ? `${coinOf(m!, winner)} did better` : `${m?.sides[winner] ?? winner} won`);
+
+/** A Coin vs Coin round that ended level: the contract refunds it. */
+export const RATIO_LEVEL_END = "Level, everyone is refunded.";
+/** ... and while it is running. */
+export const RATIO_LEVEL_NOW = "Level right now: neither coin is ahead.";
+
+/** The Watch panel's big line when the player has no call: "ETH is ahead". */
+export const leaderWords = (m: SidesMarket, lead: Side) => `${coinOf(m, lead)} is ahead`;
+
+/** The line under "You're winning" / "You're losing": "ETH is ahead. ETH is up against BTC since the start." */
+export function ratioLeadLine(m: SidesMarket, lead: Side): string {
+  const [a, b] = coinsOf(m);
+  return lead === "UP" ? `${a} is ahead. ${a} is up against ${b} since the start.` : `${b} is ahead. ${a} is down against ${b} since the start.`;
+}
+
+/** The round chart's caption: "Above the dashed line, ETH is ahead. Below it, BTC is ahead." */
+export function ratioChartCaption(m: SidesMarket): string {
+  const [a, b] = coinsOf(m);
+  return `Above the dashed line, ${a} is ahead. Below it, ${b} is ahead.`;
+}
+
+/** A finished round in one line: "ETH moved -0.068% against BTC over the round" (positive: the first coin gained on the second). */
+export function ratioMoveLine(m: SidesMarket, move: string): string {
+  const [a, b] = coinsOf(m);
+  return `${a} moved ${move} against ${b} over the round`;
+}
+/** The words behind "Details", with the raw start and end figures. */
+export function ratioDetailsLine(m: SidesMarket): string {
+  const [a, b] = coinsOf(m);
+  return `The round compares the price of ${a} in ${b} at the start and at the end.`;
+}
+export const DETAILS = "Details";
+
+/**
+ * How a settled round ended, for the ENDED badge: { result, plain }. Up or Down as before ("UP", "DOWN", "Refunded"). Coin vs Coin:
+ * "ETH did better", or "Level" when it was refunded because the start and end prices were the same (plain: shown as written), else
+ * "Refunded" (one side only, or no price).
+ */
+export function endedWords(m: SidesMarket | null | undefined, winner: Side | null, refunded: boolean, start: number | null = null, end: number | null = null): { result: string | null; plain: boolean } {
+  if (!isRatio(m)) return { result: winner ?? (refunded ? "Refunded" : null), plain: false };
+  if (winner) return { result: resultWords(m, winner), plain: true };
+  if (refunded && start !== null && end !== null && start === end) return { result: resultWords(m, null), plain: true };
+  return { result: refunded ? "Refunded" : null, plain: false };
+}

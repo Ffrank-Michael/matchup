@@ -1,5 +1,8 @@
 "use client";
 
+import * as React from "react";
+
+import { DETAILS, ratioDetailsLine, ratioMoveLine } from "@/lib/coin-vs-coin";
 import { formatPrice, formatPricePair, isMatchupKey, MARKETS, type MarketKey } from "@/lib/markets";
 import { useTradeTime } from "@/lib/use-trade-time";
 import { txLink, type PricePush } from "@/onchain";
@@ -57,11 +60,38 @@ export function PriceProof({ coin, price, push, detail = true, round }: { coin: 
 /**
  * "Start $80,389 → End $80,400" in words (never bare numbers), with a small "Verify" that opens our round result card.
  * A price the chain has not recorded yet shows as "…".
+ * A Coin vs Coin round says it in one line instead, "ETH moved -0.068% against BTC over the round", with the raw start and end
+ * figures behind a small "Details" next to "Verify" (they are a price of ETH in BTC, which reads oddly on its own).
  */
 export function StartEnd({ start, end, round, className }: { start: number | null; end: number | null; round: RoundRef; className?: string }) {
   const openCard = useOpenRoundCard();
+  const [details, setDetails] = React.useState(false);
   const m = MARKETS.find((x) => x.id === round.marketId);
   const pair = m && start !== null && end !== null ? formatPricePair(m, start, end) : null; // both known: enough digits to tell them apart
+  if (m?.kind === "ratio") {
+    const figures = `Start ${pair ? pair.start : start !== null ? byMarket(round.marketId, start) : "…"} → End ${pair ? pair.end : end !== null ? byMarket(round.marketId, end) : "…"}`;
+    return (
+      <span className={className}>
+        <span data-testid="ratio-move">{pair?.move ? ratioMoveLine(m, pair.move) : "The result comes when the round ends"}</span>
+        {openCard ? (
+          <>
+            {" "}
+            <button type="button" onClick={() => openCard(round)} className="text-[11px] font-medium underline underline-offset-2 hover:text-foreground">
+              Verify
+            </button>
+          </>
+        ) : null}{" "}
+        <button type="button" aria-expanded={details} onClick={() => setDetails((d) => !d)} className="text-[11px] font-medium underline underline-offset-2 hover:text-foreground">
+          {DETAILS}
+        </button>
+        {details ? (
+          <span data-testid="ratio-details" className="mt-1 block text-[11px]">
+            {ratioDetailsLine(m)} <span className="font-mono tabular-nums text-foreground">{figures}</span>
+          </span>
+        ) : null}
+      </span>
+    );
+  }
   return (
     <span className={className}>
       <span className="whitespace-nowrap">
@@ -79,6 +109,29 @@ export function StartEnd({ start, end, round, className }: { start: number | nul
             Verify
           </button>
         </>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * A finished Coin vs Coin round in one plain line, "ETH moved -0.068% against BTC over the round", with its raw start and end
+ * figures behind a small "Details" (and what they are). For places that have the market and the two prices (the Watch panel).
+ */
+export function RatioMove({ market, start, end, className }: { market: import("@/lib/markets").Market; start: number | null; end: number | null; className?: string }) {
+  const [details, setDetails] = React.useState(false);
+  const pair = start !== null && end !== null ? formatPricePair(market, start, end) : null;
+  return (
+    <span className={className}>
+      <span data-testid="ratio-move">{pair?.move ? ratioMoveLine(market, pair.move) : "The result comes when the round ends"}</span>{" "}
+      <button type="button" aria-expanded={details} onClick={() => setDetails((d) => !d)} className="text-[11px] font-medium underline underline-offset-2">
+        {DETAILS}
+      </button>
+      {details ? (
+        <span data-testid="ratio-details" className="mt-1 block text-[11px] opacity-80">
+          {ratioDetailsLine(market)}{" "}
+          <span className="font-mono tabular-nums">Start {pair ? pair.start : "…"} → End {pair ? pair.end : "…"}</span>
+        </span>
       ) : null}
     </span>
   );

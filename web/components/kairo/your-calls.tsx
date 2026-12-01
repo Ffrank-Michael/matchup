@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { endedWords, sideText } from "@/lib/coin-vs-coin";
 
 
 import { MARKETS } from "@/lib/markets";
@@ -191,7 +192,7 @@ export function YourCalls({
                           color: INK,
                         }}
                       >
-                        {side === "UP" ? `▲ ${market?.sides.UP ?? "UP"}` : `▼ ${market?.sides.DOWN ?? "DOWN"}`}
+                        {sideText(market, side)}
                       </span>
                       <span className="font-mono tabular-nums">
                         {usdc(mine)}
@@ -200,18 +201,11 @@ export function YourCalls({
                     <span className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
                       {round ? (
                         <RoundBadge
-                          status={roundStatusOf(
-                            round.lockTimeSec,
-                            round.endTimeSec,
-                            nowSec,
-                            round.state === "up"
-                              ? "UP"
-                              : round.state === "down"
-                                ? "DOWN"
-                                : round.state === "refunded"
-                                  ? "Refunded"
-                                  : null,
-                          )}
+                          status={(() => {
+                            // Up or Down: "UP", "DOWN", "Refunded" as before; Coin vs Coin: "ETH did better" or "Level"
+                            const ended = endedWords(market, round.state === "up" ? "UP" : round.state === "down" ? "DOWN" : null, round.state === "refunded", s?.startPrice ?? null, s?.endPrice ?? null);
+                            return roundStatusOf(round.lockTimeSec, round.endTimeSec, nowSec, ended.result, ended.plain);
+                          })()}
                         />
                       ) : null}
                       <span className="truncate">

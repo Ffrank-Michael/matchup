@@ -6,6 +6,7 @@ import { formatPrice, type Market } from "@/lib/markets";
 import { HOUR, type Candle, type Point } from "@/lib/price-feed";
 import { cn } from "@/lib/utils";
 import { WINNING_TEXT, winningSide } from "@/lib/winning";
+import { leaderWords, ratioChartCaption } from "@/lib/coin-vs-coin";
 
 import { LwChart, type HoverReading } from "./lw-chart";
 import { INK } from "./tile";
@@ -91,14 +92,16 @@ export function PriceChart({
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-muted-foreground">
         {winning ? (
           <span className="rounded-full px-2.5 py-0.5 font-semibold" style={winning === "LEVEL" ? { border: "1px solid var(--color-border)" } : { background: winning === "UP" ? "var(--color-up)" : "var(--color-down)", color: INK }}>
-            {WINNING_TEXT[winning]}
+            {market.kind === "ratio" ? (winning === "LEVEL" ? "Level" : leaderWords(market, winning)) : WINNING_TEXT[winning]}
           </span>
         ) : null}
         <span className="flex items-center gap-2">
           <span className="h-0 w-5 border-t-2 border-dashed border-muted-foreground" aria-hidden />
-          Start price
-          {startPrice !== null ? <span className="font-mono text-foreground">{formatPrice(market, startPrice)}</span> : <span className="text-[11px]">once it is on chain, after the round starts</span>}
+          {market.kind === "ratio" ? "start" : "Start price"}
+          {market.kind === "ratio" ? null : startPrice !== null ? <span className="font-mono text-foreground">{formatPrice(market, startPrice)}</span> : <span className="text-[11px]">once it is on chain, after the round starts</span>}
         </span>
+        {/* Coin vs Coin: what the dashed line means, in coins (no figure that reads like a price) */}
+        {market.kind === "ratio" ? <span data-testid="ratio-chart-caption">{ratioChartCaption(market)}</span> : null}
       </div>
       {startNote ? <p role="note" className="mt-2 text-[12px] font-semibold">{startNote}</p> : null}
 

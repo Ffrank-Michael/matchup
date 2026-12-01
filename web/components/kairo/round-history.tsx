@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { endedWords, ratioMoveLine } from "@/lib/coin-vs-coin";
 import { createPortal } from "react-dom";
 
 import { chainPrice, formatPricePair, frameWords, type Market } from "@/lib/markets";
@@ -108,8 +109,9 @@ export function RoundHistory({
               {rounds.map((r, i) => {
                 const d = day(r.lockTimeSec);
                 const header = i === 0 || day(rounds[i - 1].lockTimeSec) !== d;
-                const result = resultOf(r);
-                const status = roundStatusOf(r.lockTimeSec, r.endTimeSec, nowSec, result);
+                // Up or Down: "UP", "DOWN", "Refunded" as before; Coin vs Coin: "ETH did better" or "Level"
+                const ended = endedWords(market, r.state === "up" ? "UP" : r.state === "down" ? "DOWN" : null, r.state === "refunded", r.startPrice, r.endPrice);
+                const status = roundStatusOf(r.lockTimeSec, r.endTimeSec, nowSec, market.kind === "ratio" ? ended.result : resultOf(r), ended.plain);
                 return (
                   <li key={r.roundIndex}>
                     {header ? <p className="pb-1 pt-3 text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">{d}</p> : null}
@@ -127,7 +129,12 @@ export function RoundHistory({
                         </span>
                         {r.startPrice !== null && r.endPrice !== null ? (
                           <span className="truncate font-mono text-[12px] tabular-nums text-muted-foreground">
-                            {(() => { const p = formatPricePair(market, chainPrice(market.id, r.startPrice), chainPrice(market.id, r.endPrice)); return `${p.start} → ${p.end}${p.move ? ` (${p.move})` : ""}`; })()}
+                            {(() => {
+                              const p = formatPricePair(market, chainPrice(market.id, r.startPrice), chainPrice(market.id, r.endPrice));
+                              // Coin vs Coin: one plain line (the figures are on the round card this row opens, behind "Details")
+                              if (market.kind === "ratio") return p.move ? ratioMoveLine(market, p.move) : "";
+                              return `${p.start} → ${p.end}${p.move ? ` (${p.move})` : ""}`;
+                            })()}
                           </span>
                         ) : null}
                       </span>

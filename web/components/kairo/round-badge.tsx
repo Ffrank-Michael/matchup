@@ -1,11 +1,14 @@
 import { cn } from "@/lib/utils";
 
 /** What state a round is in, for the badge: running now, taking calls, or finished (with how it ended). */
-export type RoundStatus = { kind: "live" } | { kind: "next" } | { kind: "ended"; result: string } | { kind: "waiting" };
+export type RoundStatus = { kind: "live" } | { kind: "next" } | { kind: "ended"; result: string; plain?: boolean } | { kind: "waiting" };
 
-/** The status of a round from the clock and the chain: `result` is "UP", "DOWN" or "Refunded" once the contract has settled it. */
-export function roundStatusOf(lockSec: number, endSec: number, nowSec: number | null, result: string | null): RoundStatus {
-  if (result) return { kind: "ended", result };
+/**
+ * The status of a round from the clock and the chain: `result` is "UP", "DOWN" or "Refunded" once the contract has settled it, or for
+ * a Coin vs Coin market "ETH did better" / "Level" (lib/coin-vs-coin.ts resultWords), shown as written (`plain`), not in capitals.
+ */
+export function roundStatusOf(lockSec: number, endSec: number, nowSec: number | null, result: string | null, plain = false): RoundStatus {
+  if (result) return { kind: "ended", result, ...(plain ? { plain } : {}) };
   if (nowSec === null) return { kind: "waiting" };
   if (nowSec < lockSec) return { kind: "next" };
   if (nowSec < endSec) return { kind: "live" };
@@ -32,5 +35,9 @@ export function RoundBadge({ status, className }: { status: RoundStatus; classNa
   if (status.kind === "waiting") {
     return <span className={cn(base, "bg-muted text-muted-foreground", className)}>Ended · result coming</span>;
   }
-  return <span className={cn(base, "bg-muted text-muted-foreground", className)}>Ended · {status.result}</span>;
+  return (
+    <span className={cn(base, "bg-muted text-muted-foreground", className)}>
+      Ended · {status.plain ? <span className="normal-case tracking-normal">{status.result}</span> : status.result}
+    </span>
+  );
 }
