@@ -102,6 +102,9 @@ export function createExchangePrices({
   endMargin = CFG.endMargin, // the end window closes this long before the round ends
   ratioLegRules = RATIO_LEG_RULES, // which coin-vs-coin legs use the multi-exchange rule (none today)
   readTrades = (exchange, pair, fromSec, toSec) => readTradesDefault(exchange, pair, fromSec, toSec, { fetchJson: (url) => fetchJsonDefault(url, { fetchFn }) }),
+  // after every request to an exchange: (exchange, ok, detail). ok = an answer was read (even an empty one); not ok = the request or
+  // its answer failed. A window with too few trades is NOT a failure. The runner's alerts use it (runner/alerts.mjs).
+  onExchangeResult = () => {},
 } = {}) {
   const cache = {};        // market name -> { at, quote }
   const lastTry = {};      // market name -> ms
@@ -115,9 +118,13 @@ export function createExchangePrices({
     if (nowMs() - (lastTry[pair] ?? -Infinity) < minGapMs) throw new Error('price API was tried a moment ago; waiting before asking again');
     lastTry[pair] = nowMs();
 
-    const res = await fetchFn(`${BASE}/${symbol}/hist?${query}`, { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new Error(`Bitfinex answered HTTP ${res.status}${res.status === 429 ? ' (too many requests: rate limited)' : ''}`);
-    const data = await res.json();
+    let res, data;
+    try {
+      res = await fetchFn(`${BASE}/${symbol}/hist?${query}`, { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(`Bitfinex answered HTTP ${res.status}${res.status === 429 ? ' (too many requests: rate limited)' : ''}`);
+      data = await res.json();
+    } catch (e) { onExchangeResult('bitfinex', false, e.message); throw e; }
+    onExchangeResult('bitfinex', !(Array.isArray(data) && data[0] === 'error'), Array.isArray(data) && data[0] === 'error' ? data.slice(1).join(' ') : '');
     if (Array.isArray(data) && data.length === 0) return null;
     const trade = Array.isArray(data) && Array.isArray(data[0]) ? data[0] : null; // an error answer looks like ["error", 11010, "ratelimit: error"]
     const tradeMs = trade?.[1];
@@ -151,9 +158,13 @@ export function createExchangePrices({
     if (nowSec < toSec + WINDOW_SETTLE_SEC) throw new Error(`the ${pair} price window (${hhmmss(fromSec)} to ${hhmmss(toSec)} UTC) is not over yet; will try again`);
     if (nowMs() - (lastTry[pair] ?? -Infinity) < minGapMs) throw new Error('price API was tried a moment ago; waiting before asking again');
     lastTry[pair] = nowMs();
-    const res = await fetchFn(`${BASE}/${symbol}/hist?start=${Math.floor(fromSec * 1000)}&end=${Math.floor(toSec * 1000) - 1}&limit=10000&sort=1`, { signal: AbortSignal.timeout(8000) });
-    if (!res.ok) throw new Error(`Bitfinex answered HTTP ${res.status}${res.status === 429 ? ' (too many requests: rate limited)' : ''}`);
-    const data = await res.json();
+    let res, data;
+    try {
+      res = await fetchFn(`${BASE}/${symbol}/hist?start=${Math.floor(fromSec * 1000)}&end=${Math.floor(toSec * 1000) - 1}&limit=10000&sort=1`, { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(`Bitfinex answered HTTP ${res.status}${res.status === 429 ? ' (too many requests: rate limited)' : ''}`);
+      data = await res.json();
+    } catch (e) { onExchangeResult('bitfinex', false, e.message); throw e; }
+    onExchangeResult('bitfinex', !(Array.isArray(data) && data[0] === 'error'), Array.isArray(data) && data[0] === 'error' ? data.slice(1).join(' ') : '');
     if (!Array.isArray(data) || (data.length && !Array.isArray(data[0]))) throw new Error(`Bitfinex gave no usable trades for ${symbol}${data?.[0] === 'error' ? ` (${data.slice(1).join(' ')})` : ''}`);
     const dateHeader = res.headers?.get?.('date');
     const serverMs = dateHeader ? Date.parse(dateHeader) : NaN;
@@ -240,6 +251,7 @@ export function createExchangePrices({
     lastTry[key] = nowMs();
     const answers = await Promise.all(rule.sources.map((ex) => readTrades(ex, legPair, fromSec, toSec)));
     const results = Object.fromEntries(rule.sources.map((ex, i) => [ex, answers[i]]));
+    for (const [ex, a] of Object.entries(results)) onExchangeResult(ex, !a.error, a.error ?? '');
     const r = multiMedian(results, fromSec, toSec, rule);
     const exchanges = Object.fromEntries(Object.entries(r.exchanges).map(([ex, p]) => [ex, { n: p.n, median: p.median, counts: p.counts, ...(p.why ? { why: p.why } : {}) }]));
     if (!r.ok) {

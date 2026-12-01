@@ -113,6 +113,12 @@ get "stopped" and "restarted" on the phone.
 | **Matchup: ownership transfer started** / **owner changed** | `runner/pusherWatch.mjs` | Someone with the owner key proposed a new owner, or a new owner accepted, on the arena or a relay. | **If you did not do it: the owner key is compromised.** A transfer that only *started* can still be stopped: from the owner wallet, `transferOwnership(<your own address>)` replaces the pending one. Then pause the markets and move ownership to a new wallet (section 1). |
 | **Matchup: market created** / **market paused** / **market unpaused** | `runner/pusherWatch.mjs` | The owner created, paused or unpaused a market. | If you did not do it, as above. |
 | **Matchup: pusher watch cannot read the chain** | `runner/pusherWatch.mjs` | For over 5 minutes the runner could not read these events (repeated at most hourly). | Check the RPC node (`ARC_MAINNET_RPC_URL`, or the default public one). Until it works, a change of pusher or owner would not be noticed. |
+| **Matchup: refunds in a row** | `runner/alerts.mjs` | 3 rounds in a row of one market had calls on BOTH sides and still refunded (no price, a refused price, or never settled). One-sided rounds, which refund by design, do not count. | Read the log for `price not sent`, `FAILED` or `only ... trades` around those rounds. If it goes on, pause the market (`setMarketPaused(id, true)`). |
+| **Matchup: an exchange is failing** | `runner/alerts.mjs` | An exchange the runner asks for prices (Bitfinex; for SOL vs HYPE also Coinbase, Kraken, Bitstamp) failed every request for 30 minutes. | Check the exchange's status page. Rounds that need it refund until it answers again. |
+| **Matchup: a Chainlink feed is old** | `runner/alerts.mjs` (checked every 10 minutes) | A Chainlink feed behind a relay has not updated for 20 hours. Its heartbeat is 24 h; after 25 h (coin vs coin) or 26 h (the relays) prices are refused and rounds refund. | Nothing to fix on our side. Watch it; consider pausing the affected markets if it passes 24 h. |
+| **Matchup: runner gas is low** | `runner/alerts.mjs` | The runner wallet holds less than 1 USDC. | Top it up (section 6). Under 0.10 USDC the runner stops. |
+
+These four are rate limited, so a problem that lasts does not flood the phone: each market, exchange or feed at most once every 6 hours (gas once every 12 hours), and at most 3 alerts of one kind every 6 hours (1 for gas). The times are kept in `data/alerts-mainnet.json`, so a restart does not send them again. A suppressed alert is still written to the log as `ALERT (not sent again yet, rate limit)`.
 | **Matchup runner stopped / restarted / crash loop** (no "MAINNET") | `runner/supervise.mjs` | The same, for the **testnet** runner. | Same steps; testnet money is not real. |
 
 A pause only stops new calls. Calls already placed still settle (with whatever the pusher posts) or refund. So act on a
@@ -122,7 +128,7 @@ The watch remembers the last block it read in `data/pusher-watch-mainnet.json`, 
 not alert old events again.
 
 The supervisor itself is restarted by systemd if it dies. There is **no** alert if the whole VM is down (then nothing can
-send one), and none yet for a low runner balance or a refused price jump (see "Known limits"): that is why section 3 is
+send one), and none yet for a refused price jump (see "Known limits"): that is why section 3 is
 worth doing every day or two.
 
 **Lines in the log** (`journalctl -u kairo-runner`)

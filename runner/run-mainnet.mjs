@@ -29,6 +29,8 @@ import { SEND_FLAG, MIN_RUNNER_BALANCE, readRunnerEnv, parseArgs, parseRunnerCon
 import { createPusherWatch } from './pusherWatch.mjs';
 import { holdsOwnerKey, OWNER_KEY_NAME } from './ownerKey.mjs';
 import { notify } from './supervise.mjs';
+import { createExchangePrices } from './exchangePrices.mjs';
+import { createAlerter, createRefundWatch, createExchangeHealth, createChainlinkWatch, MESSAGES, GAS_LOW_WEI } from './alerts.mjs';
 
 const stamp = () => new Date().toISOString().slice(11, 19);
 const log = (msg) => console.log(`${stamp()}  ${msg}`);
@@ -73,6 +75,18 @@ let checked = false;
 const alertPhone = (title, message) => notify(runnerEnv.NTFY_TOPIC, title, message);
 const pusherWatch = createPusherWatch({ pub, runner: account.address, arena: cfg.arena, log, alert: alertPhone, stateFile: path.join(ROOT, 'data', 'pusher-watch-mainnet.json') });
 if (!runnerEnv.NTFY_TOPIC) log('WARNING: no NTFY_TOPIC in .env, so a change of pusher on a relay is only written to this log');
+// The problem alerts (runner/alerts.mjs): refunds in a row, a failing exchange, an old Chainlink feed, low gas. Rate limited, and the
+// limits are saved in data/alerts-mainnet.json so a restart does not send them again.
+const alerter = createAlerter({ send: alertPhone, log, stateFile: path.join(ROOT, 'data', 'alerts-mainnet.json') });
+const exchangeHealth = createExchangeHealth();
+const refundWatch = createRefundWatch();
+const chainlinkWatch = createChainlinkWatch({ read: (address, abi, functionName) => pub.readContract({ address, abi, functionName }), log });
+async function checkAlerts(snap, balance) {
+  for (const x of refundWatch(snap.markets, snap.now, CFG.settleWindow)) await alerter('refunds', `market ${x.marketId}`, MESSAGES.refunds(x));
+  for (const x of exchangeHealth.failing()) await alerter('exchange', x.exchange, MESSAGES.exchange(x));
+  for (const x of await chainlinkWatch(snap.markets.map((m) => m.feed.address), snap.now)) await alerter('chainlink', x.feed, MESSAGES.chainlink(x));
+  if (balance < GAS_LOW_WEI) await alerter('gas', 'runner', MESSAGES.gas(balance));
+}
 const failedUntil = new Map(); // action text -> time before which we do not retry it
 const failures = new Map();    // action text -> how many times in a row it has failed (a settle waits longer each time)
 const inflight = new Set();    // action texts being executed right now
@@ -80,7 +94,7 @@ const inflight = new Set();    // action texts being executed right now
 async function tick() {
   const snap = await readSnapshot();
   const { art } = snap; // the contracts' ABIs, compiled once by the reader
-  execute ||= makeMainnetExecutor({ live: LIVE, pub, wallet, arena: cfg.arena, arenaAbi: art.arena.abi, relayAbi: art.relay.abi, guardAbi: art.feed.abi, explorer: chain.blockExplorers.default.url, chainId: chain.id });
+  execute ||= makeMainnetExecutor({ prices: createExchangePrices({ onExchangeResult: exchangeHealth.record }), live: LIVE, pub, wallet, arena: cfg.arena, arenaAbi: art.arena.abi, relayAbi: art.relay.abi, guardAbi: art.feed.abi, explorer: chain.blockExplorers.default.url, chainId: chain.id });
   if (!checked) { // once, with the first look at the markets: is this the right chain, arena and pusher?
     const feeds = [...new Set(snap.markets.map((m) => m.feed.address))];
     const problems = await preflight({ pub, arena: cfg.arena, arenaAbi: art.arena.abi, relayAbi: art.relay.abi, runner: account.address, feeds });
@@ -103,6 +117,7 @@ async function tick() {
     if (LIVE) { const e = new Error(msg + '; stopping until it is topped up'); e.fatal = true; throw e; }
     log(`WARNING: ${msg}`);
   }
+  try { await checkAlerts(snap, balance); } catch (e) { log(`alerts problem (the alerts never stop the runner): ${String(e.message).slice(0, 120)}`); }
   snap.agents = [];
   const { actions } = planTick(snap, planCfg);
   for (const a of actions) {
