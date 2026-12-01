@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseArgs, SOURCES, NotListed, windowStats, spreadBps, coinEntry, summarize, summaryText, sample, parseLog, percentile,
+  parseArgs, windowStats, spreadBps, coinEntry, summarize, summaryText, sample, parseLog, percentile,
   DEFAULT_FILE, EXCHANGES, PAIRS, MIN_TRADES, WINDOW_SECONDS, SETTLE_SEC,
 } from './liquidity-probe.mjs';
 import { WINDOWS } from '../runner/exchangePrices.mjs';
@@ -46,30 +46,7 @@ test('the gap between exchanges: highest minus lowest median over the combined m
   assert.equal(spreadBps([100, 101], 0), null);
 });
 
-test("each exchange's answer becomes trades, a not-listed pair is told apart from a failure", () => {
-  const FROM = CLOSE - 90;
-  // Bitfinex: [[id, ms, amount, price]]
-  assert.deepEqual(SOURCES.bitfinex.parse(200, [[1, 5000, 1, 70.1], [2, 6000, -2, 70.2]]), { trades: [{ ms: 5000, price: 70.1 }, { ms: 6000, price: 70.2 }], complete: true });
-  assert.throws(() => SOURCES.bitfinex.parse(500, ['error', 10020, 'symbol: invalid']), NotListed);
-  assert.throws(() => SOURCES.bitfinex.parse(500, ['error', 11010, 'ratelimit: error']), (e) => !(e instanceof NotListed) && /ratelimit/.test(e.message));
-  assert.match(SOURCES.bitfinex.url('tHYPE:USD', FROM, CLOSE), /tHYPE:USD\/hist\?start=1799999910000&end=1799999999999&limit=10000&sort=1/);
-  // Coinbase: newest first, ISO times; capped at 1000
-  const cb = SOURCES.coinbase.parse(200, [{ time: new Date(CLOSE * 1000).toISOString(), price: '70.3' }, { time: new Date((FROM - 1) * 1000).toISOString(), price: '70.2' }], FROM);
-  assert.deepEqual(cb.trades.map((t) => t.price), [70.3, 70.2]);
-  assert.equal(cb.complete, true);
-  const capped = Array.from({ length: 1000 }, () => ({ time: new Date(CLOSE * 1000).toISOString(), price: '70' }));
-  assert.equal(SOURCES.coinbase.parse(200, capped, FROM).complete, false); // 1000 trades that do not reach back to the window's start
-  assert.throws(() => SOURCES.coinbase.parse(404, { message: 'NotFound' }, FROM), NotListed);
-  // Kraken: { error, result: { <pair>: [[price, volume, time s, ...]], last } }
-  assert.deepEqual(SOURCES.kraken.parse(200, { error: [], result: { SOLUSD: [['70.4', '1', 1800000000.5, 'b', 'm', '']], last: '1' } }).trades, [{ ms: 1800000000500, price: 70.4 }]);
-  assert.throws(() => SOURCES.kraken.parse(200, { error: ['EQuery:Unknown asset pair'] }), NotListed);
-  assert.throws(() => SOURCES.kraken.parse(200, { error: ['EGeneral:Too many requests'] }), (e) => !(e instanceof NotListed));
-  // Bitstamp: [{ date "sec", price "..." }]; an unknown pair is HTTP 404 { message: "Not found." }
-  assert.deepEqual(SOURCES.bitstamp.parse(200, [{ date: '1800000000', price: '70.5' }]).trades, [{ ms: 1800000000000, price: 70.5 }]);
-  assert.throws(() => SOURCES.bitstamp.parse(404, { message: 'Not found.', response_code: '404.003' }), NotListed);
-  // bad rows are dropped, never counted
-  assert.deepEqual(SOURCES.bitstamp.parse(200, [{ date: 'x', price: '70' }, { date: '1800000000', price: '0' }]).trades, []);
-});
+// reading each exchange's answer: runner/exchanges.test.mjs (recorded answers)
 
 test('one coin in a sample: per exchange, combined, the gap, and which exchanges failed or are not listed', () => {
   const e = coinEntry({

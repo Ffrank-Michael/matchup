@@ -24,6 +24,10 @@ import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 import { median } from '../runner/exchangePrices.mjs';
+import { EXCHANGES, EXCHANGE_NAMES, EXCHANGE_SYMBOLS, NotListed, SOURCES, fetchJson } from '../runner/exchanges.mjs';
+
+// The exchange readers live in runner/exchanges.mjs (shared with the runner's multi-exchange rule); re-exported for the tests.
+export { EXCHANGES, NotListed, SOURCES };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_FILE = path.join(ROOT, 'data', 'liquidity-probe.jsonl');
@@ -32,16 +36,10 @@ export const MIN_TRADES = 3; // runner/exchangePrices.mjs WINDOWS minTrades
 export const SETTLE_SEC = 5;
 export const MIN_EVERY_SECONDS = 60; // Bitfinex is shared with the runner: never sample more often than once a minute
 export const REQUEST_GAP_MS = 1_500;
-export const REQUEST_TIMEOUT_MS = 12_000; // Bitstamp's last hour of SOL trades (~75 kB) took about 5 s when measured
 export const NOT_LISTED_RECHECK_MS = 6 * 3600_000;
-const USER_AGENT = 'liquidity-probe/1.0'; // a generic name: some exchanges refuse requests without one
 
-export const EXCHANGES = ['bitfinex', 'coinbase', 'kraken', 'bitstamp'];
-/** Each coin's USD pair as each exchange names it. */
-export const PAIRS = {
-  SOL: { bitfinex: 'tSOLUSD', coinbase: 'SOL-USD', kraken: 'SOLUSD', bitstamp: 'solusd' },
-  HYPE: { bitfinex: 'tHYPE:USD', coinbase: 'HYPE-USD', kraken: 'HYPEUSD', bitstamp: 'hypeusd' },
-};
+/** Each coin's USD pair as each exchange names it (runner/exchanges.mjs). */
+export const PAIRS = { SOL: EXCHANGE_SYMBOLS['SOL/USD'], HYPE: EXCHANGE_SYMBOLS['HYPE/USD'] };
 
 /** The command line. Returns { every, summary, days, file, error }. Pure. */
 export function parseArgs(args) {
@@ -66,70 +64,6 @@ export function parseArgs(args) {
   if (out.summary && out.every) return { ...out, error: '--summary and --every cannot be used together' };
   return out;
 }
-
-// ---- reading each exchange's public trades: the request, and its answer as [{ ms, price }] (pure) ----
-
-/** A pair the exchange does not list: logged as such, not as a failure. */
-export class NotListed extends Error {}
-
-const num = (v) => (typeof v === 'number' ? v : Number(v));
-const valid = (t) => Number.isFinite(t.ms) && Number.isFinite(t.price) && t.price > 0;
-
-/**
- * Each exchange: url(pair, fromSec, toSec) for the public trades, and parse(status, body) -> { trades, complete } or a throw.
- * `complete` is false when the answer may not reach back to the window's start (the exchange caps how many trades it returns):
- * the count is then a lower bound, and the entry says so.
- */
-export const SOURCES = {
-  // GET /v2/trades/<symbol>/hist  ->  [[id, time ms, amount, price], ...] (start, end, sort=1: oldest first, as the runner asks)
-  bitfinex: {
-    url: (pair, fromSec, toSec) => `https://api-pub.bitfinex.com/v2/trades/${pair}/hist?start=${fromSec * 1000}&end=${toSec * 1000 - 1}&limit=10000&sort=1`,
-    parse(status, body) {
-      if (Array.isArray(body) && body[0] === 'error') {
-        if (/symbol/i.test(String(body[2]))) throw new NotListed(`Bitfinex: ${body[2]}`);
-        throw new Error(`Bitfinex error ${body[1]}: ${body[2]}`);
-      }
-      if (status !== 200 || !Array.isArray(body)) throw new Error(`Bitfinex HTTP ${status}`);
-      const trades = body.map((t) => ({ ms: num(t?.[1]), price: num(t?.[3]) })).filter(valid);
-      return { trades, complete: body.length < 10000 };
-    },
-  },
-  // GET /products/<id>/trades?limit=1000  ->  [{ time ISO, price "..", size "..", ... }, ...] newest first
-  coinbase: {
-    url: (pair) => `https://api.exchange.coinbase.com/products/${pair}/trades?limit=1000`,
-    parse(status, body, fromSec) {
-      if (status === 404 || /not ?found/i.test(String(body?.message ?? ''))) throw new NotListed(`Coinbase: ${body?.message ?? 'not found'}`);
-      if (status !== 200 || !Array.isArray(body)) throw new Error(`Coinbase HTTP ${status}${body?.message ? `: ${body.message}` : ''}`);
-      const trades = body.map((t) => ({ ms: Date.parse(t?.time), price: num(t?.price) })).filter(valid);
-      const oldest = Math.min(...trades.map((t) => t.ms));
-      return { trades, complete: body.length < 1000 || oldest < fromSec * 1000 };
-    },
-  },
-  // GET /0/public/Trades?pair=<pair>&since=<sec>  ->  { error: [], result: { <name>: [[price, volume, time s, ...], ...], last } }
-  kraken: {
-    url: (pair, fromSec) => `https://api.kraken.com/0/public/Trades?pair=${pair}&since=${fromSec - 1}&count=1000`,
-    parse(status, body) {
-      const errs = Array.isArray(body?.error) ? body.error.join('; ') : '';
-      if (/unknown asset pair/i.test(errs)) throw new NotListed(`Kraken: ${errs}`);
-      if (errs) throw new Error(`Kraken: ${errs}`);
-      if (status !== 200 || !body?.result) throw new Error(`Kraken HTTP ${status}`);
-      const key = Object.keys(body.result).find((k) => k !== 'last');
-      const rows = key ? body.result[key] : [];
-      const trades = rows.map((t) => ({ ms: Math.round(num(t?.[2]) * 1000), price: num(t?.[0]) })).filter(valid);
-      return { trades, complete: rows.length < 1000 };
-    },
-  },
-  // GET /api/v2/transactions/<pair>/?time=hour  ->  [{ date "sec", price "..", amount "..", ... }, ...] newest first, the last hour
-  bitstamp: {
-    url: (pair) => `https://www.bitstamp.net/api/v2/transactions/${pair}/?time=hour`,
-    parse(status, body) {
-      if (status === 404 || (body && !Array.isArray(body) && /not found|invalid|unknown/i.test(JSON.stringify(body)))) throw new NotListed(`Bitstamp: ${status === 404 ? 'HTTP 404' : JSON.stringify(body).slice(0, 120)}`);
-      if (status !== 200 || !Array.isArray(body)) throw new Error(`Bitstamp HTTP ${status}`);
-      const trades = body.map((t) => ({ ms: num(t?.date) * 1000, price: num(t?.price) })).filter(valid);
-      return { trades, complete: true };
-    },
-  },
-};
 
 // ---- counting (pure) ----
 
@@ -233,7 +167,7 @@ export function summarize(entries, { sinceSec = null } = {}) {
   return out;
 }
 
-const NAMES = { bitfinex: 'Bitfinex', coinbase: 'Coinbase', kraken: 'Kraken', bitstamp: 'Bitstamp' };
+const NAMES = EXCHANGE_NAMES;
 
 /** The summary as plain lines. Pure. */
 export function summaryText(s, { days = null, unreadable = 0 } = {}) {
@@ -309,14 +243,6 @@ const shortLine = (e) => Object.entries(e.coins).map(([coin, c]) => {
   const g = c.spreadBps.w90;
   return `${coin}: ${ex}; combined ${c.combined.w60.n}/${c.combined.w90.n}${g !== null ? `, gap ${g} bps` : ''}`;
 }).join('  |  ');
-
-async function fetchJson(url) {
-  const res = await fetch(url, { headers: { 'user-agent': USER_AGENT, accept: 'application/json' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-  const text = await res.text();
-  let body = null;
-  try { body = JSON.parse(text); } catch { body = { message: text.slice(0, 120) }; }
-  return { status: res.status, body };
-}
 
 async function main() {
   const opt = parseArgs(process.argv.slice(2));
