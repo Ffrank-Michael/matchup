@@ -52,7 +52,13 @@ export function makePriceLogEntry({ action, quote, txHash, blockNumber, blockTim
 }
 
 /** How a price was made from a window of trades (audit P2-01): the median of `trades` trades from windowFrom to windowTo. */
-const windowOf = (q) => (q.method ? { method: q.method, trades: q.trades, windowFrom: q.windowFrom, windowTo: q.windowTo } : {});
+const windowOf = (q) => (q.method
+  ? {
+    method: q.method, trades: q.trades, windowFrom: q.windowFrom, windowTo: q.windowTo,
+    // a multi-exchange leg (runner/multiMedian.mjs): each exchange's count and median, which ones made the price, which were dropped
+    ...(q.method === 'multi-median' ? { source: q.source, exchanges: q.exchanges, used: q.used, dropped: q.dropped, spreadBps: q.spreadBps } : {}),
+  }
+  : {});
 
 export function appendPriceLog(entry, file = PRICE_LOG_FILE) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

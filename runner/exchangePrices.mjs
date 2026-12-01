@@ -30,6 +30,8 @@
 // no usable update).
 import { pairOf, isRatioPair, legsOf, ratio18, toUsd8, RATIO_DECIMALS, USD_DECIMALS } from './pairs.mjs';
 import { CFG } from './config.mjs';
+import { multiMedian } from './multiMedian.mjs';
+import { EXCHANGE_NAMES, fetchJson as fetchJsonDefault, readTrades as readTradesDefault } from './exchanges.mjs';
 
 export const SOURCE = 'Bitfinex';
 export const SYMBOLS = { 'BTC/USD': 'tBTCUSD', 'ETH/USD': 'tETHUSD', 'SOL/USD': 'tSOLUSD' };
@@ -44,6 +46,32 @@ export const WINDOWS = {
 };
 /** A window is only asked for once it closed this long ago, so Bitfinex's history has every trade in it. */
 export const WINDOW_SETTLE_SEC = 2;
+
+/**
+ * MULTI-EXCHANGE LEGS (SOL vs HYPE plan, step 4): the coin-vs-coin markets whose legs are priced by the multi-exchange rule
+ * (runner/multiMedian.mjs) instead of their coin's own rule above. Keyed by the coin-vs-coin pair, then by the leg, so the
+ * SOL leg of "SOL/HYPE" can use it while the SOL/USD markets keep their single-trade rule.
+ *
+ *   'SOL/HYPE': { 'SOL/USD': { seconds, settleSec, minPerExchange, minExchanges, outlierBps, sources: ['bitfinex', ...] }, 'HYPE/USD': {...} }
+ *
+ * EMPTY: switched off. Nothing uses the rule today, and every price is made exactly as before. It is switched on for a pair only
+ * after the probe data sets the values (docs/HANDOFF.md).
+ */
+export const RATIO_LEG_RULES = {};
+
+/** The multi-exchange rule of one leg of a coin-vs-coin pair, or null (the leg uses its coin's own rule). Pure. */
+export const legRule = (ratioPair, legPair, rules = RATIO_LEG_RULES) => rules?.[ratioPair]?.[legPair] ?? null;
+
+/**
+ * The window a leg's price is made from, for the planner's deadlines: { seconds, settleSec } from the leg's multi-exchange rule,
+ * else from WINDOWS (with WINDOW_SETTLE_SEC), else null (a single trade, no window). Pure.
+ */
+export function legWindow(ratioPair, legPair, rules = RATIO_LEG_RULES, windows = WINDOWS) {
+  const r = legRule(ratioPair, legPair, rules);
+  if (r) return { seconds: r.seconds, settleSec: r.settleSec };
+  const w = windows[legPair];
+  return w ? { seconds: w.seconds, settleSec: WINDOW_SETTLE_SEC } : null;
+}
 
 /** The median of a list of numbers (the mean of the middle two for an even count). */
 export function median(values) {
@@ -64,6 +92,8 @@ export function createExchangePrices({
   maxJump = 0.20,          // reject a price that moved more than 20% from the last one we handed out
   windows = WINDOWS,       // which coins use a window of trades instead of one trade (P2-01)
   endMargin = CFG.endMargin, // the end window closes this long before the round ends
+  ratioLegRules = RATIO_LEG_RULES, // which coin-vs-coin legs use the multi-exchange rule (none today)
+  readTrades = (exchange, pair, fromSec, toSec) => readTradesDefault(exchange, pair, fromSec, toSec, { fetchJson: (url) => fetchJsonDefault(url, { fetchFn }) }),
 } = {}) {
   const cache = {};        // market name -> { at, quote }
   const lastTry = {};      // market name -> ms
@@ -182,16 +212,67 @@ export function createExchangePrices({
    * firstTradeAfter), and the price is top / bottom with 18 decimals, the same maths as the RatioGuard contract.
    * Both trades are kept in `legs`, so the price log can show where the ratio came from.
    */
+  /**
+   * One leg of a coin-vs-coin pair priced by the multi-exchange rule (RATIO_LEG_RULES): every source in the rule is asked for the
+   * same window, the start window [firstTradeAfter, + seconds) or the end window closing endMargin before endsAt, and
+   * multiMedian() makes the price. Not before the window closed settleSec ago (a non-final error: the runner asks again). A refusal
+   * is FINAL when asking again cannot change it (no price: the round refunds); while an exchange failed it is not final.
+   * Only start and end prices: there is no "latest" multi-exchange quote.
+   */
+  async function multiQuote(ratioPair, legPair, rule, firstTradeAfter, endsAt) {
+    let fromSec;
+    if (firstTradeAfter !== undefined) fromSec = firstTradeAfter;
+    else if (endsAt !== undefined) fromSec = endsAt - endMargin - rule.seconds;
+    else throw new Error(`${ratioPair}: the ${legPair} leg is priced from several exchanges, for a start or an end price only`);
+    const toSec = fromSec + rule.seconds;
+    const nowSec = nowMs() / 1000;
+    if (nowSec < toSec + rule.settleSec) throw new Error(`the ${legPair} price window (${hhmmss(fromSec)} to ${hhmmss(toSec)} UTC) is not over yet; will try again`);
+    const key = `${ratioPair}:${legPair}`;
+    if (nowMs() - (lastTry[key] ?? -Infinity) < minGapMs) throw new Error('price APIs were tried a moment ago; waiting before asking again');
+    lastTry[key] = nowMs();
+    const answers = await Promise.all(rule.sources.map((ex) => readTrades(ex, legPair, fromSec, toSec)));
+    const results = Object.fromEntries(rule.sources.map((ex, i) => [ex, answers[i]]));
+    const r = multiMedian(results, fromSec, toSec, rule);
+    const exchanges = Object.fromEntries(Object.entries(r.exchanges).map(([ex, p]) => [ex, { n: p.n, median: p.median, counts: p.counts, ...(p.why ? { why: p.why } : {}) }]));
+    if (!r.ok) {
+      const seen = Object.entries(exchanges).map(([ex, p]) => `${EXCHANGE_NAMES[ex] ?? ex} ${p.why ?? `${p.n} trades`}`).join('; ');
+      const e = new Error(`${legPair} from ${hhmmss(fromSec)} to ${hhmmss(toSec)} UTC: ${r.reason} (${seen})${r.final ? ': no price, so the round refunds' : '; will try again'}`);
+      e.final = r.final;
+      throw e;
+    }
+    jumpCheck(key, r.usd); // its own memory: never compared with the coin's own USD market
+    const lastTrade = Math.max(...r.used.flatMap((ex) => (results[ex].trades ?? []).filter((t) => t.ms >= fromSec * 1000 && t.ms < toSec * 1000).map((t) => t.ms)));
+    return {
+      price: toUsd8(r.usd), decimals: USD_DECIMALS, usd: r.usd,
+      quotedAt: Math.floor(nowSec), tradeAt: Math.floor(lastTrade / 1000),
+      source: rule.sources.map((ex) => EXCHANGE_NAMES[ex] ?? ex).join(', '),
+      method: 'multi-median', trades: r.trades, windowFrom: fromSec, windowTo: toSec,
+      exchanges, used: r.used, dropped: r.dropped, spreadBps: r.spreadBps,
+    };
+  }
+
+  /** A leg's quote: the multi-exchange rule when RATIO_LEG_RULES lists it for this pair, otherwise its coin's own rule. */
+  const legQuote = (ratioPair, legPair, firstTradeAfter, endsAt) => {
+    const rule = legRule(ratioPair, legPair, ratioLegRules);
+    return rule ? multiQuote(ratioPair, legPair, rule, firstTradeAfter, endsAt) : usdQuote(legPair, firstTradeAfter, endsAt);
+  };
+
   async function ratioQuote(pair, firstTradeAfter, endsAt) {
     const [topPair, bottomPair] = legsOf(pair);
-    const top = await usdQuote(topPair, firstTradeAfter, endsAt);
-    const bottom = await usdQuote(bottomPair, firstTradeAfter, endsAt);
+    const top = await legQuote(pair, topPair, firstTradeAfter, endsAt);
+    const bottom = await legQuote(pair, bottomPair, firstTradeAfter, endsAt);
     const price = ratio18(top.price, bottom.price);
     const value = Number(price) / 10 ** RATIO_DECIMALS;
     jumpCheck(pair, value);
-    const leg = (p, q) => ({ pair: p, usd: q.usd, price: String(q.price), tradeAt: q.tradeAt, quotedAt: q.quotedAt, ...(q.method ? { method: q.method, trades: q.trades, windowFrom: q.windowFrom, windowTo: q.windowTo } : {}) });
+    const leg = (p, q) => ({
+      pair: p, usd: q.usd, price: String(q.price), tradeAt: q.tradeAt, quotedAt: q.quotedAt,
+      ...(q.method ? { method: q.method, trades: q.trades, windowFrom: q.windowFrom, windowTo: q.windowTo } : {}),
+      // a multi-exchange leg also keeps each exchange's count and median, which ones made the price and which were dropped
+      ...(q.method === 'multi-median' ? { source: q.source, exchanges: q.exchanges, used: q.used, dropped: q.dropped, spreadBps: q.spreadBps } : {}),
+    });
+    const multi = [top, bottom].some((q) => q.method === 'multi-median');
     return {
-      price, usd: value, decimals: RATIO_DECIMALS, source: SOURCE,
+      price, usd: value, decimals: RATIO_DECIMALS, source: multi ? [...new Set([top.source, bottom.source].flatMap((s) => s.split(', ')))].join(', ') : SOURCE,
       quotedAt: Math.max(top.quotedAt, bottom.quotedAt),
       tradeAt: Math.max(top.tradeAt, bottom.tradeAt), // the later of the two trades: the ratio exists from that moment
       legs: [leg(topPair, top), leg(bottomPair, bottom)],

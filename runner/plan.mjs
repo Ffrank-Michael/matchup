@@ -30,7 +30,7 @@ import * as coinFlipper from '../agents/coinFlipper.mjs';
 import * as contrarian from '../agents/contrarian.mjs';
 import { findSettleIds } from './settleIds.mjs';
 import { legsOf, pairOf, priceNumber } from './pairs.mjs';
-import { WINDOWS, WINDOW_SETTLE_SEC } from './exchangePrices.mjs';
+import { WINDOWS, RATIO_LEG_RULES, legWindow } from './exchangePrices.mjs';
 import { AI_AGENTS, MIN_CANDLES, COULDNT_DECIDE, candlesFor, frameLabel } from '../agents/ai.mjs';
 import { legalStake, fmtUsdc, opposite } from '../agents/lib.mjs';
 
@@ -191,22 +191,24 @@ export function unmatchedBack(r, p) {
 /** Calls on both sides: the only kind of round that needs a price push when cfg.matchedOnly is set. */
 const twoSided = (r) => !!r && r.up > 0 && r.down > 0;
 
-/** Seconds of a market's price window plus the wait for Bitfinex's history to hold all of it; 0 for a single trade (SOL). A coin-vs-coin market waits for its slower coin. */
-function windowWait(m) {
+/**
+ * The windows a market's price is made from: one per leg (a USD market is its own only leg), { seconds, settleSec } each, from
+ * legWindow(): the leg's multi-exchange rule for this coin-vs-coin pair (RATIO_LEG_RULES, none today), else its coin's WINDOWS
+ * entry, else none (a single trade, SOL). cfg.ratioLegRules replaces RATIO_LEG_RULES (tests).
+ */
+const legWindows = (m, cfg = {}) => {
   const pair = pairOf(m.name);
-  const legs = legsOf(pair) ?? [pair];
-  return Math.max(0, ...legs.map((p) => (WINDOWS[p] ? WINDOWS[p].seconds + WINDOW_SETTLE_SEC : 0)));
-}
-const windowLength = (m) => {
-  const pair = pairOf(m.name);
-  return Math.max(0, ...(legsOf(pair) ?? [pair]).map((p) => WINDOWS[p]?.seconds ?? 0));
+  return (legsOf(pair) ?? [pair]).map((p) => legWindow(pair, p, cfg.ratioLegRules ?? RATIO_LEG_RULES, WINDOWS)).filter(Boolean);
 };
+/** Seconds of a market's price window plus the wait for the exchanges' history to hold all of it; 0 for a single trade (SOL). A coin-vs-coin market waits for its slower coin. */
+const windowWait = (m, cfg) => Math.max(0, ...legWindows(m, cfg).map((w) => w.seconds + w.settleSec));
+const windowLength = (m, cfg) => Math.max(0, ...legWindows(m, cfg).map((w) => w.seconds));
 
 /** Seconds after the lock from which the start price can first be read: SOL at once (lock + startAfter), BTC and ETH once their window has closed. */
-export const startReadyAfter = (m, cfg) => cfg.startAfter + windowWait(m);
+export const startReadyAfter = (m, cfg) => cfg.startAfter + windowWait(m, cfg);
 
 /** Seconds after the lock at which the end price window opens (SOL: the single end trade, endMargin before the end). */
-export const endWindowOpensAfter = (m, cfg) => m.roundLength - cfg.endMargin - windowLength(m);
+export const endWindowOpensAfter = (m, cfg) => m.roundLength - cfg.endMargin - windowLength(m, cfg);
 
 /**
  * Seconds after the lock until which the runner keeps asking for the start price: startGiveUp of the round, or startMargin after
