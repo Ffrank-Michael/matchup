@@ -1,10 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { endedWords, sideText } from "@/lib/coin-vs-coin";
-
-
+import { endedWords, pickedLine, sideText } from "@/lib/coin-vs-coin";
 import { MARKETS } from "@/lib/markets";
+import { NEUTRAL_PILL, RESULT_TAG_COLOURS, resultTagText, type ResultKind } from "@/lib/result-tag";
 import { oneSidedNote } from "@/lib/one-sided";
 import { refundReasonText } from "@/lib/refund-reason";
 import {
@@ -170,6 +169,17 @@ export function YourCalls({
             const delta = !decided ? null : settledPayout(mine, myTotal, otherTotal, wonIt) - mine;
             // nobody on the other side yet (or at all): say what happens to the money
             const waitNote = round && !p.claimed ? oneSidedNote(round, nowSec) : null;
+            const winner = round?.state === "up" ? "UP" : round?.state === "down" ? "DOWN" : null;
+            // Up or Down: "UP", "DOWN", "Refunded" as before; Coin vs Coin: "ETH did better" or "Level"
+            const ended = round ? endedWords(market, winner, round.state === "refunded", s?.startPrice ?? null, s?.endPrice ?? null) : null;
+            // one result tag on a finished row: "Won +$0.49", "Lost -$0.50" or "Refunded"
+            const resultKind: ResultKind | null = decided ? (wonIt ? "won" : "lost") : round?.state === "refunded" ? "refunded" : null;
+            const tag = resultKind
+              ? resultTagText(resultKind, delta !== null && delta !== 0n ? usdc(delta < 0n ? -delta : delta) : null)
+              : null;
+            // Coin vs Coin: "You picked ETH. BTC did better." or "Level, everyone is refunded."
+            const plain = round ? pickedLine(market, side, winner, ended?.result === "Level" && ended.plain) : null;
+            const ratio = market?.kind === "ratio";
             return (
               <li
                 key={`${p.marketId}-${p.roundIndex}`}
@@ -181,48 +191,50 @@ export function YourCalls({
                     onClick={() => onOpen(p.marketId, p.roundIndex)}
                     className="block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className="flex items-center gap-2">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span
                         className="rounded-full px-2 py-0.5 text-[11px] font-bold"
-                        style={{
-                          background:
-                            side === "UP"
-                              ? "var(--color-up)"
-                              : "var(--color-down)",
-                          color: INK,
-                        }}
+                        style={
+                          // Coin vs Coin: a neutral pill, so the call never looks like a win or a loss
+                          ratio
+                            ? NEUTRAL_PILL
+                            : {
+                                background: side === "UP" ? "var(--color-up)" : "var(--color-down)",
+                                color: INK,
+                              }
+                        }
                       >
                         {sideText(market, side)}
                       </span>
                       <span className="font-mono tabular-nums">
                         {usdc(mine)}
                       </span>
+                      {resultKind && tag ? (
+                        <span
+                          data-testid="result-tag"
+                          className="rounded-full border px-2.5 py-1 text-[13px] font-bold leading-none tabular-nums"
+                          style={RESULT_TAG_COLOURS[resultKind]}
+                        >
+                          {tag}
+                        </span>
+                      ) : null}
                     </span>
+                    {plain ? (
+                      <span data-testid="picked-line" className="mt-1 block text-[13px] text-foreground">
+                        {plain}
+                      </span>
+                    ) : null}
                     <span className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
-                      {round ? (
-                        <RoundBadge
-                          status={(() => {
-                            // Up or Down: "UP", "DOWN", "Refunded" as before; Coin vs Coin: "ETH did better" or "Level"
-                            const ended = endedWords(market, round.state === "up" ? "UP" : round.state === "down" ? "DOWN" : null, round.state === "refunded", s?.startPrice ?? null, s?.endPrice ?? null);
-                            return roundStatusOf(round.lockTimeSec, round.endTimeSec, nowSec, ended.result, ended.plain);
-                          })()}
-                        />
+                      {round && ended ? (
+                        <RoundBadge status={roundStatusOf(round.lockTimeSec, round.endTimeSec, nowSec, ended.result, ended.plain)} />
                       ) : null}
                       <span className="truncate">
                         {market?.name ?? `Market ${p.marketId}`}
                         {round
                           ? ` · ${clock(round.lockTimeSec)} to ${clock(round.endTimeSec)}`
-                          : ""}{" "}
-                        · {d.text}
-                        {delta !== null && delta !== 0n ? (
-                          <span
-                            className={
-                              delta > 0n
-                                ? " font-semibold text-up"
-                                : " font-semibold"
-                            }
-                          >{` · ${delta > 0n ? "won" : "lost"} ${usdc(delta < 0n ? -delta : delta)}`}</span>
-                        ) : null}
+                          : ""}
+                        {/* a finished row says won, lost or refunded once, in its tag; the rest say Open, Running or Paid out */}
+                        {!resultKind ? ` · ${d.text}` : p.claimed && resultKind === "won" ? " · Paid out" : ""}
                         {round?.state === "refunded"
                           ? ` · ${refundReasonText(s?.reason)}`
                           : ""}

@@ -225,3 +225,13 @@ export function endedWords(m: SidesMarket | null | undefined, winner: Side | nul
   if (refunded && start !== null && end !== null && start === end) return { result: resultWords(m, null), plain: true };
   return { result: refunded ? "Refunded" : null, plain: false };
 }
+
+/**
+ * The plain line under a finished Coin vs Coin call in Your calls: "You picked ETH. BTC did better.", or RATIO_LEVEL_END when the
+ * round ended level; null for an Up or Down market, or a round with no winner that was not level (refunded for another reason).
+ */
+export function pickedLine(m: SidesMarket | null | undefined, side: Side, winner: Side | null, level: boolean): string | null {
+  if (!isRatio(m)) return null;
+  if (winner) return `You picked ${coinOf(m!, side)}. ${coinOf(m!, winner)} did better.`;
+  return level ? RATIO_LEVEL_END : null;
+}

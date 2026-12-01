@@ -12,8 +12,9 @@ import {
 } from "./coin-vs-coin.ts";
 import {
   DETAILS, endedWords, leaderWords, RATIO_LEVEL_END, RATIO_LEVEL_NOW, ratioChartCaption, ratioDetailsLine, ratioLeadLine, ratioMoveLine,
-  resultWords, sideText, wonWords,
+  pickedLine, resultWords, sideText, wonWords,
 } from "./coin-vs-coin.ts";
+import { NEUTRAL_PILL, RESULT_TAG_COLOURS, resultTagText } from "./result-tag.ts";
 import { CAPTION, CARD_TITLE, HEADING, SECTION_HEADING, SECTION_NOTE } from "./text-styles.ts";
 
 const has = (src: string, text: string) => assert.ok(src.includes(text), `missing: ${text}`);
@@ -281,6 +282,7 @@ test("no Coin vs Coin text says UP, DOWN, wins, an arrow or 'price is above/belo
   const texts = [];
   for (const m of [ETHBTC, SOLHYPE]) {
     for (const s of ["UP", "DOWN"] as const) texts.push(sideText(m, s), resultWords(m, s) ?? "", wonWords(m, s), ratioLeadLine(m, s), leaderWords(m, s), doesBetter(m.pair.split("/")[s === "UP" ? 0 : 1]));
+    texts.push(pickedLine(m, "UP", "DOWN", false) ?? "", pickedLine(m, "DOWN", "DOWN", false) ?? "");
     texts.push(resultWords(m, null) ?? "", ratioChartCaption(m), ratioMoveLine(m, "+0.12%"), ratioDetailsLine(m), ...Object.values(m.sides));
   }
   texts.push(RATIO_LEVEL_END, RATIO_LEVEL_NOW);
@@ -311,6 +313,27 @@ test("every place that shows a round uses the coin words for Coin vs Coin", () =
   has(read("components", "kairo", "round-chart.tsx"), '{labelsOnly ? "start" : `start ${formatValue(startPrice)}`}');
 });
 
+test("Your calls: one result tag, a neutral Coin vs Coin pill and one plain line", () => {
+  assert.equal(resultTagText("won", "$0.49"), "Won +$0.49");
+  assert.equal(resultTagText("lost", "$0.50"), "Lost -$0.50");
+  assert.equal(resultTagText("refunded", null), "Refunded");
+  assert.equal(pickedLine(ETHBTC, "UP", "DOWN", false), "You picked ETH. BTC did better.");
+  assert.equal(pickedLine(ETHBTC, "DOWN", "DOWN", false), "You picked BTC. BTC did better.");
+  assert.equal(pickedLine(SOLHYPE, "UP", "UP", false), "You picked SOL. SOL did better.");
+  assert.equal(pickedLine(ETHBTC, "UP", null, true), "Level, everyone is refunded.");
+  assert.equal(pickedLine(ETHBTC, "UP", null, false), null); // refunded for another reason: the refund reason says why
+  assert.equal(pickedLine(BTCUSD, "UP", "UP", false), null); // Up or Down has no such line
+  // colours: win in the win colour, loss in a warm coral (not the win colour, not grey), refund neutral; the pill neutral
+  assert.equal(RESULT_TAG_COLOURS.won.color, "var(--color-up)");
+  assert.match(RESULT_TAG_COLOURS.lost.color, /^oklch\(0\.7\d 0\.1\d [23]\d\)$/); // light enough to read on the dark background, a red-orange hue
+  assert.equal(RESULT_TAG_COLOURS.refunded.color, "var(--color-foreground)");
+  assert.doesNotMatch(JSON.stringify(NEUTRAL_PILL), /color-up|color-down/);
+  const src = read("components", "kairo", "your-calls.tsx");
+  for (const t of ["? NEUTRAL_PILL","resultTagText(resultKind,", "RESULT_TAG_COLOURS[resultKind]", "text-[13px] font-bold", "pickedLine(market, side, winner,", "<StartEnd"]) has(src, t);
+  // the old duplicate "Lost · lost $0.50" is gone
+  assert.ok(!src.includes('"won" : "lost"} '), "duplicate won/lost text");
+  assert.ok(!src.includes("· {d.text}"), "status text next to the tag");
+});
 
 test("no text says Matchup itself takes the money or has access to it", () => {
   const wallet = read("components", "kairo", "wallet-button.tsx");
