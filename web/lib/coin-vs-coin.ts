@@ -246,3 +246,5 @@ export const COMING_SOON_PAIRS = [{ key: "SOLHYPE", a: "SOL", b: "HYPE" }] as co
 export const comingSoonPairs = (liveKeys: readonly string[]) => COMING_SOON_PAIRS.filter((p) => !liveKeys.includes(p.key));
 /** What a screen reader hears for the card: "SOL vs HYPE, coming soon". */
 export const comingSoonLabel = (a: string, b: string) => `${a} vs ${b}, ${COMING_SOON.toLowerCase()}`;
+/** The faded stand-in for the percentage on a Coming soon panel: not a number. */
+export const SOON_PLACEHOLDER = "--.--%";

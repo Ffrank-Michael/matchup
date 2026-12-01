@@ -376,7 +376,23 @@ test("Coin vs Coin: SOL vs HYPE shows as a Coming soon card that cannot be used,
   for (const t of ['data-testid="soon-panel-SOL"', 'data-testid="soon-panel-HYPE"', ">Coming soon<", 'aria-label="SOL vs HYPE, coming soon"']) has(card, t);
   assert.doesNotMatch(card, /<button|<a |href=|onclick|hover:|tabindex/i);
   const text = card.replace(/<[^>]+>/g, " ");
-  assert.doesNotMatch(text, /\d|%|\$|—/, text);
+  assert.doesNotMatch(text, /\d|\$|—/, text);
+  // each panel is the live panel's layout: the coin name once, small (the card title style), then a faded "--.--%" where the
+  // percentage sits, in the same font and size as the real one (components/kairo/matchup-card.tsx)
+  const { SOON_PLACEHOLDER } = await import("./coin-vs-coin.ts");
+  const { CARD_TITLE } = await import("./text-styles.ts");
+  assert.equal(SOON_PLACEHOLDER, "--.--%");
+  assert.equal(text.match(/\bSOL\b/g)?.length, 1, text);
+  assert.equal(text.match(/\bHYPE\b/g)?.length, 1, text);
+  assert.equal(text.match(/--\.--%/g)?.length, 2, text);
+  has(card, `<span class="${CARD_TITLE}">SOL</span>`);
+  const live = read("components", "kairo", "matchup-card.tsx");
+  const numberLine = "mt-2 block truncate font-mono text-[22px] font-semibold leading-none tracking-[-0.04em]";
+  const sizes = "tabular-nums @[360px]:mt-3 @[360px]:text-[30px] @[720px]:text-[36px]";
+  const padding = "px-2.5 py-2.5 transition-[opacity,border-color,background-color] duration-300 @[360px]:px-4 @[360px]:py-3.5";
+  for (const t of [numberLine, sizes, "flex min-w-0 items-center gap-1.5"]) { has(live, t); has(card, t); }
+  has(live, padding); // the live panel's padding ...
+  has(card, "rounded-xl border border-border bg-muted/20 px-2.5 py-2.5 @[360px]:px-4 @[360px]:py-3.5"); // ... and the same here
   // it imports only React, the words and the text styles: nothing that reads the chain, prices or the clock
   const imports = read("lib", "coming-soon-card.ts").match(/^import .+$/gm) ?? [];
   assert.deepEqual(imports.map((l) => /from "([^"]+)"/.exec(l)?.[1]), ["react", "./coin-vs-coin.ts", "./text-styles.ts"]);
