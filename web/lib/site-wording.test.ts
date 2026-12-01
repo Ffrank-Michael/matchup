@@ -344,3 +344,45 @@ test("no text says Matchup itself takes the money or has access to it", () => {
   }
   assert.match(wallet, /Remove the Matchup contract&apos;s permission to use my USDC/);
 });
+
+test("Coin vs Coin: SOL vs HYPE shows as a Coming soon card that cannot be used, and only until its market is live", async () => {
+  const { COMING_SOON, comingSoonLabel, comingSoonPairs } = await import("./coin-vs-coin.ts");
+  const { comingSoonCards } = await import("./coming-soon-card.ts");
+  const { MatchupRow } = await import("./matchup-row.ts");
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  assert.equal(COMING_SOON, "Coming soon");
+  assert.equal(comingSoonLabel("SOL", "HYPE"), "SOL vs HYPE, coming soon");
+  for (const t of [COMING_SOON, comingSoonLabel("SOL", "HYPE")]) assert.doesNotMatch(t, /—|\d/, t);
+
+  // the Coin vs Coin row as the home page builds it: the live cards, then a Coming soon card for each pair without a market
+  const row = (liveKeys: string[]) => {
+    const soon = comingSoonPairs(liveKeys);
+    const live = liveKeys.map((k) => createElement("div", { key: k, "data-live": k }, k));
+    return renderToStaticMarkup(createElement(MatchupRow, { pairs: liveKeys.length + soon.length }, [...live, ...comingSoonCards(soon, 3)]));
+  };
+  // no SOL vs HYPE market: ETH vs BTC and the Coming soon card share the row (two halves on a laptop, stacked on a phone)
+  const before = row(["ETHBTC"]);
+  assert.equal(before.match(/data-testid="coming-soon-card"/g)?.length, 1);
+  assert.match(before, /data-columns="2"/);
+  assert.match(before, /class="grid grid-cols-1 /);
+  // a real SOL vs HYPE market: the live card only, never both
+  const after = row(["ETHBTC", "SOLHYPE"]);
+  assert.doesNotMatch(after, /coming-soon/);
+  assert.equal(after.match(/data-live="SOLHYPE"/g)?.length, 1);
+
+  // the card: SOL and HYPE, the label, nothing to click, no hover, no numbers, no chain data
+  const card = renderToStaticMarkup(createElement("div", null, comingSoonCards(comingSoonPairs([]), 0)));
+  for (const t of ['data-testid="soon-panel-SOL"', 'data-testid="soon-panel-HYPE"', ">Coming soon<", 'aria-label="SOL vs HYPE, coming soon"']) has(card, t);
+  assert.doesNotMatch(card, /<button|<a |href=|onclick|hover:|tabindex/i);
+  const text = card.replace(/<[^>]+>/g, " ");
+  assert.doesNotMatch(text, /\d|%|\$|—/, text);
+  // it imports only React, the words and the text styles: nothing that reads the chain, prices or the clock
+  const imports = read("lib", "coming-soon-card.ts").match(/^import .+$/gm) ?? [];
+  assert.deepEqual(imports.map((l) => /from "([^"]+)"/.exec(l)?.[1]), ["react", "./coin-vs-coin.ts", "./text-styles.ts"]);
+  assert.doesNotMatch(read("lib", "coming-soon-card.ts"), /Date\.now|useState|useEffect/);
+  // the home page puts them after the live cards and counts them in the row
+  has(home, "comingSoonPairs(LIVE_MATCHUPS.map((p) => p.key))");
+  has(home, "<MatchupRow pairs={LIVE_MATCHUPS.length + SOON_MATCHUPS.length}>");
+  has(home, "{comingSoonCards(SOON_MATCHUPS, COINS.length + LIVE_MATCHUPS.length)}");
+});

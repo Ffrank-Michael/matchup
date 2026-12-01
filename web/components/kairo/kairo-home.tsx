@@ -16,7 +16,8 @@ import {
   secondsToNextLock,
   type MarketKey,
 } from "@/lib/markets";
-import { COIN_VS_COIN_HEADING, COIN_VS_COIN_ROUNDS, pickWords, UP_OR_DOWN_HEADING } from "@/lib/coin-vs-coin";
+import { COIN_VS_COIN_HEADING, COIN_VS_COIN_ROUNDS, comingSoonPairs, pickWords, UP_OR_DOWN_HEADING } from "@/lib/coin-vs-coin";
+import { comingSoonCards } from "@/lib/coming-soon-card";
 import { waitingSide } from "@/lib/hot-round";
 import { MatchupRow } from "@/lib/matchup-row";
 import { readShare, sharedNote, type Shared } from "@/lib/share-link";
@@ -62,6 +63,9 @@ import { usePlayer } from "@/onchain/usePlayer";
 // leaderboard. The full chart opens from the selected card (a sheet from the bottom on a phone, a centred panel on a laptop).
 // Only the prices are real data right now: one Bitfinex feed (lib/price-feed.ts) supplies every number.
 // Rounds, money and the agents' records are read from the contract; prices come from Bitfinex.
+
+/** Coin vs Coin pairs not live yet (SOL vs HYPE), shown as Coming soon cards; gone once the deployment has their market. */
+const SOON_MATCHUPS = comingSoonPairs(LIVE_MATCHUPS.map((p) => p.key));
 
 export function KairoHome() {
   const [selected, setSelected] = React.useState<MarketKey>("BTC");
@@ -244,7 +248,7 @@ export function KairoHome() {
             width (lib/matchup-row.ts). The two coins' last-hour changes come from their own last-hour points (the coin cards' lines). */}
           {LIVE_MATCHUPS.length ? (
             <MarketSection id="coin-vs-coin" heading={COIN_VS_COIN_HEADING} note={COIN_VS_COIN_ROUNDS}>
-              <MatchupRow pairs={LIVE_MATCHUPS.length}>
+              <MatchupRow pairs={LIVE_MATCHUPS.length + SOON_MATCHUPS.length}>
                 {LIVE_MATCHUPS.map((p, i) => {
                   const m = marketFor(p.key, frame);
                   return (
@@ -264,6 +268,8 @@ export function KairoHome() {
                     />
                   );
                 })}
+                {/* SOL vs HYPE until its market is in the deployment file: a Coming soon card that cannot be used */}
+                {comingSoonCards(SOON_MATCHUPS, COINS.length + LIVE_MATCHUPS.length)}
               </MatchupRow>
             </MarketSection>
           ) : null}

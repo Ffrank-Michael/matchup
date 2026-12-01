@@ -235,3 +235,14 @@ export function pickedLine(m: SidesMarket | null | undefined, side: Side, winner
   if (winner) return `You picked ${coinOf(m!, side)}. ${coinOf(m!, winner)} did better.`;
   return level ? RATIO_LEVEL_END : null;
 }
+
+// ---- a Coin vs Coin pair that is not live yet (SOL vs HYPE): a "Coming soon" card next to the live ones ----
+
+/** The label on a Coin vs Coin card that is not live yet. No date and no promise. */
+export const COMING_SOON = "Coming soon";
+/** Pairs shown as a Coming soon card until the deployment file has a market for them: SOL vs HYPE. */
+export const COMING_SOON_PAIRS = [{ key: "SOLHYPE", a: "SOL", b: "HYPE" }] as const;
+/** The Coming soon pairs to show, given the keys of the live pairs ("ETHBTC"): a pair with a live market is never shown twice. */
+export const comingSoonPairs = (liveKeys: readonly string[]) => COMING_SOON_PAIRS.filter((p) => !liveKeys.includes(p.key));
+/** What a screen reader hears for the card: "SOL vs HYPE, coming soon". */
+export const comingSoonLabel = (a: string, b: string) => `${a} vs ${b}, ${COMING_SOON.toLowerCase()}`;
