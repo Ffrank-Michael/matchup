@@ -1,4 +1,4 @@
-# Handoff: SOL vs HYPE (multi-exchange price), state on 1 Dec 2026
+# Handoff: SOL vs HYPE (multi-exchange price), state on 1 Dec 2026 (after step 9)
 
 A short note so the work can go on without Claude Code. Everything below is on the `hot` branch, **not pushed**.
 
@@ -11,6 +11,9 @@ A short note so the work can go on without Claude Code. Everything below is on t
 | 3 | `2624e47` | `runner/multiMedian.mjs`: the price rule (below), pure code, 13 tests. |
 | 4 | `da0c0e7` | Wired into `runner/exchangePrices.mjs` and `runner/plan.mjs` behind `RATIO_LEG_RULES`. |
 | 6 | `46f0a89` | Config: `SOL/HYPE` in `runner/pairs.mjs`; `PLANNED_COINS` and `PLANNED_RATIO` in `scripts/markets.mjs`; proposed values in `PROPOSED_SOL_HYPE_LEG_RULES`. |
+| 7 | `618338e` | `scripts/deploy-ratio-mainnet.mjs` takes `--pair ethbtc\|solhype`, uses the next free market id, refuses a market that already exists, and refuses SOL/HYPE until the rule is switched on for both legs. Checked read-only against mainnet: ETH/BTC `--verify-only` passes all 22 checks. |
+| 8 | `3ac839f` | Website: the SOL vs HYPE face-off card, hidden until the deployment file has the market; HYPE live price and candles (Bitfinex, subscribed only then); "Prices are relayed from several exchanges." and the "Where the prices come from" wording for this pair. |
+| 9 | `5a23074` | Agents: HYPE candles (`runner/candles.mjs`, `CANDLE_SYMBOLS`), with HYPE's last trade carried into quiet minutes for up to 30 minutes. Measured: 118 SOL/HYPE candles instead of 20. |
 
 **The price rule** (one coin, one window; `runner/multiMedian.mjs`):
 1. Per exchange: its trades in the window. It counts only with a full answer and at least **2** trades. Its price is its median.
@@ -25,9 +28,10 @@ The windows are the runner's own: the start window from 2 s after the lock, the 
 ## What is switched off
 
 - `RATIO_LEG_RULES` in `runner/exchangePrices.mjs` is **empty**. Every price is made exactly as before, and the tests prove that the deadlines are today's and that SOL/USD keeps its single trade.
-- HYPE has **no** Bitfinex symbol in `SYMBOLS`. A SOL/HYPE market, if one existed, would be refused rather than priced from single trades.
+- HYPE has **no** Bitfinex price symbol in `SYMBOLS`. A SOL/HYPE market, if one existed, would be refused rather than priced from single trades. HYPE has a **candle** symbol only (`CANDLE_SYMBOLS`, the agents' charts).
 - HYPE and SOL/HYPE are **not** in `COINS`, `CHAINLINK_MAINNET`, `RATIO_PAIRS` or `RATIO_MARKETS` (`scripts/markets.mjs`). So `scripts/deploy.mjs` and `scripts/deploy-ratio.mjs` deploy and verify exactly what they did before.
-- Nothing is deployed, no market exists, and the website and agents are unchanged.
+- `scripts/deploy-ratio-mainnet.mjs --pair solhype` **stops at once** while the rule is off.
+- The website card, HYPE feed and agents' picks only appear once a SOL/HYPE market is in the deployment file and on chain. Nothing is deployed and no market exists.
 
 ## What data we are waiting for
 
@@ -67,27 +71,15 @@ sudo systemctl daemon-reload && sudo systemctl enable --now matchup-liquidity-pr
 - In `PLANNED_RATIO.solhype`: `bandBps`. Keep 250 if the measured gap's worst case stays well under 2.5%.
 - Update the tests that pin these numbers.
 
-**D. Still to build** (each with tests; nothing live changes until G):
-1. HYPE candles for the agents' charts and the site: `runner/candles.mjs` needs a HYPE source. Bitfinex's HYPE candles are very sparse; consider building them from the probe's exchanges.
-2. `runner/guide.mjs` scoring fallback: use the same rule for SOL/HYPE.
-3. Generalize `scripts/deploy-ratio-mainnet.mjs`:
-   - `--pair solhype`, reading `PLANNED_RATIO`/`PLANNED_COINS`;
-   - "next free market id" instead of exactly 12;
-   - refuse unless `RATIO_LEG_RULES` has `SOL/HYPE`;
-   - the same leg checks: labels "SOL / USD" and "HYPE / USD", 8 decimals, not older than 25 h.
-4. Website:
-   - `web/lib/markets.ts` `MATCHUPS` gets `SOLHYPE`;
-   - `web/lib/price-feed.ts` gets HYPE;
-   - `web/lib/price-rule.ts` and How it works get the multi-exchange rule;
-   - `web/app/api/start-price/route.ts` uses the same rule, or skips the cross-check for this pair.
-
-   It shows by itself once the deployment file has the market. The Coin vs Coin row already takes a second card.
-5. Phone alerts (`runner/supervise.mjs` notify): 3 refunds in a row on a market; an exchange failing for 30 minutes; a Chainlink leg older than 20 h; gas under 1 USDC. None of these alert today.
-6. Publish each push's per-exchange trades (they are already in the price log), so anyone can recompute a price.
+**D. Still to build** (each with tests; nothing live changes until G). Done: HYPE candles (step 9), the deploy script (step 7) and the website (step 8).
+1. **`runner/guide.mjs` scoring fallback for SOL/HYPE (needed before go-live).** The agents' picks are scored from the runner's price log when the runner pushed a price, otherwise from Bitfinex trades. On mainnet the runner pushes only for rounds with calls on both sides, so most rounds use the Bitfinex fallback, and Bitfinex alone has no HYPE price there: most SOL/HYPE picks would show "no result". Use `runner/exchanges.mjs` and `multiMedian` (the same rule) in that fallback for a pair listed in `RATIO_LEG_RULES`.
+2. Phone alerts (`runner/supervise.mjs` notify): 3 refunds in a row on a market; an exchange failing for 30 minutes; a Chainlink leg older than 20 h; gas under 1 USDC. None of these alert today.
+3. Publish each push's per-exchange trades (they are already in the price log), so anyone can recompute a price.
+4. Optional: the site's live HYPE price and last-hour change come from Bitfinex only (display), and HYPE trades rarely there, so the SOL vs HYPE card may often show "…" for HYPE. A second live source for the site (for example Bitstamp's public websocket) would fix that.
 
 **E. Testnet rehearsal:** a full SOL/HYPE round (two calls, start and end push, settle, claim) on a v2 testnet arena. Arc testnet may have no HYPE Chainlink feed; then use a stand-in feed.
 
-**F. Switch it on** (one line, then tests): `RATIO_LEG_RULES = { 'SOL/HYPE': PROPOSED_SOL_HYPE_LEG_RULES }`. Move HYPE and SOL/HYPE into the deploy tables only together with step D3.
+**F. Switch it on** (one line, then tests, then commit; the deploy script refuses uncommitted changes to `runner/exchangePrices.mjs`): `RATIO_LEG_RULES = { 'SOL/HYPE': PROPOSED_SOL_HYPE_LEG_RULES }`. Update the tests that expect it empty; they say which ones. The deploy script reads the planned tables directly, so HYPE and SOL/HYPE do not need to move into `COINS` or `RATIO_PAIRS`.
 
 **G. Mainnet: needs the owner's approval at each step:**
 1. **Approve:** the band (permanent) and go or no-go, with the probe and gap numbers in hand.
@@ -97,8 +89,17 @@ sudo systemctl daemon-reload && sudo systemctl enable --now matchup-liquidity-pr
    sudo systemctl restart kairo-runner
    ```
    The log must show the `checked:` line and no `STOP:`.
-3. **Approve:** run `node scripts/deploy-ratio-mainnet.mjs --pair solhype` (dry run), then again with `--i-understand-this-spends-real-usdc`, from the owner wallet. That's the RatioGuard SOL/USD over HYPE/USD, the relay (pusher = the runner) and `createMarket "SOL/HYPE 1h"`. Then run `--verify-only`. Restart the runner; it must now report one more relay feed. Expect one "market created" phone alert.
-4. **Approve:** the website on the production branch, after `NEXT_PUBLIC_NETWORK=mainnet npm run build` passes in `web/`.
+3. **Approve:** on your PC, run:
+   ```
+   node scripts/deploy-ratio-mainnet.mjs --pair solhype
+   ```
+   That's the dry run: read it. Then run it again with `--i-understand-this-spends-real-usdc`, from the owner wallet. It deploys the RatioGuard (SOL/USD over HYPE/USD), the relay (pusher = the runner) and `createMarket "SOL/HYPE 1h"` at the next free id (13 today). Then run:
+   ```
+   node scripts/deploy-ratio-mainnet.mjs --pair solhype --verify-only
+   ```
+   - The script uses the arena owner key from `.env`. If the arena has already been handed to a hardware wallet, it cannot send; the hardware wallet would have to send the three steps.
+   - Restart the runner; it must now report one more relay feed. Expect one "market created" phone alert.
+4. **Approve:** the website on the production branch, after `NEXT_PUBLIC_NETWORK=mainnet npm run build` passes in `web/`. The SOL vs HYPE card appears by itself once the deployment file lists the market.
 5. Watch the first rounds: the price log entries carry each exchange's count and median. If anything looks wrong, `setMarketPaused(<id>, true)` from the owner wallet stops new calls.
 
 ## Trust, said plainly
@@ -111,7 +112,16 @@ The relay accepts any price within the band of Chainlink's own figure. Inside it
 node --test runner/*.test.mjs
 node --test agents/agents.test.mjs agents/ai.test.mjs
 npm run test:scripts
+cd web && npm test && npx eslint .
 ```
-On 1 Dec 2026 all pass: runner 310, agents 64, scripts 116.
+On 1 Dec 2026 (after step 9) all pass: runner 314, agents 64, scripts 123, web 143.
+
+To see the SOL vs HYPE card before it exists, make a local-only preview:
+1. In `web/`, add a made-up `"SOL/HYPE 1h"` entry to `web/lib/deployment.generated.json`.
+2. Run `npx next build`. This skips the step that rewrites that file.
+3. Run `npx next start`.
+4. Afterwards, run a normal `npm run build` to put the real list back.
+
+Never commit that file.
 
 `npm run test:scripts` includes a check that `web/lib/deployment.generated.json` is the testnet copy. A mainnet website build on the PC rewrites that file. Rebuild it as testnet (`NEXT_PUBLIC_NETWORK=testnet node scripts/sync-web-deployment.mjs`) before running the scripts tests. Never commit it.
