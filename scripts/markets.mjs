@@ -120,6 +120,24 @@ export const RATIO_MARKETS = [
   { pair: 'ethbtc', round: 3600, offset: 50 },
   { pair: 'solbtc', round: 3600, offset: 150 },
 ];
+// ---------------------------------------------------------------- planned: SOL vs HYPE (NOT deployed, NOT in any deploy script)
+// Kept OUT of COINS, RATIO_PAIRS and RATIO_MARKETS on purpose: scripts/deploy.mjs deploys a relay for every coin in COINS (and
+// --verify-only would look for one), and scripts/deploy-ratio.mjs deploys every pair in RATIO_MARKETS. Nothing reads these two
+// tables yet; they move into the deploy path only at the approved deploy step (docs/HANDOFF.md).
+// HYPE has no Up or Down market: it is only the bottom leg of SOL vs HYPE, priced by the multi-exchange rule.
+// HYPE / USD Chainlink proxy on Arc mainnet, verified on chain 1 Dec 2026: "HYPE / USD", 8 decimals, 24 h heartbeat, 0.5% deviation.
+// It joins CHAINLINK_MAINNET only at the deploy step (that table has exactly one address per coin in COINS).
+export const PLANNED_COINS = {
+  hype: { pair: 'HYPE/USD', label: 'HYPE / USD', chainlinkMainnet: '0x953E668F395a76283ff73CCd26ACaEC96a057F9A' },
+};
+// bandBps is a PROPOSAL (250 = 2.5%, as ETH vs BTC): each leg's Chainlink can lag by up to its 0.5% deviation. It is set for ever at
+// deploy, so it is decided only after a week of measured SOL/HYPE gaps against Chainlink (docs/HANDOFF.md).
+// Offset 250 s: no other market locks then (the coins lock at 0, 100 and 200 s of every 5 minutes; ETH/BTC at 50 s, the testnet
+// SOL/BTC at 150 s of every hour), so no two markets ever need a price at the same second.
+export const PLANNED_RATIO = {
+  solhype: { pair: 'SOL/HYPE', label: 'SOL / HYPE', top: 'sol', bottom: 'hype', round: 3600, offset: 250, bandBps: 250 },
+};
+
 // Each Chainlink leg may be at most this old in the RatioGuard (its own check, tighter than the relay's 26 h): the feeds on Arc
 // update on a deviation threshold or after 24 hours (docs/SUBMISSION.md), so a healthy leg is never older than 24 h; 1 h of margin.
 export const RATIO_LEG_MAX_AGE_SECONDS = 25 * 3600;

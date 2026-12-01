@@ -17,7 +17,7 @@ const NOW = 1_800_000_000_000; // ms
 // ---------------------------------------------------------------- the maths
 
 test('the pairs: ETH/BTC and SOL/BTC, each made of two USD markets', () => {
-  assert.deepEqual(Object.keys(RATIO_PAIRS), ['ETH/BTC', 'SOL/BTC']);
+  assert.deepEqual(Object.keys(RATIO_PAIRS), ['ETH/BTC', 'SOL/BTC', 'SOL/HYPE']);
   assert.deepEqual(legsOf('ETH/BTC'), ['ETH/USD', 'BTC/USD']);
   assert.deepEqual(legsOf('SOL/BTC'), ['SOL/USD', 'BTC/USD']);
   assert.equal(legsOf('BTC/USD'), null);

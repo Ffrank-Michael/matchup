@@ -167,3 +167,38 @@ test('a multi-exchange leg has no "latest" price, only start and end prices', as
   const prices = createExchangePrices({ fetchFn: fakeBitfinex(100_000, () => LOCK * 1000).fetchFn, nowMs: () => LOCK * 1000, ratioLegRules: RULES, readTrades: fakeReader({}).read });
   await assert.rejects(prices.quote('SOL/BTC 1h'), /for a start or an end price only/);
 });
+
+// ---- step 6: SOL vs HYPE config (switched off) ----
+
+test('SOL/HYPE is a known pair, but switched off: a SOL/HYPE quote is refused, never priced from Bitfinex alone', async () => {
+  const { legsOf, decimalsOf } = await import('./pairs.mjs');
+  const { SYMBOLS, PROPOSED_SOL_HYPE_LEG_RULES } = await import('./exchangePrices.mjs');
+  assert.deepEqual(legsOf('SOL/HYPE'), ['SOL/USD', 'HYPE/USD']);
+  assert.equal(decimalsOf('SOL/HYPE'), 18);
+  assert.equal(SYMBOLS['HYPE/USD'], undefined); // no single-exchange source on purpose
+  assert.deepEqual(RATIO_LEG_RULES, {}); // the proposed values are not wired in
+  assert.ok(PROPOSED_SOL_HYPE_LEG_RULES['SOL/USD'] && PROPOSED_SOL_HYPE_LEG_RULES['HYPE/USD']);
+  const now = (LOCK + 10) * 1000;
+  const reader = fakeReader({ bitfinex: [1, 1], bitstamp: [1, 1] });
+  const prices = createExchangePrices({ fetchFn: fakeBitfinex(80, () => now).fetchFn, nowMs: () => now, readTrades: reader.read });
+  await assert.rejects(prices.quote('SOL/HYPE 1h', { firstTradeAfter: LOCK + CFG.startAfter }), /no real price source for market HYPE\/USD/);
+  assert.equal(reader.asked.length, 0);
+});
+
+test('the proposed SOL/HYPE values, switched on inside this test: both legs from several exchanges, deadlines fit', async () => {
+  const { PROPOSED_SOL_HYPE_LEG_RULES } = await import('./exchangePrices.mjs');
+  const rules = { 'SOL/HYPE': PROPOSED_SOL_HYPE_LEG_RULES };
+  const m = { name: 'SOL/HYPE 1h', roundLength: 3600 };
+  const cfg = { ...CFG, ratioLegRules: rules };
+  assert.equal(startReadyAfter(m, cfg), CFG.startAfter + 90 + 5);
+  assert.equal(endWindowOpensAfter(m, cfg), 3600 - CFG.endMargin - 90);
+  assert.ok(CFG.endMargin - PROPOSED_SOL_HYPE_LEG_RULES['HYPE/USD'].settleSec > CFG.endCutoff);
+  const now = (LOCK + CFG.startAfter + 95) * 1000;
+  const reader = fakeReader({ bitfinex: [72, 72.02], coinbase: [72.01, 72.01], kraken: [72, 72.01], bitstamp: [72.02, 72.02] });
+  // the reader is per leg in real life; here the same fake prices serve both legs, so the ratio is about 1
+  const prices = createExchangePrices({ fetchFn: async () => { throw new Error('Bitfinex single-exchange path must not be used'); }, nowMs: () => now, ratioLegRules: rules, readTrades: reader.read });
+  const q = await prices.quote('SOL/HYPE 1h', { firstTradeAfter: LOCK + CFG.startAfter });
+  assert.deepEqual(q.legs.map((l) => [l.pair, l.method]), [['SOL/USD', 'multi-median'], ['HYPE/USD', 'multi-median']]);
+  assert.equal(reader.asked.length, 8); // four exchanges per leg
+  assert.equal(q.price, 10n ** 18n);
+});

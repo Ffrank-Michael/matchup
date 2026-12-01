@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getAddress } from 'viem';
 
-import { SETS, COINS, CHAINLINK_MAINNET, MIN_STAKE, FEED_DECIMALS, MAX_GUARD_AGE_SECONDS, marketName, relayDescription, standInDescription, validateSet, judgeGuard } from './markets.mjs';
+import { SETS, COINS, CHAINLINK_MAINNET, PLANNED_COINS, PLANNED_RATIO, MIN_STAKE, FEED_DECIMALS, MAX_GUARD_AGE_SECONDS, marketName, relayDescription, standInDescription, validateSet, judgeGuard } from './markets.mjs';
 import { compile } from './compile.mjs';
 
 test('both sets are the same twelve markets: BTC, ETH and SOL at 5, 10 and 30 minutes and 1 hour', () => {
@@ -119,7 +119,8 @@ test('coin vs coin: ETH vs BTC and SOL vs BTC, 1-hour rounds only, 2.5% band, 18
 
 test('coin vs coin: the names match what the runner and the site look for', () => {
   for (const k of Object.keys(RATIO_PAIRS)) assert.ok(RUNNER_PAIRS[RATIO_PAIRS[k].pair], `${RATIO_PAIRS[k].pair} is a runner pair`);
-  assert.deepEqual(Object.keys(RUNNER_PAIRS).sort(), Object.values(RATIO_PAIRS).map((p) => p.pair).sort());
+  // the runner also knows the planned SOL/HYPE (scripts/markets.mjs PLANNED_RATIO), switched off until its deploy step
+  assert.deepEqual(Object.keys(RUNNER_PAIRS).sort(), [...Object.values(RATIO_PAIRS), ...Object.values(PLANNED_RATIO)].map((p) => p.pair).sort());
 });
 
 test('coin vs coin: no lock time collides with an existing market, a duplicate name is refused, other lengths are refused', () => {
@@ -153,4 +154,22 @@ test('coin vs coin: RatioGuard arguments (each leg at most 25 h old, expected la
   assert.equal(ratioLegLabel('btc', 'rehearsal'), 'TEST PRICES - NOT REAL DATA / Chainlink stand-in BTC/USD');
   assert.deepEqual(ratioGuardArgs('solbtc', '0xsol', '0xbtc', 'mainnet'), ['0xsol', '0xbtc', 90000, 90000, 'SOL / USD', 'BTC / USD', ratioGuardDescription('solbtc')]);
   assert.deepEqual(ratioGuardArgs('ethbtc', '0xe', '0xb', 'rehearsal').slice(4, 6), ['TEST PRICES - NOT REAL DATA / Chainlink stand-in ETH/USD', 'TEST PRICES - NOT REAL DATA / Chainlink stand-in BTC/USD']);
+});
+
+// SOL vs HYPE plan, step 6: the planned config is kept out of every deploy path until the approved deploy step.
+test('planned SOL vs HYPE: the verified HYPE feed, kept out of COINS, RATIO_PAIRS and RATIO_MARKETS, a free offset', () => {
+  assert.equal(PLANNED_COINS.hype.chainlinkMainnet, getAddress('0x953e668f395a76283ff73ccd26acaec96a057f9a')); // checksummed, verified on chain 1 Dec 2026
+  assert.deepEqual([PLANNED_COINS.hype.pair, PLANNED_COINS.hype.label], ['HYPE/USD', 'HYPE / USD']);
+  assert.equal(CHAINLINK_MAINNET.hype, undefined); // joins that table only at the deploy step
+  assert.equal(COINS.hype, undefined); // scripts/deploy.mjs would deploy a relay for it
+  assert.deepEqual(Object.keys(COINS), ['btc', 'eth', 'sol']);
+  const p = PLANNED_RATIO.solhype;
+  assert.deepEqual([p.pair, p.label, p.top, p.bottom, p.round], ['SOL/HYPE', 'SOL / HYPE', 'sol', 'hype', 3600]);
+  assert.equal(RATIO_PAIRS.solhype, undefined); // scripts/deploy-ratio.mjs would deploy it
+  assert.ok(!RATIO_MARKETS.some((m) => m.pair === 'solhype'));
+  assert.equal(p.bandBps, 250); // a proposal: decided after a week of measured gaps (docs/HANDOFF.md)
+  // no other market locks at the same second: not a coin's offset (every 5 minutes) and not another coin-vs-coin offset
+  const coinOffsets = new Set(SETS.mainnet.markets.map((m) => m.offset % 300));
+  assert.ok(!coinOffsets.has(p.offset % 300));
+  assert.ok(!RATIO_MARKETS.some((m) => m.offset === p.offset));
 });
