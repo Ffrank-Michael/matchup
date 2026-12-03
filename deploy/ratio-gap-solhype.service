@@ -1,0 +1,39 @@
+# Matchup: logs the gap between our SOL/HYPE (several exchanges, runner/multiMedian.mjs) and Chainlink SOL/USD ÷ HYPE/USD
+# every 2 minutes, and every time the rule gives no price (scripts/ratio-gap.mjs --pair solhype).
+# READ ONLY: no keys, no transactions, public data only. It does not read .env.
+# Install on the server (Ubuntu, user "ubuntu", repo in /home/ubuntu/arc-arena):
+#   sudo cp deploy/ratio-gap-solhype.service /etc/systemd/system/matchup-ratio-gap-solhype.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now matchup-ratio-gap-solhype
+#   systemctl status matchup-ratio-gap-solhype         is it running?
+#   journalctl -u matchup-ratio-gap-solhype -f         live log (Ctrl+C to leave it)
+#   node scripts/ratio-gap.mjs --pair solhype --summary   gaps and refunds so far (in /home/ubuntu/arc-arena)
+#   sudo systemctl disable --now matchup-ratio-gap-solhype   stop it for good (the log file stays)
+
+[Unit]
+Description=Matchup SOL/HYPE gap logger (read only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/arc-arena
+ExecStart=/usr/local/bin/node scripts/ratio-gap.mjs --pair solhype --every 120
+Restart=always
+RestartSec=60
+
+# Small: eight exchange requests (two to Bitfinex) and four chain reads every 2 minutes. Keep it far below the runner.
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=96
+MemoryMax=200M
+
+# It only writes data/ratio-gap-solhype-mainnet.jsonl.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu/arc-arena/data
+
+[Install]
+WantedBy=multi-user.target
