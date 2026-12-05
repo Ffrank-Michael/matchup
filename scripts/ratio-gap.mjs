@@ -22,7 +22,7 @@
 //
 // SOL vs HYPE (--pair solhype): each leg is priced by the multi-exchange rule (runner/multiMedian.mjs) with the proposed values
 // (runner/exchangePrices.mjs PROPOSED_SOL_HYPE_LEG_RULES: 90 s window, at least 2 trades per exchange, at least 2 exchanges,
-// an exchange more than 50 bps from the others dropped; Coinbase, Kraken, Bitstamp and Bitfinex), from the same readTrades()
+// an exchange more than 75 bps from the others dropped; Coinbase, Kraken, Bitstamp and Bitfinex), from the same readTrades()
 // answers the runner would use, for a window that closed settleSec + 1 s ago. ratio = SOL * 10^18 / HYPE from 8-decimal legs (the
 // runner's toUsd8 and ratio18); Chainlink is SOL/USD ÷ HYPE/USD on Arc mainnet. When the rule gives no price for a leg, the sample
 // is logged as a refund with the rule's reason and whether it was final (not final: an exchange failed, so the runner would have

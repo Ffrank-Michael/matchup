@@ -62,9 +62,10 @@ export const RATIO_LEG_RULES = {};
 /**
  * The PROPOSED SOL vs HYPE values (docs/HANDOFF.md): NOT wired in. Switching on is RATIO_LEG_RULES = { 'SOL/HYPE': ... } with the
  * values the probe data confirms. 90 s windows as ETH, 5 s for the other exchanges' history to catch up, at least 2 trades on at
- * least 2 exchanges, an exchange more than 50 bps from the others dropped.
+ * least 2 exchanges, an exchange more than 75 bps from the others dropped (75, not 50: the gap log replayed at 50 bps refunded
+ * 7% of samples, at 75 bps 4.3%, with the same typical, 95% and 99% gap to Chainlink).
  */
-const PROPOSED_LEG = { seconds: 90, settleSec: 5, minPerExchange: 2, minExchanges: 2, outlierBps: 50, sources: ['bitfinex', 'coinbase', 'kraken', 'bitstamp'] };
+const PROPOSED_LEG = { seconds: 90, settleSec: 5, minPerExchange: 2, minExchanges: 2, outlierBps: 75, sources: ['bitfinex', 'coinbase', 'kraken', 'bitstamp'] };
 export const PROPOSED_SOL_HYPE_LEG_RULES = { 'SOL/USD': PROPOSED_LEG, 'HYPE/USD': PROPOSED_LEG };
 
 /** The multi-exchange rule of one leg of a coin-vs-coin pair, or null (the leg uses its coin's own rule). Pure. */

@@ -20,8 +20,8 @@ A short note so the work can go on without Claude Code. Everything below is on t
 **The price rule** (one coin, one window; `runner/multiMedian.mjs`):
 1. Per exchange: its trades in the window. It counts only with a full answer and at least **2** trades. Its price is its median.
 2. At least **2** exchanges must count.
-3. An exchange more than **50 bps** from the median of the exchanges' medians is dropped.
-4. The rest must still be at least 2, and within 50 bps of each other.
+3. An exchange more than **75 bps** from the median of the exchanges' medians is dropped.
+4. The rest must still be at least 2, and within 75 bps of each other.
 5. The price is the median of their medians (one vote per exchange).
 6. Anything else: **no price, the round refunds**. Never a guess.
 

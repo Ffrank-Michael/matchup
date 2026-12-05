@@ -134,13 +134,14 @@ test('--pair: ethbtc by default (same file as before), solhype with its own log 
   assert.match(parseArgs(['--pair']).error, /needs a value/);
 });
 
-test('the SOL/HYPE rule is the one asked for: 90 s, 2 trades per exchange, 2 exchanges, 50 bps, four exchanges; band is the planned one', () => {
+test('the SOL/HYPE rule is the one asked for: 90 s, 2 trades per exchange, 2 exchanges, 75 bps, four exchanges; band 250 bps', () => {
   for (const pair of ['SOL/USD', 'HYPE/USD']) {
     const r = SOLHYPE_RULES[pair];
-    assert.deepEqual([r.seconds, r.minPerExchange, r.minExchanges, r.outlierBps], [90, 2, 2, 50]);
+    assert.deepEqual([r.seconds, r.minPerExchange, r.minExchanges, r.outlierBps], [90, 2, 2, 75]);
     assert.deepEqual([...r.sources].sort(), ['bitfinex', 'bitstamp', 'coinbase', 'kraken']);
   }
   assert.equal(SOLHYPE_BAND_BPS, PLANNED_RATIO.solhype.bandBps);
+  assert.equal(SOLHYPE_BAND_BPS, 250);
 });
 
 const RULE = SOLHYPE_RULES['SOL/USD'];
@@ -250,7 +251,7 @@ test('the SOL/HYPE summary: gaps over priced samples, how often no price and why
 
   const text = summaryTextSolHype(s, { days: 7 });
   assert.match(text, /last 7 day\(s\)/);
-  assert.match(text, /Rule: 90 s windows, at least 2 trades per exchange, at least 2 exchanges, outlier limit 50 bps/);
+  assert.match(text, /Rule: 90 s windows, at least 2 trades per exchange, at least 2 exchanges, outlier limit 75 bps/);
   assert.match(text, /4 samples from .*; 1 failed/);
   assert.match(text, /No price \(the round would refund\): 1 of 4 \(25%\)\./);
   assert.match(text, /HYPE: too few exchanges with enough trades: 1 \(25%\)/);
