@@ -14,8 +14,8 @@ export const RATIO_DECIMALS = 18;
 export const RATIO_PAIRS = {
   'ETH/BTC': { top: 'ETH/USD', bottom: 'BTC/USD', a: 'ETH', b: 'BTC' },
   'SOL/BTC': { top: 'SOL/USD', bottom: 'BTC/USD', a: 'SOL', b: 'BTC' },
-  // planned, not deployed (SOL vs HYPE plan, step 6): priced only by the multi-exchange rule (runner/exchangePrices.mjs
-  // RATIO_LEG_RULES, still empty). Until that is switched on a SOL/HYPE quote is refused (HYPE has no single-exchange source).
+  // planned, not deployed yet (SOL vs HYPE plan, step 6): priced only by the multi-exchange rule (runner/exchangePrices.mjs
+  // RATIO_LEG_RULES, switched on). Without that rule a SOL/HYPE quote is refused (HYPE has no single-exchange source).
   'SOL/HYPE': { top: 'SOL/USD', bottom: 'HYPE/USD', a: 'SOL', b: 'HYPE' },
 };
 

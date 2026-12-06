@@ -27,12 +27,12 @@ A short note so the work can go on without Claude Code. Everything below is on t
 
 The windows are the runner's own: the start window from 2 s after the lock, the end window closing 60 s before the end. The proposal is 90 s windows plus 5 s for the exchanges' history to catch up.
 
-## What is switched off
+## What is switched off (and what is now on)
 
-- `RATIO_LEG_RULES` in `runner/exchangePrices.mjs` is **empty**. Every price is made exactly as before, and the tests prove that the deadlines are today's and that SOL/USD keeps its single trade.
-- HYPE has **no** Bitfinex price symbol in `SYMBOLS`. A SOL/HYPE market, if one existed, would be refused rather than priced from single trades. HYPE has a **candle** symbol only (`CANDLE_SYMBOLS`, the agents' charts).
+- `RATIO_LEG_RULES` in `runner/exchangePrices.mjs` is **on for SOL/HYPE only** (step F, done on `hot`, not on the server yet). Every other price is made exactly as before, and the tests prove that the ETH/BTC and Up or Down deadlines are unchanged and that SOL/USD keeps its single trade.
+- HYPE has **no** Bitfinex price symbol in `SYMBOLS`. HYPE is only ever priced by the multi-exchange rule, never from single trades. HYPE has a **candle** symbol only (`CANDLE_SYMBOLS`, the agents' charts).
 - HYPE and SOL/HYPE are **not** in `COINS`, `CHAINLINK_MAINNET`, `RATIO_PAIRS` or `RATIO_MARKETS` (`scripts/markets.mjs`). So `scripts/deploy.mjs` and `scripts/deploy-ratio.mjs` deploy and verify exactly what they did before.
-- `scripts/deploy-ratio-mainnet.mjs --pair solhype` **stops at once** while the rule is off.
+- `scripts/deploy-ratio-mainnet.mjs --pair solhype` now passes its rule check (it stopped at once while the rule was off). It still needs the owner's approval and `--i-understand-this-spends-real-usdc` to send anything.
 - The website card, HYPE feed and agents' picks only appear once a SOL/HYPE market is in the deployment file and on chain. Nothing is deployed and no market exists.
 
 ## What data we are waiting for
@@ -89,7 +89,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now matchup-liquidity-pr
    wallet holds under 1 USDC. This happens at the next server update whatever its reason, not only for SOL vs HYPE.
    ```
    git pull
-   sudo systemctl restart kairo-runner
+   sudo systemctl restart kairo-runner-mainnet
    ```
    The log must show the `checked:` line and no `STOP:`.
 3. **Approve:** on your PC, run:

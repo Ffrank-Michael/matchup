@@ -667,8 +667,9 @@ const solHypeIo = ({ legs: legOver, ...over } = {}) => fakeIo({
 
 test('the pairs: ETH vs BTC and SOL vs HYPE; SOL vs HYPE is refused until the multi-exchange rule is on for BOTH legs', () => {
   assert.deepEqual(PAIRS, ['ethbtc', 'solhype']);
-  assert.deepEqual(RATIO_LEG_RULES, {}); // switched off today
-  const off = pairSpec('solhype');
+  assert.deepEqual(RATIO_LEG_RULES, ON); // switched on in the runner (step F)
+  assert.deepEqual(pairSpec('solhype').problems, []); // so the script's default accepts SOL vs HYPE
+  const off = pairSpec('solhype', { rules: {} });
   assert.equal(off.problems.length, 1);
   assert.match(off.problems[0], /SOL vs HYPE is refused until the runner's multi-exchange price rule is switched on for both legs/);
   assert.match(pairSpec('solhype', { rules: { 'SOL/HYPE': { 'SOL/USD': PROPOSED_SOL_HYPE_LEG_RULES['SOL/USD'] } } }).problems[0], /refused until/); // one leg only
@@ -685,7 +686,7 @@ test('the pairs: ETH vs BTC and SOL vs HYPE; SOL vs HYPE is refused until the mu
 });
 
 test('SOL vs HYPE: the dry run stops at once while the rule is off, before reading anything', async () => {
-  const f = solHypeIo();
+  const f = solHypeIo({ rules: {} });
   await assert.rejects(run(solhype, f.io), /SOL vs HYPE settings are wrong or not allowed yet:[\s\S]*refused until the runner's multi-exchange price rule/);
   assert.doesNotMatch(f.text(), /Check Chainlink/);
 });

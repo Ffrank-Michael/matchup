@@ -54,19 +54,19 @@ export const WINDOW_SETTLE_SEC = 2;
  *
  *   'SOL/HYPE': { 'SOL/USD': { seconds, settleSec, minPerExchange, minExchanges, outlierBps, sources: ['bitfinex', ...] }, 'HYPE/USD': {...} }
  *
- * EMPTY: switched off. Nothing uses the rule today, and every price is made exactly as before. It is switched on for a pair only
- * after the probe data sets the values (docs/HANDOFF.md).
+ * ON for SOL/HYPE only (docs/HANDOFF.md step F), defined below the SOL vs HYPE values so they exist when it is read. Every other
+ * market (ETH/BTC and the Up or Down markets) keeps its coin's own rule, exactly as before.
  */
-export const RATIO_LEG_RULES = {};
 
 /**
- * The PROPOSED SOL vs HYPE values (docs/HANDOFF.md): NOT wired in. Switching on is RATIO_LEG_RULES = { 'SOL/HYPE': ... } with the
- * values the probe data confirms. 90 s windows as ETH, 5 s for the other exchanges' history to catch up, at least 2 trades on at
+ * The SOL vs HYPE values (docs/HANDOFF.md), used by RATIO_LEG_RULES below. 90 s windows as ETH, 5 s for the other exchanges' history to catch up, at least 2 trades on at
  * least 2 exchanges, an exchange more than 75 bps from the others dropped (75, not 50: the gap log replayed at 50 bps refunded
  * 7% of samples, at 75 bps 4.3%, with the same typical, 95% and 99% gap to Chainlink).
  */
 const PROPOSED_LEG = { seconds: 90, settleSec: 5, minPerExchange: 2, minExchanges: 2, outlierBps: 75, sources: ['bitfinex', 'coinbase', 'kraken', 'bitstamp'] };
 export const PROPOSED_SOL_HYPE_LEG_RULES = { 'SOL/USD': PROPOSED_LEG, 'HYPE/USD': PROPOSED_LEG };
+
+export const RATIO_LEG_RULES = { 'SOL/HYPE': PROPOSED_SOL_HYPE_LEG_RULES };
 
 /** The multi-exchange rule of one leg of a coin-vs-coin pair, or null (the leg uses its coin's own rule). Pure. */
 export const legRule = (ratioPair, legPair, rules = RATIO_LEG_RULES) => rules?.[ratioPair]?.[legPair] ?? null;
@@ -101,7 +101,7 @@ export function createExchangePrices({
   maxJump = 0.20,          // reject a price that moved more than 20% from the last one we handed out
   windows = WINDOWS,       // which coins use a window of trades instead of one trade (P2-01)
   endMargin = CFG.endMargin, // the end window closes this long before the round ends
-  ratioLegRules = RATIO_LEG_RULES, // which coin-vs-coin legs use the multi-exchange rule (none today)
+  ratioLegRules = RATIO_LEG_RULES, // which coin-vs-coin legs use the multi-exchange rule (SOL/HYPE only)
   readTrades = (exchange, pair, fromSec, toSec) => readTradesDefault(exchange, pair, fromSec, toSec, { fetchJson: (url) => fetchJsonDefault(url, { fetchFn }) }),
   // after every request to an exchange: (exchange, ok, detail). ok = an answer was read (even an empty one); not ok = the request or
   // its answer failed. A window with too few trades is NOT a failure. The runner's alerts use it (runner/alerts.mjs).

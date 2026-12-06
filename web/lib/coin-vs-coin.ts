@@ -17,8 +17,16 @@ export const COIN_VS_COIN_ROUNDS = "1 hour rounds";
 
 /** The call panel's one line for a Coin vs Coin market, followed by a link (HOW_PRICES_WORK) to the paragraph below. */
 export const RATIO_PRICES_LINE = "Prices are relayed from Bitfinex.";
+/**
+ * The exchanges a pair priced from several exchanges reads (SOL vs HYPE): the runner's sources, in runner/exchangePrices.mjs
+ * PROPOSED_SOL_HYPE_LEG_RULES (lib/ratio-notice.test.ts checks the two lists match).
+ */
+export const MULTI_EXCHANGES = ["Coinbase", "Kraken", "Bitstamp", "Bitfinex"] as const;
+/** "Coinbase, Kraken, Bitstamp and Bitfinex" */
+const MULTI_EXCHANGE_NAMES = `${MULTI_EXCHANGES.slice(0, -1).join(", ")} and ${MULTI_EXCHANGES[MULTI_EXCHANGES.length - 1]}`;
 /** The same line for a pair priced from several exchanges (SOL vs HYPE). */
-export const RATIO_PRICES_LINE_MULTI = "Prices are relayed from several exchanges.";
+export const RATIO_PRICES_LINE_MULTI =
+  `Prices are relayed from the middle price of ${MULTI_EXCHANGE_NAMES}. If the exchanges disagree or too few have enough trades, the round is refunded.`;
 /** The call panel's line for a pair: from several exchanges or from Bitfinex. */
 export const ratioPricesLine = (multiExchange: boolean) => (multiExchange ? RATIO_PRICES_LINE_MULTI : RATIO_PRICES_LINE);
 export const HOW_PRICES_WORK = "How prices work";
@@ -34,7 +42,7 @@ const priceNames = (names: readonly string[]) =>
 
 /** How the prices from several exchanges are made, said once (SOL vs HYPE; runner/multiMedian.mjs). */
 export const MULTI_EXCHANGE_RULE =
-  "A price from several exchanges uses each exchange's middle price over a short window, and only when at least two exchanges agree closely; otherwise there is no price and everyone gets their money back.";
+  `For a price from several exchanges, the runner reads a short window of trades on ${MULTI_EXCHANGE_NAMES}. Each exchange with enough trades gives its middle price, an exchange far from the others is left out, and the price is the middle of the rest. If fewer than two exchanges have enough trades, or the exchanges disagree, there is no price and everyone gets their money back.`;
 
 /**
  * The How it works paragraph, in plain words. `pairs` are the live Coin vs Coin pairs as [first coin, second coin, from several

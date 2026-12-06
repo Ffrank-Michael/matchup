@@ -1,6 +1,6 @@
 // Public trade readers for four exchanges: Bitfinex, Coinbase, Kraken and Bitstamp. Shared by the liquidity probe
 // (scripts/liquidity-probe.mjs) and the runner's multi-exchange price rule (runner/multiMedian.mjs, used through
-// runner/exchangePrices.mjs only for the coin-vs-coin markets listed in RATIO_LEG_RULES there, none today).
+// runner/exchangePrices.mjs only for the coin-vs-coin markets listed in RATIO_LEG_RULES there, SOL/HYPE only).
 //
 // Public endpoints only: no keys. Each exchange is { url(symbol, fromSec, toSec), parse(status, body, fromSec) }:
 //   url    the request for the trades of one pair around a window [fromSec, toSec)

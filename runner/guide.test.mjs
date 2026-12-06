@@ -640,9 +640,9 @@ test('SOL/HYPE: while an exchange only failed and too few answered, the round wa
   assert.ok(t.logs.some((l) => /no SOL\/USD start price from several exchanges .* trying again later/.test(l)));
 });
 
-test('SOL/HYPE with the rule switched off: HYPE is never priced from Bitfinex, so the round is never scored on a guess', async () => {
+test('SOL/HYPE with the rule switched off (rules {}): HYPE is never priced from Bitfinex, so the round is never scored on a guess', async () => {
   const ex = fakeExchanges(() => [72, 72]);
-  const { t, urls } = await runSolHype({ guide: { readTrades: ex.read }, bitfinexOk: true }); // RATIO_LEG_RULES is empty today
+  const { t, urls } = await runSolHype({ guide: { ratioLegRules: {}, readTrades: ex.read }, bitfinexOk: true });
   assert.equal(ex.asked.length, 0);
   assert.ok(urls.every((u) => !u.includes('undefined') && !u.includes('HYPE')), urls.join(' '));
   assert.equal(t.g.scored.size, 0);

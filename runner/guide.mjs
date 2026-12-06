@@ -146,7 +146,7 @@ export async function freshCandles(candleSource, coin, { nowMs = Date.now, sleep
 export function createGuide({
   env = process.env, live = false, log = () => {}, getCandles, askFn = askGemini, fetchFn = fetch, now = () => Date.now(),
   random = Math.random, file = GUIDE_FILE, stateFile = GUIDE_STATE_FILE, priceFile = GUIDE_PRICE_FILE, chainPriceLog = () => readPriceLog(),
-  ratioLegRules = RATIO_LEG_RULES, // the coin-vs-coin legs priced from several exchanges (none today): scored the same way
+  ratioLegRules = RATIO_LEG_RULES, // the coin-vs-coin legs priced from several exchanges (SOL/HYPE only): scored the same way
   readTrades = null,               // (exchange, pair, fromSec, toSec) -> runner/exchanges.mjs readTrades; tests pass a fake
   cfg: over = {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), models = GUIDE_MODELS, agentModels = AGENT_MODELS, fallbackModels = FALLBACK_MODELS,
 } = {}) {

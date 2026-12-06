@@ -11,7 +11,7 @@ Nothing in this file is secret, and no secret should ever be added to it.
 
 | Piece | What it does | Where it runs |
 |---|---|---|
-| **The runner** | Pushes BTC/ETH/SOL prices to the relay feeds and settles rounds on Arc mainnet. Also makes the four agents' *guide calls* (free, no money, nothing on chain), and watches the contracts for changes of pusher, owner or market (section 2). | The Oracle Cloud VM (Ubuntu, user `ubuntu`), repo in `/home/ubuntu/arc-arena`, service `kairo-runner` |
+| **The runner** | Pushes BTC/ETH/SOL prices to the relay feeds and settles rounds on Arc mainnet. Also makes the four agents' *guide calls* (free, no money, nothing on chain), and watches the contracts for changes of pusher, owner or market (section 2). | The Oracle Cloud VM (Ubuntu, user `ubuntu`), repo in `/home/ubuntu/arc-arena`, service `kairo-runner-mainnet` |
 | **The website** | https://www.playmatchup.xyz. People connect a wallet (or Google) and make calls with their own USDC. | Vercel, built from the GitHub repo (`web/` folder) |
 | **The contracts** | The arena (holds the money) and the relay feeds: three USD relays today, plus the ETH vs BTC ratio relay once it is deployed (`docs/RATIO_MAINNET_CHECKLIST.md`). Addresses are in `deployments/arc-mainnet.json`. | Arc mainnet (chain 5042). Their code cannot be changed. |
 
@@ -131,7 +131,7 @@ The supervisor itself is restarted by systemd if it dies. There is **no** alert 
 send one), and none yet for a refused price jump (see "Known limits"): that is why section 3 is
 worth doing every day or two.
 
-**Lines in the log** (`journalctl -u kairo-runner`)
+**Lines in the log** (`journalctl -u kairo-runner-mainnet`)
 
 | Line starts with | Meaning | Worry? |
 |---|---|---|
@@ -186,15 +186,15 @@ All the commands in sections 3 and 4 are typed **on the server** unless it says 
 
 **a. Is the service running?**
 ```
-systemctl status kairo-runner --no-pager
+systemctl status kairo-runner-mainnet --no-pager
 ```
 Good: `Active: active (running)`. Bad: `failed`, `inactive` or `activating (auto-restart)` (see "Restart" below).
 
 **b. Which runner is it?** (testnet or mainnet, dry run or live)
 ```
-systemctl cat kairo-runner | grep ExecStart
+systemctl cat kairo-runner-mainnet | grep ExecStart
 ```
-- `... supervise.mjs --journal` → the **testnet** runner (this is what the file in the repo says).
+- `... supervise.mjs --journal` → the **testnet** runner (this is what `deploy/kairo-runner.service` in the repo says).
 - `... supervise.mjs --journal --mainnet` → the mainnet runner as a **dry run** (sends nothing).
 - `... supervise.mjs --journal --mainnet --i-understand-this-spends-real-usdc` → the **live mainnet** runner. This is the
   one that pushes real prices and settles real rounds.
@@ -203,7 +203,7 @@ If there are two `ExecStart` lines, the last one wins (the first, empty one is h
 
 **c. What has it been doing?**
 ```
-journalctl -u kairo-runner --since "1 hour ago" --no-pager | tail -40
+journalctl -u kairo-runner-mainnet --since "1 hour ago" --no-pager | tail -40
 ```
 Good signs: the first line after a start says `*** LIVE MODE on Arc MAINNET ...`, then
 `checked: Arc mainnet, 12 markets, 3 relay feeds, the runner is the pusher of each`, then `DONE:` lines when people play,
@@ -229,9 +229,9 @@ It prints something like `2.9372 USDC`. Keep it **above 1 USDC** (section 6). Be
 ### Restart
 
 ```
-sudo systemctl restart kairo-runner
-systemctl status kairo-runner --no-pager
-journalctl -u kairo-runner -f
+sudo systemctl restart kairo-runner-mainnet
+systemctl status kairo-runner-mainnet --no-pager
+journalctl -u kairo-runner-mainnet -f
 ```
 `-f` follows the log live. Press **Ctrl+C** to leave it (the runner keeps running). Look for the `checked: ...` line. If
 the runner is not the pusher of a relay, or the owner key is in its `.env`, it stops at start with a plain `STOP:` message
@@ -239,15 +239,15 @@ the runner is not the pusher of a relay, or the owner key is in its `.env`, it s
 
 | I want to | Command |
 |---|---|
-| Stop it | `sudo systemctl stop kairo-runner` |
-| Start it | `sudo systemctl start kairo-runner` |
-| See the last 50 lines | `journalctl -u kairo-runner -n 50 --no-pager` |
-| It says `failed` and will not start | Fix the cause first (read the last 50 lines), then `sudo systemctl reset-failed kairo-runner` and start it |
-| Reboot the whole VM | `sudo reboot`, wait a minute, log in, `systemctl is-active kairo-runner` must say `active` |
+| Stop it | `sudo systemctl stop kairo-runner-mainnet` |
+| Start it | `sudo systemctl start kairo-runner-mainnet` |
+| See the last 50 lines | `journalctl -u kairo-runner-mainnet -n 50 --no-pager` |
+| It says `failed` and will not start | Fix the cause first (read the last 50 lines), then `sudo systemctl reset-failed kairo-runner-mainnet` and start it |
+| Reboot the whole VM | `sudo reboot`, wait a minute, log in, `systemctl is-active kairo-runner-mainnet` must say `active` |
 
 **Switching the service to the live mainnet runner** (only when you have decided to go live; it spends real USDC on gas):
 ```
-sudo systemctl edit kairo-runner
+sudo systemctl edit kairo-runner-mainnet
 ```
 In the editor that opens, between the comment lines, put exactly:
 ```
@@ -255,8 +255,8 @@ In the editor that opens, between the comment lines, put exactly:
 ExecStart=
 ExecStart=/usr/local/bin/node runner/supervise.mjs --journal --mainnet --i-understand-this-spends-real-usdc
 ```
-Save (Ctrl+O, Enter, Ctrl+X), then `sudo systemctl restart kairo-runner`. To go back to the testnet runner:
-`sudo systemctl revert kairo-runner` and restart. The override lives outside the repo, so `git pull` never undoes it.
+Save (Ctrl+O, Enter, Ctrl+X), then `sudo systemctl restart kairo-runner-mainnet`. To go back to the testnet runner:
+`sudo systemctl revert kairo-runner-mainnet` and restart. The override lives outside the repo, so `git pull` never undoes it.
 
 **Try a mainnet dry run by hand** (sends nothing, safe at any time, even while the service runs):
 ```
@@ -275,8 +275,8 @@ cd /home/ubuntu/arc-arena
 git status --short
 git pull
 npm ci --no-audit --no-fund
-sudo systemctl restart kairo-runner
-journalctl -u kairo-runner -f
+sudo systemctl restart kairo-runner-mainnet
+journalctl -u kairo-runner-mainnet -f
 ```
 - `git status --short` should print **nothing**. If it lists files, someone changed code on the server; stop and ask
   before pulling (`.env` and `data/` are ignored by git and never show up here).
@@ -288,7 +288,7 @@ journalctl -u kairo-runner -f
   (never copy the PC's whole `.env`).
 
 **Going back if an update breaks it:** `git log --oneline -5` shows the last commits. `git checkout <the previous id>`
-then `sudo systemctl restart kairo-runner` puts the old code back. Tell whoever made the change, and return to the
+then `sudo systemctl restart kairo-runner-mainnet` puts the old code back. Tell whoever made the change, and return to the
 branch later with `git switch <branch>` and `git pull`.
 
 ---
@@ -345,7 +345,7 @@ All wallets at once (owner, runner, arena and its unclaimed fees, who can withdr
 
 If it ran out and the runner stopped (alert "stopped" with a `STOPPING: ... below the 0.10` line in the log), top it up;
 the supervisor restarts the runner by itself within 15 seconds to 5 minutes. To restart at once:
-`sudo systemctl restart kairo-runner`.
+`sudo systemctl restart kairo-runner-mainnet`.
 
 ---
 
@@ -412,7 +412,7 @@ could then decide close results (section 1); act fast on those.
 |---|---|---|
 | Site shows no result for a round that ended | The runner is down, out of gas, or there was no usable Bitfinex/Chainlink price | Section 3. A round with calls on one side is settled (refunded) within a minute or two of its end. A round with calls on both sides settles within a minute or two if it has both prices; if nobody settles it within 1 hour, it becomes a refund and players claim their stake |
 | Many rounds refund "no update" | No price pushes: runner down, out of gas, Chainlink stale, too few trades in the window, or a refused jump | Section 3 and the `price not sent` / `not trusting it` / `only ... trades` lines in section 2 |
-| A pushed price looks far from the real price | Possible bug or misuse of the runner key | Compare with Bitfinex history and `data/price-log-mainnet.jsonl` (for BTC and ETH it is the median of the window, not one trade). If it is wrong: **stop the runner** (`sudo systemctl stop kairo-runner`) and follow "Runner key leaked" below |
+| A pushed price looks far from the real price | Possible bug or misuse of the runner key | Compare with Bitfinex history and `data/price-log-mainnet.jsonl` (for BTC and ETH it is the median of the window, not one trade). If it is wrong: **stop the runner** (`sudo systemctl stop kairo-runner-mainnet`) and follow "Runner key leaked" below |
 | A pusher, owner or market alert you did not cause | The owner key is in someone else's hands | Section 2: pause the markets, take the pusher back, move ownership |
 | Site is down or blank | Vercel build or setting | Vercel → Deployments: if the newest one failed, the old one is still live; if the live one is broken, roll back (section 5) |
 | Site works but the agents' notes and guide calls are missing | Upstash setting or the runner's guide calls | Check the `GUIDE` lines in the log and the Upstash names on Vercel. No money is involved |
@@ -426,7 +426,7 @@ the owner wallet (the hardware wallet once moved), on the explorer: the arena ad
 for days), or at once on an alert you did not cause.
 
 **Runner key leaked (or the server was lost or shared)**
-1. Stop the runner: `sudo systemctl stop kairo-runner`.
+1. Stop the runner: `sudo systemctl stop kairo-runner-mainnet`.
 2. On your PC, make a new runner wallet, and from the **owner** wallet call `setPusher(new address)` on each relay feed
    (the three USD relays, and the ratio relay once deployed; explorer → relay address → Contract → Write). Ask for help
    with this step; it is the only fix and it cuts off the old key at once. Each call sends a "pusher changed" alert: that
@@ -459,7 +459,7 @@ each one can cause refunds or wrong-looking text.
 | Limit | What it means | When to fix |
 |---|---|---|
 | **P2-08. Guide calls are scored differently from real rounds.** | The mainnet runner scores the agents' free guide calls from the **testnet** price log (`data/price-log.jsonl`), and, where that has no entry, from Bitfinex's single first and last trade. Real rounds now use a 60 s / 90 s median for BTC and ETH and the trade about 60 s before the end. So an agent's guide call can show "won" on a round whose real result went the other way, and the agents' win rates on the site come from these scores. No money moves on guide calls. | Pass the mainnet price log (`MAINNET_PRICE_LOG_FILE`) to `createGuide` in `runner/run-mainnet.mjs`, and score from the chain (`RoundSettled`, or the relay's start and end) when a round had pushes. |
-| **P2-09. A real move of more than 20% blocks a coin until the runner restarts.** | `jumpCheck` in `runner/exchangePrices.mjs` refuses a price more than 20% away from the last one it handed out, and the refused price never replaces it. After a genuine 20% move, every later price of that coin (and its coin-vs-coin market) is refused, so those rounds refund until `sudo systemctl restart kairo-runner`. The log says "not trusting it"; no phone alert. | Compare with Chainlink's latest answer instead of the last price, or accept the new level after a few agreeing quotes; alert the first time a price is refused. Until then: if the log shows "not trusting it" for a real move, restart the runner. |
+| **P2-09. A real move of more than 20% blocks a coin until the runner restarts.** | `jumpCheck` in `runner/exchangePrices.mjs` refuses a price more than 20% away from the last one it handed out, and the refused price never replaces it. After a genuine 20% move, every later price of that coin (and its coin-vs-coin market) is refused, so those rounds refund until `sudo systemctl restart kairo-runner-mainnet`. The log says "not trusting it"; no phone alert. | Compare with Chainlink's latest answer instead of the last price, or accept the new level after a few agreeing quotes; alert the first time a price is refused. Until then: if the log shows "not trusting it" for a real move, restart the runner. |
 | **P2-11. The site's start-price route can be used to get the site blocked by Bitfinex.** | `/api/start-price` asks Bitfinex for any lock time in the last 6 hours that a visitor sends. Many different lock values from one visitor can get the site's server rate-limited by Bitfinex for a minute at a time. Only the site's cross-check is affected (the start price the site shows comes from the chain); the runner uses its own IP. | Accept only real lock times of the last two rounds of a market, cache "not found yet" for a few seconds, and stop asking Bitfinex after about 20 requests a minute. |
 | **P2-12. Anyone can make the runner pay for settles.** | A 0.50 USDC call on a round nobody else plays makes the mainnet runner settle it right after it ends (about 136k gas), and the caller gets the 0.50 back. Done on every market every round, it slowly drains the runner's gas; below 0.10 USDC the runner stops and **every** round refunds until it is topped up. The caller pays about as much gas as the runner. | Settle one-sided rounds early only above a real-money threshold (they refund on claim after the hour anyway), and alert when the runner's balance falls below 1 USDC. Until then: keep an eye on the runner's balance (section 3d). |
 | **SOL keeps the single-trade price (owner decision, 25 Nov 2026).** | BTC and ETH start and end prices are now the median of a window of trades (P2-01). Bitfinex SOL/USD is too thin for an average: it has no trade at all in about 40% of minutes (measured over a day on 25 Nov 2026), so a window would refund most SOL rounds. So SOL, and the SOL side of SOL/BTC, keep a single trade: the start is the first trade at least 2 s after the lock, and the end is the last trade about 60 s before the end. A player can still nudge a SOL price with one trade of their own at those moments. The site says so next to the call buttons of every SOL market. **SOL vs BTC must not go live on mainnet until SOL has a better price source**: with one thin SOL trade on one side of the ratio and a 2.5% band, a single trade can decide those rounds. (SOL/USD itself is already live on mainnet with this rule.) | Add a second, deeper source for SOL (another exchange), take the median over both, give SOL a window like BTC and ETH, and only then deploy SOL vs BTC on mainnet (`docs/RATIO_MAINNET_CHECKLIST.md`). |

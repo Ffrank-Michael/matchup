@@ -193,7 +193,7 @@ const twoSided = (r) => !!r && r.up > 0 && r.down > 0;
 
 /**
  * The windows a market's price is made from: one per leg (a USD market is its own only leg), { seconds, settleSec } each, from
- * legWindow(): the leg's multi-exchange rule for this coin-vs-coin pair (RATIO_LEG_RULES, none today), else its coin's WINDOWS
+ * legWindow(): the leg's multi-exchange rule for this coin-vs-coin pair (RATIO_LEG_RULES, SOL/HYPE only), else its coin's WINDOWS
  * entry, else none (a single trade, SOL). cfg.ratioLegRules replaces RATIO_LEG_RULES (tests).
  */
 const legWindows = (m, cfg = {}) => {

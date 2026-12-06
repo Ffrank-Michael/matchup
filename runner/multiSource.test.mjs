@@ -2,8 +2,9 @@
 // The multi-exchange rule wired into the runner (SOL vs HYPE plan, step 4): runner/exchangePrices.mjs RATIO_LEG_RULES and
 // legWindow, and the planner's deadlines in runner/plan.mjs. Fake network only.
 //
-// SOL/HYPE is not a known pair yet (step 6), so these tests switch the rule on, inside the test only, for the SOL leg of
-// SOL/BTC: a pair the runner knows that has no mainnet market. Nothing here changes what the runner does today.
+// Most tests below switch the rule on, inside the test only, for the SOL leg of SOL/BTC: a pair the runner knows that has no
+// mainnet market. The rule itself is ON for SOL/HYPE only (step F); the tests marked "as before" prove ETH/BTC and the Up or
+// Down markets are priced exactly as they were.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CFG } from './config.mjs';
@@ -41,17 +42,23 @@ function fakeBitfinex(btc, nowMs) {
   return { fetchFn, urls };
 }
 
-test('switched off: RATIO_LEG_RULES is empty, so every leg keeps its coin\'s own rule', () => {
-  assert.deepEqual(RATIO_LEG_RULES, {});
-  assert.equal(legRule('SOL/HYPE', 'SOL/USD'), null);
+test('switched on for SOL/HYPE only: every other leg keeps its coin\'s own rule, as before', async () => {
+  const { PROPOSED_SOL_HYPE_LEG_RULES } = await import('./exchangePrices.mjs');
+  assert.deepEqual(Object.keys(RATIO_LEG_RULES), ['SOL/HYPE']);
+  assert.equal(RATIO_LEG_RULES['SOL/HYPE'], PROPOSED_SOL_HYPE_LEG_RULES);
+  assert.equal(legRule('SOL/HYPE', 'SOL/USD'), PROPOSED_SOL_HYPE_LEG_RULES['SOL/USD']);
+  assert.equal(legRule('SOL/HYPE', 'HYPE/USD'), PROPOSED_SOL_HYPE_LEG_RULES['HYPE/USD']);
+  assert.deepEqual(legWindow('SOL/HYPE', 'HYPE/USD'), { seconds: 90, settleSec: 5 });
   assert.equal(legRule('ETH/BTC', 'ETH/USD'), null);
+  assert.equal(legRule('ETH/BTC', 'BTC/USD'), null);
+  assert.equal(legRule('SOL/USD', 'SOL/USD'), null);
   assert.deepEqual(legWindow('ETH/BTC', 'ETH/USD'), { seconds: WINDOWS['ETH/USD'].seconds, settleSec: WINDOW_SETTLE_SEC });
   assert.deepEqual(legWindow('BTC/USD', 'BTC/USD'), { seconds: 60, settleSec: 2 });
   assert.equal(legWindow('SOL/USD', 'SOL/USD'), null); // SOL/USD: today's single trade
   assert.equal(legWindow('SOL/BTC', 'SOL/USD'), null);
 });
 
-test("switched off: the planner's deadlines are exactly today's", () => {
+test("switched on: the planner's deadlines for ETH/BTC and the Up or Down markets are exactly as before", () => {
   const ethbtc = { name: 'ETH/BTC 1h', roundLength: 3600 };
   assert.equal(startReadyAfter(ethbtc, CFG), CFG.startAfter + 90 + 2); // ETH's 90 s window + 2 s
   assert.equal(endWindowOpensAfter(ethbtc, CFG), 3600 - CFG.endMargin - 90);
@@ -163,6 +170,26 @@ test('the SOL/USD market keeps its single trade from Bitfinex, even with the pai
   assert.match(bfx.urls[0], /tSOLUSD\/hist\?limit=1&sort=1&start=/);
 });
 
+test('as before, with the runner\'s own rules (SOL/HYPE switched on): ETH/BTC and the Up or Down markets never ask the other exchanges', async () => {
+  const now = (LOCK + CFG.startAfter + 95) * 1000;
+  const reader = fakeReader({ bitfinex: [1, 1], coinbase: [1, 1], kraken: [1, 1], bitstamp: [1, 1] });
+  const bfx = fakeBitfinex(2_000, () => now);
+  const prices = createExchangePrices({ fetchFn: bfx.fetchFn, nowMs: () => now, minGapMs: 0, readTrades: reader.read }); // no ratioLegRules: the default
+  const eb = await prices.quote('ETH/BTC 1h', { firstTradeAfter: LOCK + CFG.startAfter });
+  assert.deepEqual(eb.legs.map((l) => [l.pair, l.method]), [['ETH/USD', 'median'], ['BTC/USD', 'median']]); // Bitfinex windows
+  assert.equal(eb.price, 10n ** 18n);
+  const btc = await prices.quote('BTC/USD 5m', { firstTradeAfter: LOCK + CFG.startAfter });
+  assert.equal(btc.method, 'median');
+  const sol = await prices.quote('SOL/USD 5m', { firstTradeAfter: LOCK + CFG.startAfter });
+  assert.equal(sol.method, undefined); // a single trade
+  assert.equal(reader.asked.length, 0);
+  assert.ok(bfx.urls.every((u) => u.includes('api-pub.bitfinex.com')), bfx.urls.join(' '));
+  // and SOL/HYPE itself now uses the several exchanges by default
+  const sh = await prices.quote('SOL/HYPE 1h', { firstTradeAfter: LOCK + CFG.startAfter });
+  assert.deepEqual(sh.legs.map((l) => l.method), ['multi-median', 'multi-median']);
+  assert.equal(reader.asked.length, 8);
+});
+
 test('a multi-exchange leg has no "latest" price, only start and end prices', async () => {
   const prices = createExchangePrices({ fetchFn: fakeBitfinex(100_000, () => LOCK * 1000).fetchFn, nowMs: () => LOCK * 1000, ratioLegRules: RULES, readTrades: fakeReader({}).read });
   await assert.rejects(prices.quote('SOL/BTC 1h'), /for a start or an end price only/);
@@ -170,17 +197,16 @@ test('a multi-exchange leg has no "latest" price, only start and end prices', as
 
 // ---- step 6: SOL vs HYPE config (switched off) ----
 
-test('SOL/HYPE is a known pair, but switched off: a SOL/HYPE quote is refused, never priced from Bitfinex alone', async () => {
+test('SOL/HYPE with the rule switched off (rules {}): a SOL/HYPE quote is refused, never priced from Bitfinex alone', async () => {
   const { legsOf, decimalsOf } = await import('./pairs.mjs');
   const { SYMBOLS, PROPOSED_SOL_HYPE_LEG_RULES } = await import('./exchangePrices.mjs');
   assert.deepEqual(legsOf('SOL/HYPE'), ['SOL/USD', 'HYPE/USD']);
   assert.equal(decimalsOf('SOL/HYPE'), 18);
   assert.equal(SYMBOLS['HYPE/USD'], undefined); // no single-exchange source on purpose
-  assert.deepEqual(RATIO_LEG_RULES, {}); // the proposed values are not wired in
   assert.ok(PROPOSED_SOL_HYPE_LEG_RULES['SOL/USD'] && PROPOSED_SOL_HYPE_LEG_RULES['HYPE/USD']);
   const now = (LOCK + 10) * 1000;
   const reader = fakeReader({ bitfinex: [1, 1], bitstamp: [1, 1] });
-  const prices = createExchangePrices({ fetchFn: fakeBitfinex(80, () => now).fetchFn, nowMs: () => now, readTrades: reader.read });
+  const prices = createExchangePrices({ fetchFn: fakeBitfinex(80, () => now).fetchFn, nowMs: () => now, ratioLegRules: {}, readTrades: reader.read });
   await assert.rejects(prices.quote('SOL/HYPE 1h', { firstTradeAfter: LOCK + CFG.startAfter }), /no real price source for market HYPE\/USD/);
   assert.equal(reader.asked.length, 0);
 });

@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import {
-  HOW_PRICES_WORK, MULTI_EXCHANGE_RULE, multiExchangeNote, PRICES_SOURCE_HEADING, RATIO_CHECK_LIMIT, RATIO_PRICES_ANCHOR, RATIO_PRICES_LINE,
+  HOW_PRICES_WORK, MULTI_EXCHANGE_RULE, MULTI_EXCHANGES, multiExchangeNote, PRICES_SOURCE_HEADING, RATIO_CHECK_LIMIT, RATIO_PRICES_ANCHOR, RATIO_PRICES_LINE,
   RATIO_PRICES_LINE_MULTI, ratioPricesLine, ratioPricesParagraph,
 } from "./coin-vs-coin.ts";
 
@@ -60,8 +60,11 @@ test("the call panel: one short line linking to that paragraph, and the old long
 // SOL vs HYPE (plan step 8): its prices come from several exchanges, and the words say so. ETH vs BTC's words are unchanged.
 test("a pair priced from several exchanges: the panel line, the paragraph and the How it works note say so", () => {
   assert.equal(ratioPricesLine(false), RATIO_PRICES_LINE);
-  assert.equal(ratioPricesLine(true), "Prices are relayed from several exchanges.");
-  assert.equal(RATIO_PRICES_LINE_MULTI, "Prices are relayed from several exchanges.");
+  assert.equal(ratioPricesLine(true), RATIO_PRICES_LINE_MULTI);
+  assert.equal(
+    RATIO_PRICES_LINE_MULTI,
+    "Prices are relayed from the middle price of Coinbase, Kraken, Bitstamp and Bitfinex. If the exchanges disagree or too few have enough trades, the round is refunded.",
+  );
   // ETH vs BTC alone: word for word the agreed paragraph (the first test)
   assert.equal(ratioPricesParagraph([["ETH", "BTC", false]]), ETH_BTC);
   const both = ratioPricesParagraph([["ETH", "BTC", false], ["SOL", "HYPE", true]]);
@@ -72,7 +75,7 @@ test("a pair priced from several exchanges: the panel line, the paragraph and th
   assert.match(alone, /works out the SOL to HYPE price from live trades on several exchanges and sends it to the Arc chain/);
   assert.equal(
     MULTI_EXCHANGE_RULE,
-    "A price from several exchanges uses each exchange's middle price over a short window, and only when at least two exchanges agree closely; otherwise there is no price and everyone gets their money back.",
+    "For a price from several exchanges, the runner reads a short window of trades on Coinbase, Kraken, Bitstamp and Bitfinex. Each exchange with enough trades gives its middle price, an exchange far from the others is left out, and the price is the middle of the rest. If fewer than two exchanges have enough trades, or the exchanges disagree, there is no price and everyone gets their money back.",
   );
   assert.equal(multiExchangeNote(["SOL vs HYPE"]), `For SOL vs HYPE, each coin's start and end price comes from several exchanges instead (see "Where the prices come from" below).`);
   assert.equal(multiExchangeNote([]), "");
@@ -82,4 +85,31 @@ test("a pair priced from several exchanges: the panel line, the paragraph and th
     assert.doesNotMatch(t, /\b(band|pusher|ratio)\b/i);
     assert.doesNotMatch(t, /can be checked against/);
   }
+});
+
+// The SOL vs HYPE words must match what the runner really does now that its rule is switched on (runner/exchangePrices.mjs).
+test("SOL vs HYPE: the live card and How it works name the runner's exchanges, the middle price and both refund reasons", () => {
+  const runner = fs.readFileSync(path.resolve(import.meta.dirname, "..", "..", "runner", "exchangePrices.mjs"), "utf8");
+  assert.match(runner, /^export const RATIO_LEG_RULES = \{ 'SOL\/HYPE': PROPOSED_SOL_HYPE_LEG_RULES \};$/m, "the rule is on for SOL/HYPE");
+  const sources = /const PROPOSED_LEG = \{[^}]*sources: \[([^\]]*)\]/.exec(runner)?.[1];
+  assert.ok(sources, "the runner's sources list");
+  const runnerExchanges = [...sources.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual([...MULTI_EXCHANGES].map((e) => e.toLowerCase()).sort(), runnerExchanges);
+  // the minimum the words promise ("fewer than two exchanges") is the runner's
+  assert.match(runner, /const PROPOSED_LEG = \{[^}]*minExchanges: 2,/);
+
+  const card = ratioPricesLine(true);
+  const page = ratioPricesParagraph([["ETH", "BTC", false], ["SOL", "HYPE", true]]);
+  for (const t of [card, page]) {
+    for (const ex of MULTI_EXCHANGES) assert.ok(t.includes(ex), `${ex} named in: ${t}`);
+    assert.match(t, /middle price/);
+    assert.match(t, /disagree/);
+    assert.match(t, /enough trades/);
+    assert.match(t, /refunded|money back/);
+    assert.doesNotMatch(t, /[—–]/);
+  }
+  // the card does not say SOL vs HYPE comes from Bitfinex alone; ETH vs BTC still does
+  assert.doesNotMatch(card, /^Prices are relayed from Bitfinex\.$/);
+  assert.equal(ratioPricesLine(false), "Prices are relayed from Bitfinex.");
+  assert.match(page, /the ETH to BTC price from live Bitfinex trades/);
 });
