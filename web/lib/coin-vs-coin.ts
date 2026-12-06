@@ -24,9 +24,11 @@ export const RATIO_PRICES_LINE = "Prices are relayed from Bitfinex.";
 export const MULTI_EXCHANGES = ["Coinbase", "Kraken", "Bitstamp", "Bitfinex"] as const;
 /** "Coinbase, Kraken, Bitstamp and Bitfinex" */
 const MULTI_EXCHANGE_NAMES = `${MULTI_EXCHANGES.slice(0, -1).join(", ")} and ${MULTI_EXCHANGES[MULTI_EXCHANGES.length - 1]}`;
-/** The same line for a pair priced from several exchanges (SOL vs HYPE). */
-export const RATIO_PRICES_LINE_MULTI =
-  `Prices are relayed from the middle price of ${MULTI_EXCHANGE_NAMES}. If the exchanges disagree or too few have enough trades, the round is refunded.`;
+/**
+ * The same short line for a pair priced from several exchanges (SOL vs HYPE), in the same form as ETH vs BTC's. The exchanges and
+ * the refund reasons are said once, on How it works (MULTI_EXCHANGE_RULE, under PRICES_SOURCE_HEADING), behind the link.
+ */
+export const RATIO_PRICES_LINE_MULTI = "Prices are relayed from several exchanges.";
 /** The call panel's line for a pair: from several exchanges or from Bitfinex. */
 export const ratioPricesLine = (multiExchange: boolean) => (multiExchange ? RATIO_PRICES_LINE_MULTI : RATIO_PRICES_LINE);
 export const HOW_PRICES_WORK = "How prices work";

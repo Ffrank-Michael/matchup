@@ -14,6 +14,7 @@ import {
   DETAILS, endedWords, leaderWords, RATIO_LEVEL_END, RATIO_LEVEL_NOW, ratioChartCaption, ratioDetailsLine, ratioLeadLine, ratioMoveLine,
   pickedLine, resultWords, sideText, wonWords,
 } from "./coin-vs-coin.ts";
+import { HOW_PRICES_WORK, MULTI_EXCHANGE_RULE, RATIO_PRICES_ANCHOR, ratioPricesLine, ratioPricesParagraph } from "./coin-vs-coin.ts";
 import { NEUTRAL_PILL, RESULT_TAG_COLOURS, resultTagText } from "./result-tag.ts";
 import { CAPTION, CARD_TITLE, HEADING, SECTION_HEADING, SECTION_NOTE } from "./text-styles.ts";
 
@@ -220,9 +221,10 @@ test("SOL vs HYPE: listed with HYPE as a leg-only coin, hidden until the deploym
   has(markets, "export const LIVE_MATCHUPS = MATCHUPS.filter((p) => MARKETS.some((m) => m.key === p.key));");
   has(home, "{LIVE_MATCHUPS.length ? (");
   has(home, "LIVE_MATCHUPS.map((p, i) => {");
-  for (const f of ["arc-mainnet.json", "arc-testnet.json"]) {
+  // live on mainnet (market 13), not on testnet: the card shows on the mainnet site only
+  for (const [f, live] of [["arc-mainnet.json", true], ["arc-testnet.json", false]] as const) {
     const dep = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "..", "..", "deployments", f), "utf8"));
-    assert.ok(!dep.markets.some((m: { name: string }) => m.name.startsWith("SOL/HYPE ")), `${f} has no SOL/HYPE market, so the card is hidden`);
+    assert.equal(dep.markets.some((m: { name: string }) => m.name.startsWith("SOL/HYPE ")), live, `${f}: SOL/HYPE market ${live ? "present" : "absent"}`);
   }
   // the live price and last hour of HYPE: one more Bitfinex channel, only while a live pair uses HYPE
   const feed = read("lib", "price-feed.ts");
@@ -234,6 +236,36 @@ test("SOL vs HYPE: listed with HYPE as a leg-only coin, hidden until the deploym
   has(read("lib", "use-start-price.ts"), "const checkable = coin !== null && !matchupOf(coin)?.multiExchange;");
   // and it is not marked as a single-trade SOL market
   assert.doesNotMatch(read("lib", "price-rule.ts"), /THIN_MARKET_KEYS[^\n]*SOLHYPE/);
+});
+
+// The SOL vs HYPE price note: on every panel one short line, in the same form as ETH vs BTC's, then the "How prices work" link.
+// The full explanation (the four exchanges, the refund reasons, the Chainlink limit) is said only on How it works.
+test("SOL vs HYPE price note: one short line and the How prices work link on the panels, the full text on How it works", () => {
+  const line = ratioPricesLine(true);
+  assert.equal(line, "Prices are relayed from several exchanges.");
+  assert.equal(ratioPricesLine(false), "Prices are relayed from Bitfinex.");
+  assert.doesNotMatch(line, /[—–]/);
+  // the call panel (before and after a call: one component, one line) shows the line and the link to #coin-vs-coin-prices
+  has(panel, "{ratioPricesLine(!!matchupOf(market.key)?.multiExchange)}{\" \"}");
+  has(panel, "href={`/how-it-works#${RATIO_PRICES_ANCHOR}`}");
+  has(panel, "{HOW_PRICES_WORK}");
+  assert.equal(HOW_PRICES_WORK, "How prices work");
+  assert.equal(RATIO_PRICES_ANCHOR, "coin-vs-coin-prices");
+  // the footer line is unchanged
+  has(panel.replace(/\s+/g, " "), `2% fee on the matched money · Money back if no one is on the other side ·{" "} <Link href="/how-it-works" className="font-semibold underline underline-offset-2"> How it works →`);
+  // the long sentence is gone from every panel and component, and from the shared words
+  const long = /disagree or too few have enough trades|the round is refunded\./;
+  const dir = path.resolve(import.meta.dirname, "..", "components", "kairo");
+  for (const f of fs.readdirSync(dir)) assert.doesNotMatch(fs.readFileSync(path.join(dir, f), "utf8"), long, f);
+  assert.doesNotMatch(read("lib", "coin-vs-coin.ts"), long);
+  // How it works keeps the full explanation under "Where the prices come from"
+  has(howItWorks, "<h3 className=\"text-[15px] font-semibold text-foreground\">{PRICES_SOURCE_HEADING}</h3>");
+  has(howItWorks, "{ratioPricesParagraph(LIVE_MATCHUPS.map((p) => [p.a, p.b, p.multiExchange] as const))}");
+  const page = ratioPricesParagraph([["ETH", "BTC", false], ["SOL", "HYPE", true]]);
+  has(page, MULTI_EXCHANGE_RULE);
+  has(page, "Coinbase, Kraken, Bitstamp and Bitfinex");
+  has(page, "If fewer than two exchanges have enough trades, or the exchanges disagree, there is no price and everyone gets their money back.");
+  has(page, "A Chainlink check turns away any price that is more than 2.5% away from Chainlink's own number.");
 });
 
 // Coin vs Coin rounds in coin words (the Watch panel, Your calls, round history, Live calls, the round card): never UP, DOWN, an
