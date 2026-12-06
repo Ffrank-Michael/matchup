@@ -40,10 +40,11 @@ Other documents you may need:
 
 Each coin (SOL and HYPE) is priced on its own, at the start and at the end of a round (`runner/multiMedian.mjs`):
 1. The runner reads a 90 second window of trades on Coinbase, Kraken, Bitstamp and Bitfinex.
-2. An exchange counts only if it answered in full and had at least **2** trades. Its price is the middle (median) of its trades.
+2. An exchange counts only if it answered in full and had at least **5** trades. Its price is the middle (median) of its trades.
 3. At least **2** exchanges must count.
 4. An exchange more than **75 bps** (0.75%) from the middle of the others is left out.
-5. The ones left must still be at least 2, and within 75 bps of each other.
+5. The ones left must still be at least 2, and within 75 bps of each other. When only **2** are left they must be within
+   **25 bps** of each other: their price is the point halfway between them, so one bad exchange can move it by at most about 12 bps.
 6. The price is the middle of their prices (one vote per exchange).
 7. Anything else: **no price, and the round is refunded**. The runner never guesses.
 
@@ -64,7 +65,8 @@ node scripts/ratio-gap.mjs --pair solhype --summary --days 7
 ```
 What it prints, and what to look for:
 - `No price (the round would refund): X of Y (Z%)`: how often a round would be refunded. Lower is better. The last replay gave about
-  4%. The lines under it give the reasons (the exchanges disagreed, too few trades, and so on).
+  5.4% with today's rule (6 Dec, 1954 samples). The lines under it give the reasons (the exchanges disagreed, too few trades, and so on).
+  Samples logged before the server runs `92d4a54` used the older rule (2 trades, 75 bps for 2 exchanges), so they refund a little less.
 - `Gaps to Chainlink in basis points`, the `SOL/HYPE` row: `typical`, `95% under`, `99% under` and `worst`. 100 bps is 1%.
   **The worst must stay well under 250** (the band). `over it N time(s)` must be 0 or very close to it: each one is a price the relay
   would refuse, so that round would be refunded.
@@ -214,6 +216,47 @@ NOT verified. Just run it again later.
 - **HYPE is thin on Bitfinex.** The site's live HYPE price and chart come from Bitfinex only (display, not the round's price), so the
   card may often show "…" for HYPE.
 
+### Review of the SOL/HYPE price rule (6 Dec 2026)
+
+A read-only review of `runner/multiMedian.mjs`, `runner/exchanges.mjs` and `runner/exchangePrices.mjs` found nothing that crashes the
+runner or pushes a price twice or for the wrong round, and every failure ends in a refund. These six findings came out of it.
+
+1. **FIXED in `92d4a54`: with only 2 exchanges left, one bad exchange could move the price about 37 bps.** Their price is the
+   point halfway between them, and they could be 75 bps apart; 2 trades on a thin exchange were enough to set its vote.
+   Fix: with 2 exchanges left they must agree within 25 bps (one bad exchange moves the price at most about 12 bps), and every
+   exchange needs at least 5 trades. The gap log (1954 samples, 3 to 6 Dec) replayed: 3.9% of samples refunded before, 4.3% with the
+   25 bps limit, 4.9% with 5 trades, **5.4% with both** (kept: the limit was 10%). The typical, 95% and 99% gap to Chainlink did not change.
+2. **OPEN: trade caps on Kraken and Coinbase, and Bitstamp always "complete".** A capped exchange is left out (it never changes the
+   median), but some are left out when they should not be, so more refunds and more rounds with only 2 exchanges. Kraken is marked
+   capped when 1,000 trades exist from the window start up to the moment of asking, even if they already cover the whole window.
+   Coinbase gives its newest 1,000 trades, which may not reach back to the window start when SOL is busy, and `body.length < 1000`
+   counts as complete although its real limit was never checked live. Bitstamp is always treated as complete.
+   Smallest fix: pass `toSec` to `parse` and mark Kraken complete when `rows.length < 1000` or its last trade is at or after `toSec`;
+   mark Coinbase complete only when its oldest trade is before the window start (or page back with its `after` cursor); give
+   Bitstamp the same "oldest trade before the window start" test.
+3. **FIXED in `92d4a54`: the 20% jump check could refuse every SOL/HYPE round until a restart.** It remembered the last price
+   handed out, possibly days old (a one-sided round gets no push), and only updated it when a price passed.
+   Fix: no jump check on the multi-exchange legs or on the SOL/HYPE ratio; the relay's Chainlink band (250 bps) already bounds the
+   price. ETH/BTC and the Up or Down markets keep theirs.
+4. **FIXED in `92d4a54`: SOL/HYPE retries could put Bitfinex over its limit and refund the BTC, ETH and SOL markets.**
+   Fix: each exchange's answer for a closed window is remembered, so a retry asks only the exchanges that failed; SOL/HYPE is tried
+   at most once every 30 s; and one Bitfinex budget per runner process (`runner/bitfinexBudget.mjs`, shared by the price module and the
+   guide) lets SOL/HYPE ask Bitfinex at most 2 times a minute, only while the runner sent fewer than 4 Bitfinex requests in the last
+   minute, and never for 2 minutes after any "rate limited" answer. Without Bitfinex it is priced from the other three, or asks again.
+   Two things to know: the budget cannot see the other processes on the server (the liquidity probe and the gap loggers also ask
+   Bitfinex), so stop those before going live; and with 30 s between tries the end price (readable 55 s before the end, sent no later
+   than 20 s before it) gets about one try.
+5. **FIXED in `92d4a54`: the two SOL/HYPE coins were read one after the other.** Up to 24 s of waiting held up the other markets,
+   and the start check counted the first coin's lookup time as chain lag, so the first start try was nearly always refused.
+   Fix: SOL/HYPE reads both coins at once. ETH/BTC keeps one after the other, exactly as before.
+6. **OPEN: two small ones (refunds, not wrong prices).**
+   - The multi-exchange path checks only the server's own clock, not an exchange's. A fast clock can read an end window before it is
+     over (real trades, but fewer); a slow one causes refunds. Smallest fix: also require the chain's time to be past
+     `toSec + settleSec` (the runner reads the chain time anyway).
+   - Bitstamp's "not listed" test is too broad: any 404, or an error page containing "invalid" or "not found", counts as not listed.
+     The round then refunds at once instead of asking again, and no failing-exchange alert is sent. Smallest fix: treat only HTTP 404
+     or Bitstamp's own error format as not listed.
+
 ## What was built (for reference)
 
 | Step | Commit | What |
@@ -231,6 +274,7 @@ NOT verified. Just run it again later.
 | Gap | `4fc2e40` | `scripts/ratio-gap.mjs --pair solhype` + `deploy/ratio-gap-solhype.service`. |
 | Rule | `744ad37` | Outlier limit 75 bps (was 50); band stays 250 bps. |
 | F | `05bdcbd` | **Rule switched on** for SOL/HYPE; site wording names the four exchanges and both refund reasons. |
+| Review | `92d4a54` | Review fixes 1, 3, 4, 5 (see Open risks): 25 bps with 2 exchanges, 5 trades, no jump check, remembered answers, 30 s retries, Bitfinex budget, both coins at once. |
 
 HYPE and SOL/HYPE are still not in `COINS`, `RATIO_PAIRS` or `RATIO_MARKETS` (`scripts/markets.mjs`). That is on purpose:
 `scripts/deploy-ratio-mainnet.mjs` reads the planned tables directly, so the other deploy scripts are unchanged.
