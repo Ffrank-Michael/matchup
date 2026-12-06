@@ -10,8 +10,8 @@ The runner pushes prices, settles rounds and plays the house agents. It must run
 |---|---|
 | Repo | `/home/ubuntu/arc-arena` (branch `matched-calls` until it is merged into `main`) |
 | Settings and keys | `/home/ubuntu/arc-arena/.env`, owner `ubuntu`, `chmod 600`. Never in git, never in chat |
-| Service | `kairo-runner` (systemd), enabled on boot. File in the repo: `deploy/kairo-runner.service` |
-| Logs | `journalctl -u kairo-runner` |
+| Service | `kairo-runner-mainnet` (systemd), enabled on boot. File in the repo: `deploy/kairo-runner.service` |
+| Logs | `journalctl -u kairo-runner-mainnet` |
 | Runner data (price log, AI log, agent notes) | `/home/ubuntu/arc-arena/data/` |
 | Setup script | `deploy/setup-runner.sh`. Safe to run again |
 
@@ -98,9 +98,9 @@ You should see "DRY RUN: nothing will be sent" and lines starting with `WOULD`. 
 
 **10. Stop the runner on your PC, then start the service** (on the server)
 ```
-sudo systemctl start kairo-runner
-sudo systemctl status kairo-runner --no-pager
-journalctl -u kairo-runner -f
+sudo systemctl start kairo-runner-mainnet
+sudo systemctl status kairo-runner-mainnet --no-pager
+journalctl -u kairo-runner-mainnet -f
 ```
 `-f` follows the log live; press Ctrl+C to leave it (the service keeps running). In the first minutes you should see `runner started`, price pushes, and `AI BTC/USD 5m: 3 decisions`.
 
@@ -110,8 +110,8 @@ sudo reboot
 ```
 Wait a minute, log in again, then:
 ```
-systemctl is-active kairo-runner
-journalctl -u kairo-runner -n 20 --no-pager
+systemctl is-active kairo-runner-mainnet
+journalctl -u kairo-runner-mainnet -n 20 --no-pager
 ```
 It must say `active`.
 
@@ -119,12 +119,12 @@ It must say `active`.
 
 | I want to | Command (on the server) |
 |---|---|
-| See if it runs | `systemctl status kairo-runner --no-pager` |
-| Watch the log live | `journalctl -u kairo-runner -f` |
-| Last 100 lines | `journalctl -u kairo-runner -n 100 --no-pager` |
-| Last hour only | `journalctl -u kairo-runner --since "1 hour ago" --no-pager` |
-| Only problems | `journalctl -u kairo-runner -p warning --no-pager` (the runner prints plain lines, so also try `... \| grep -i failed`) |
-| Stop / start / restart | `sudo systemctl stop kairo-runner`, `... start ...`, `... restart ...` |
+| See if it runs | `systemctl status kairo-runner-mainnet --no-pager` |
+| Watch the log live | `journalctl -u kairo-runner-mainnet -f` |
+| Last 100 lines | `journalctl -u kairo-runner-mainnet -n 100 --no-pager` |
+| Last hour only | `journalctl -u kairo-runner-mainnet --since "1 hour ago" --no-pager` |
+| Only problems | `journalctl -u kairo-runner-mainnet -p warning --no-pager` (the runner prints plain lines, so also try `... \| grep -i failed`) |
+| Stop / start / restart | `sudo systemctl stop kairo-runner-mainnet`, `... start ...`, `... restart ...` |
 | Memory and swap | `free -h` |
 | Disk space | `df -h /` |
 
@@ -133,13 +133,13 @@ It must say `active`.
 cd /home/ubuntu/arc-arena
 git pull
 npm ci --no-audit --no-fund
-sudo systemctl restart kairo-runner
+sudo systemctl restart kairo-runner-mainnet
 ```
 (`npm ci` only matters when `package-lock.json` changed; it is safe either way.)
 
-**Change a setting:** edit `/home/ubuntu/arc-arena/.env` (`nano`), keep it `chmod 600`, then `sudo systemctl restart kairo-runner`. Values go in without quotes. Never paste the mainnet owner key into it.
+**Change a setting:** edit `/home/ubuntu/arc-arena/.env` (`nano`), keep it `chmod 600`, then `sudo systemctl restart kairo-runner-mainnet`. Values go in without quotes. Never paste the mainnet owner key into it.
 
-**If the service will not start:** `systemctl status kairo-runner --no-pager` and `journalctl -u kairo-runner -n 50 --no-pager` say why. After 5 failed starts in 10 minutes systemd stops trying; fix the cause, then `sudo systemctl reset-failed kairo-runner` and start it again.
+**If the service will not start:** `systemctl status kairo-runner-mainnet --no-pager` and `journalctl -u kairo-runner-mainnet -n 50 --no-pager` say why. After 5 failed starts in 10 minutes systemd stops trying; fix the cause, then `sudo systemctl reset-failed kairo-runner-mainnet` and start it again.
 
 ## Safety
 
@@ -192,7 +192,7 @@ node runner/supervise.mjs --mainnet                                      # super
 node runner/supervise.mjs --mainnet --i-understand-this-spends-real-usdc # supervises a live runner
 ```
 
-The log goes to `data/runner-mainnet.log`; alert titles say "MAINNET". The `kairo-runner` service file still starts the testnet runner; change its `ExecStart` only when you decide to go live.
+The log goes to `data/runner-mainnet.log`; alert titles say "MAINNET". The `kairo-runner-mainnet` service file still starts the testnet runner; change its `ExecStart` only when you decide to go live.
 
 ### Making the wallets and deploying the contracts (nothing is spent until the last command)
 

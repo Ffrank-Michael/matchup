@@ -113,3 +113,23 @@ test("SOL vs HYPE: the live card and How it works name the runner's exchanges, t
   assert.equal(ratioPricesLine(false), "Prices are relayed from Bitfinex.");
   assert.match(page, /the ETH to BTC price from live Bitfinex trades/);
 });
+
+// The chart under the call panel says "Prices from Bitfinex." for every market. That is true for SOL vs HYPE too: its line and
+// candles are worked out from Bitfinex's own SOL and HYPE candles (lib/price-feed.ts, ratioCandles). The round's start and end
+// prices come from the chain, not from this chart. If the chart ever takes a coin from another exchange, this test fails and the
+// label must change for that market.
+test("the price chart's label: Bitfinex for every market, SOL vs HYPE included, because that is where its candles come from", () => {
+  const chart = read("components", "kairo", "price-chart.tsx");
+  const feed = read("lib", "price-feed.ts");
+  assert.ok(chart.replace(/\s+/g, " ").includes(". Prices from Bitfinex."), "the chart label");
+  assert.doesNotMatch(chart, /multiExchange|several exchanges/, "one label for every market");
+  // the only live source is Bitfinex's websocket, with a Bitfinex symbol for SOL and for HYPE
+  assert.match(feed, /const URL = "wss:\/\/api-pub\.bitfinex\.com\/ws\/2";/);
+  const hosts = [...feed.matchAll(/wss:\/\/([\w.-]+)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(hosts)], ["api-pub.bitfinex.com"], "no second live source");
+  assert.doesNotMatch(feed, /coinbase|kraken|bitstamp/i);
+  assert.match(feed, /SOL: "tSOLUSD"/);
+  assert.match(feed, /HYPE: "tHYPE:USD"/);
+  // and every coin vs coin pair, SOL vs HYPE included, is worked out from its two coins' Bitfinex candles
+  assert.match(feed, /for \(const p of MATCHUPS\) out\[p\.key\] = ratioCandles\(coins\[p\.a\], coins\[p\.b\]\);/);
+});

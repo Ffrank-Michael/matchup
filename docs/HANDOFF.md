@@ -1,130 +1,247 @@
-# Handoff: SOL vs HYPE (multi-exchange price), state on 1 Dec 2026 (after step 10)
+# Handoff: putting SOL vs HYPE live (state on 6 Dec 2026)
 
-A short note so the work can go on without Claude Code. Everything below is on the `hot` branch, **not pushed**.
+This note is for anyone who picks the work up: a person new to the project, or another AI assistant. Read it top to bottom once.
+Then go to "Where we are now" and do the next step. Each step says where to type it (your PC or the server), whether it spends
+real USDC, and what you should see.
 
-## What is built
+Other documents you may need:
+- `docs/RUNBOOK.md`: how to check, restart and update the runner, redeploy the site, top up gas, and what each log line means.
+- `docs/RATIO_MAINNET_CHECKLIST.md`: the checklist used for ETH vs BTC.
+- `docs/MAINNET_AGENTS.md`: how the server was set up.
 
-| Step | Commit | What |
-|---|---|---|
-| Probe | `b39165d` | `scripts/liquidity-probe.mjs` + `deploy/liquidity-probe.service`: logs SOL and HYPE trades per 60 s and 90 s window on Bitfinex, Coinbase, Kraken and Bitstamp, every minute. Read only. |
-| 2 | `73aa721` | `runner/exchanges.mjs`: the four exchanges' public trade readers, shared by the probe and the runner. |
-| 3 | `2624e47` | `runner/multiMedian.mjs`: the price rule (below), pure code, 13 tests. |
-| 4 | `da0c0e7` | Wired into `runner/exchangePrices.mjs` and `runner/plan.mjs` behind `RATIO_LEG_RULES`. |
-| 6 | `46f0a89` | Config: `SOL/HYPE` in `runner/pairs.mjs`; `PLANNED_COINS` and `PLANNED_RATIO` in `scripts/markets.mjs`; proposed values in `PROPOSED_SOL_HYPE_LEG_RULES`. |
-| 7 | `618338e` | `scripts/deploy-ratio-mainnet.mjs` takes `--pair ethbtc\|solhype`, uses the next free market id, refuses a market that already exists, and refuses SOL/HYPE until the rule is switched on for both legs. Checked read-only against mainnet: ETH/BTC `--verify-only` passes all 22 checks. |
-| 8 | `3ac839f` | Website: the SOL vs HYPE face-off card, hidden until the deployment file has the market; HYPE live price and candles (Bitfinex, subscribed only then); "Prices are relayed from several exchanges." and the "Where the prices come from" wording for this pair. |
-| 9 | `5a23074` | Agents: HYPE candles (`runner/candles.mjs`, `CANDLE_SYMBOLS`), with HYPE's last trade carried into quiet minutes for up to 30 minutes. Measured: 118 SOL/HYPE candles instead of 20. |
-| Scoring | `a20d273` | The agents' picks on SOL/HYPE are scored with the same multi-exchange rule and windows as the runner when it pushed no price; when the rule refuses, the round gets no result (never a guess); HYPE is never asked from Bitfinex. |
-| 10 | `8beb3eb` | Phone alerts (`runner/alerts.mjs`): 3 two-sided refunds in a row on a market, an exchange failing for 30 minutes, a Chainlink feed older than 20 h, runner gas under 1 USDC. Rate limited and saved in `data/alerts-mainnet.json`. Listed in `docs/RUNBOOK.md`, section 2. |
+## Words used here
 
-**The price rule** (one coin, one window; `runner/multiMedian.mjs`):
-1. Per exchange: its trades in the window. It counts only with a full answer and at least **2** trades. Its price is its median.
-2. At least **2** exchanges must count.
-3. An exchange more than **75 bps** from the median of the exchanges' medians is dropped.
-4. The rest must still be at least 2, and within 75 bps of each other.
-5. The price is the median of their medians (one vote per exchange).
-6. Anything else: **no price, the round refunds**. Never a guess.
+- **Matchup**: the game. Players make a call on a market and win or get their money back. Site: https://www.playmatchup.xyz
+- **Arena**: the main contract on Arc mainnet (`0xaebac196c76a2c9338a30aef663e4799ffa0d364`). It holds every market.
+- **Relay**: the contract a market reads its prices from. Only the runner may push prices into it. It refuses a price too far from
+  Chainlink's own figure. That limit is the **band**: 250 bps (2.5%) for coin vs coin. The band can never be changed after deploy.
+- **Runner**: the program on the server that pushes start and end prices and settles rounds. Service name: `kairo-runner-mainnet`.
+- **Server**: an Oracle Cloud VM (Ubuntu, user `ubuntu`). The repo is in `/home/ubuntu/arc-arena` on branch `matched-calls`.
+- **Your PC**: the Windows PC with the repo in `C:\Users\Frank\Desktop\arc-arena`. The **owner key** (`MAINNET_DEPLOYER_PRIVATE_KEY`)
+  is in the `.env` file there. It is never on the server.
+- **Branch `hot`**: where the work is done on the PC. It goes to the server with `git push origin hot:matched-calls`.
 
-The windows are the runner's own: the start window from 2 s after the lock, the end window closing 60 s before the end. The proposal is 90 s windows plus 5 s for the exchanges' history to catch up.
+## What is live now
 
-## What is switched off (and what is now on)
+- **On Arc mainnet:** 13 markets in the arena. Ids 0 to 11 are Up or Down (BTC, ETH and SOL, each in 5 minute, 10 minute, 30 minute
+  and 1 hour rounds). Id 12 is **ETH vs BTC 1h**. The list is in `deployments/arc-mainnet.json`.
+- **SOL vs HYPE does not exist on chain yet.** No contract is deployed for it. The site shows a "Coming soon" card for it.
+- **The code is ready.** Commit `05bdcbd` switched the multi-exchange price rule on for SOL vs HYPE only (`RATIO_LEG_RULES` in
+  `runner/exchangePrices.mjs`). It is on `origin/matched-calls`. Every other market is priced exactly as before. The tests prove it.
+- **Is the server on that code?** Check on the server: `cd /home/ubuntu/arc-arena && git log -1 --oneline`. If it prints `05bdcbd` or
+  a later commit and the runner was restarted after the pull, step 1 below is already done.
+- **Measuring (read only, on the server):** two loggers should be running. `matchup-liquidity-probe` counts SOL and HYPE trades on
+  four exchanges every minute. `matchup-ratio-gap-solhype` compares our SOL/HYPE price with Chainlink's every 2 minutes. Check them:
+  ```
+  systemctl status matchup-liquidity-probe matchup-ratio-gap-solhype --no-pager
+  ```
 
-- `RATIO_LEG_RULES` in `runner/exchangePrices.mjs` is **on for SOL/HYPE only** (step F, done on `hot`, not on the server yet). Every other price is made exactly as before, and the tests prove that the ETH/BTC and Up or Down deadlines are unchanged and that SOL/USD keeps its single trade.
-- HYPE has **no** Bitfinex price symbol in `SYMBOLS`. HYPE is only ever priced by the multi-exchange rule, never from single trades. HYPE has a **candle** symbol only (`CANDLE_SYMBOLS`, the agents' charts).
-- HYPE and SOL/HYPE are **not** in `COINS`, `CHAINLINK_MAINNET`, `RATIO_PAIRS` or `RATIO_MARKETS` (`scripts/markets.mjs`). So `scripts/deploy.mjs` and `scripts/deploy-ratio.mjs` deploy and verify exactly what they did before.
-- `scripts/deploy-ratio-mainnet.mjs --pair solhype` now passes its rule check (it stopped at once while the rule was off). It still needs the owner's approval and `--i-understand-this-spends-real-usdc` to send anything.
-- The website card, HYPE feed and agents' picks only appear once a SOL/HYPE market is in the deployment file and on chain. Nothing is deployed and no market exists.
+## How the SOL vs HYPE price is made
 
-## What data we are waiting for
+Each coin (SOL and HYPE) is priced on its own, at the start and at the end of a round (`runner/multiMedian.mjs`):
+1. The runner reads a 90 second window of trades on Coinbase, Kraken, Bitstamp and Bitfinex.
+2. An exchange counts only if it answered in full and had at least **2** trades. Its price is the middle (median) of its trades.
+3. At least **2** exchanges must count.
+4. An exchange more than **75 bps** (0.75%) from the middle of the others is left out.
+5. The ones left must still be at least 2, and within 75 bps of each other.
+6. The price is the middle of their prices (one vote per exchange).
+7. Anything else: **no price, and the round is refunded**. The runner never guesses.
 
-1. **The liquidity probe, at least 7 days on the server.** It answers:
-   - which exchanges answer from the server (Coinbase and Kraken could not be reached from the build PC);
-   - which list HYPE (Bitfinex and Bitstamp do);
-   - how often a window has fewer than 2 trades per exchange;
-   - how far apart the exchanges' prices are.
+The round's price is SOL's price divided by HYPE's. The start window opens 2 seconds after the round locks. The end window closes
+60 seconds before the round ends.
 
-   Read it with `node scripts/liquidity-probe.mjs --summary --days 7`.
-2. **The gap between the combined SOL/HYPE price and Chainlink**, for at least 7 days. This sets the band, which can never be changed after deploy. Not built yet: extend `scripts/ratio-gap.mjs` (step B below).
+## Where we are now: the next step
 
-## Remaining steps, in order
+**Step 0 (decision): go or no go.** The owner reads the two summaries below, with at least 7 days of data, and decides. The band
+(250 bps) is permanent once deployed.
 
-**A. Start the probe** (your PC, then the server):
+## How to read the two summaries (on the server, read only, no USDC)
+
+**The SOL/HYPE gap summary:**
 ```
-git push origin hot:matched-calls
+cd /home/ubuntu/arc-arena
+node scripts/ratio-gap.mjs --pair solhype --summary --days 7
 ```
-Then on the server:
+What it prints, and what to look for:
+- `No price (the round would refund): X of Y (Z%)`: how often a round would be refunded. Lower is better. The last replay gave about
+  4%. The lines under it give the reasons (the exchanges disagreed, too few trades, and so on).
+- `Gaps to Chainlink in basis points`, the `SOL/HYPE` row: `typical`, `95% under`, `99% under` and `worst`. 100 bps is 1%.
+  **The worst must stay well under 250** (the band). `over it N time(s)` must be 0 or very close to it: each one is a price the relay
+  would refuse, so that round would be refunded.
+- `exchanges that counted`: how often each exchange took part. An exchange near 0% does not help. Think about dropping it from
+  `sources` in `runner/exchangePrices.mjs`.
+- `Oldest Chainlink answer seen`: must stay under 25 h. Older, and the contract refuses the price.
+
+**The liquidity probe summary:**
+```
+cd /home/ubuntu/arc-arena
+node scripts/liquidity-probe.mjs --summary --days 7
+```
+What it prints, per coin (SOL and HYPE) and per exchange:
+- `not listed`: that exchange does not trade that coin.
+- `60 s: typical N, low N, under 3 in P%` and the same for `90 s`: how many trades a window usually has, and how often it is thin.
+  Look at the **90 s** column, because that is our window. HYPE is thin on Bitfinex. That is why we use four exchanges.
+- `N failed`: requests from the server that failed. An exchange that fails often should be dropped from `sources`.
+- `Gap between exchanges ... 95% under N bps, worst N bps`: how far apart the exchanges are. Our outlier limit is 75 bps. If
+  `95% under` gets close to 75, many rounds will be refunded.
+
+If the numbers look wrong, stop. Changing a rule value means a code change, its tests, and a commit before any deploy.
+
+## The remaining steps to put SOL vs HYPE live
+
+The owner approves each step. Do them in this order. **Only step 2 spends USDC** (step 6 too, but only if you pause).
+
+**Safe times to restart the runner.** Never in the first 3 minutes after a 5 minute mark (for example not from 14:20 to 14:23),
+and never near the top of the hour (not from :55 to :08). The Up or Down rounds lock on the 5 minute marks, and the runner
+reads their start prices in the next few minutes. The 1 hour rounds start between :00 and :04:10. A good moment is about 3 to 4
+minutes after a 5 minute mark, such as 14:13 or 14:38. On mainnet the runner pushes prices only for rounds with calls on both sides.
+So if the log shows no such round open, any time is safe.
+
+### Step 1: put the new runner code on the server (no USDC)
+Can be done any day before step 2. On the server, at a safe time:
 ```
 cd /home/ubuntu/arc-arena
 git status --short
 git pull
-node --test scripts/liquidity-probe.test.mjs
-node scripts/liquidity-probe.mjs --file /tmp/probe-check.jsonl
-sudo cp deploy/liquidity-probe.service /etc/systemd/system/matchup-liquidity-probe.service
-sudo systemctl daemon-reload && sudo systemctl enable --now matchup-liquidity-probe
+npm ci --no-audit --no-fund
+sudo systemctl restart kairo-runner-mainnet
+journalctl -u kairo-runner-mainnet -f
 ```
-- `git status --short` must print nothing.
-- The one-sample check shows whether Coinbase and Kraken answer from the server.
-- Pushing `hot` to `matched-calls` also publishes the website commits on `hot` if Vercel builds from `matched-calls`. Check first.
+- `git status --short` must print nothing. If it lists files, stop and ask.
+- In the log you want `checked: Arc mainnet, 13 markets, 4 relay feeds, ...` and no `STOP:`. Ctrl+C leaves the log; the runner
+  keeps running.
+- This code also turns on four phone alerts for every market: refunds in a row, a failing exchange, an old Chainlink feed, and
+  runner gas under 1 USDC. Expect a "gas is low" alert if the runner wallet holds less than 1 USDC.
 
-**B. Measure the gap to Chainlink** (code, read only): a copy of `scripts/ratio-gap.mjs` for SOL/HYPE that uses `multiMedian` for both legs and Chainlink SOL/USD over HYPE/USD (`PLANNED_COINS.hype.chainlinkMainnet`). Run it for 7 days.
+### Step 2: deploy the SOL vs HYPE market (SPENDS REAL USDC from the owner wallet)
+**Window:** start between **:15 and :45** past the hour. That keeps clear of the ETH vs BTC start (:00:50) and gives time for
+step 4 before the first SOL vs HYPE round starts (4 minutes 10 seconds past the hour).
 
-**C. Set the values from the data:**
-- In `PROPOSED_SOL_HYPE_LEG_RULES`: the window `seconds`, `minPerExchange`, `outlierBps` (about 3 times the probe's "95% under" gap), and `sources` (drop any exchange that fails from the server).
-- In `PLANNED_RATIO.solhype`: `bandBps`. Keep 250 if the measured gap's worst case stays well under 2.5%.
-- Update the tests that pin these numbers.
+On your PC, in PowerShell:
+```
+cd C:\Users\Frank\Desktop\arc-arena
+git status --short
+node scripts/deploy-ratio-mainnet.mjs --pair solhype
+```
+That is the **dry run**. It sends nothing and spends nothing. Read all of it. It must end with no problem listed. It shows the cost
+and the next market id (13 today). The script refuses to run if `runner/exchangePrices.mjs`, `contracts/` or the other files it
+lists have changes that are not committed.
 
-**D. Still to build** (each with tests; nothing live changes until G). Done: HYPE candles (9), the deploy script (7), the website (8), the scoring fallback, and the phone alerts (10).
-1. Publish each push's per-exchange trades (they are already in the price log), so anyone can recompute a price.
-2. Optional: the site's live HYPE price and last-hour change come from Bitfinex only (display), and HYPE trades rarely there, so the SOL vs HYPE card may often show "…" for HYPE. A second live source for the site (for example Bitstamp's public websocket) would fix that.
+Then, only if the dry run is right:
+```
+node scripts/deploy-ratio-mainnet.mjs --pair solhype --i-understand-this-spends-real-usdc
+```
+This **spends real USDC** (gas) from the owner wallet. The owner wallet needs at least 0.50 USDC, or twice the estimate. It deploys
+three things: the RatioGuard (SOL/USD over HYPE/USD from Chainlink), the relay (with the runner as pusher), and the market
+`SOL/HYPE 1h`. It saves each finished step in `deployments/arc-mainnet.json`, so it is safe to run again if it stops halfway.
+If the arena has already been moved to a hardware wallet, this script cannot send. The hardware wallet must then send the three steps.
 
-**E. Testnet rehearsal:** a full SOL/HYPE round (two calls, start and end push, settle, claim) on a v2 testnet arena. Arc testnet may have no HYPE Chainlink feed; then use a stand-in feed.
+### Step 3: verify the deploy (reads only, no USDC)
+On your PC:
+```
+node scripts/deploy-ratio-mainnet.mjs --pair solhype --verify-only
+```
+Every check must pass. Then save the new addresses in git and send them to GitHub:
+```
+git add deployments/arc-mainnet.json
+git commit -m "Mainnet: SOL vs HYPE 1h market deployed"
+git push origin hot:matched-calls
+```
+Never commit `web/lib/deployment.generated.json`. The site build makes it.
 
-**F. Switch it on** (one line, then tests, then commit; the deploy script refuses uncommitted changes to `runner/exchangePrices.mjs`): `RATIO_LEG_RULES = { 'SOL/HYPE': PROPOSED_SOL_HYPE_LEG_RULES }`. Update the tests that expect it empty; they say which ones. The deploy script reads the planned tables directly, so HYPE and SOL/HYPE do not need to move into `COINS` or `RATIO_PAIRS`.
+### Step 4: restart the runner so it checks the new relay (no USDC by itself)
+On the server, at a safe time, and before the next :04:10:
+```
+cd /home/ubuntu/arc-arena
+git status --short
+git pull
+sudo systemctl restart kairo-runner-mainnet
+journalctl -u kairo-runner-mainnet -f
+```
+You want `checked: Arc mainnet, 14 markets, 5 relay feeds, ...` and no `STOP:`. Expect one "market created" phone alert. From now on
+the runner pays gas from its own wallet each time it pushes a price, as it already does for the other markets.
 
-**G. Mainnet: needs the owner's approval at each step:**
-1. **Approve:** the band (permanent) and go or no-go, with the probe and gap numbers in hand.
-2. **Approve:** update the server runner first, so it can price SOL/HYPE before the market exists:
-   Note: this runner code also turns ON the four new phone alerts for TODAY's markets (refunds in a row, a failing exchange, an old
-   Chainlink feed, low gas). They are rate limited, and a quiet day sends none; but expect a "runner gas is low" alert if the runner
-   wallet holds under 1 USDC. This happens at the next server update whatever its reason, not only for SOL vs HYPE.
-   ```
-   git pull
-   sudo systemctl restart kairo-runner-mainnet
-   ```
-   The log must show the `checked:` line and no `STOP:`.
-3. **Approve:** on your PC, run:
-   ```
-   node scripts/deploy-ratio-mainnet.mjs --pair solhype
-   ```
-   That's the dry run: read it. Then run it again with `--i-understand-this-spends-real-usdc`, from the owner wallet. It deploys the RatioGuard (SOL/USD over HYPE/USD), the relay (pusher = the runner) and `createMarket "SOL/HYPE 1h"` at the next free id (13 today). Then run:
-   ```
-   node scripts/deploy-ratio-mainnet.mjs --pair solhype --verify-only
-   ```
-   - The script uses the arena owner key from `.env`. If the arena has already been handed to a hardware wallet, it cannot send; the hardware wallet would have to send the three steps.
-   - Restart the runner; it must now report one more relay feed. Expect one "market created" phone alert.
-4. **Approve:** the website on the production branch, after `NEXT_PUBLIC_NETWORK=mainnet npm run build` passes in `web/`. The SOL vs HYPE card appears by itself once the deployment file lists the market.
-5. Watch the first rounds: the price log entries carry each exchange's count and median. If anything looks wrong, `setMarketPaused(<id>, true)` from the owner wallet stops new calls.
+### Step 5: put the site live (no USDC)
+The SOL vs HYPE card appears by itself once the deployment file lists the market. First check the build on your PC:
+```
+cd C:\Users\Frank\Desktop\arc-arena\web
+$env:NEXT_PUBLIC_NETWORK = 'mainnet'; npm run build
+```
+It must end without `Error`. Find which branch Vercel publishes: Vercel, the project, Settings, Git, Production Branch.
+- If it is `matched-calls`, the push in step 3 already started the site build. Wait a few minutes.
+- If it is another branch, push to it: `git push origin hot:<that branch>`. Pushing publishes every site change on `hot`.
 
-## Trust, said plainly
+Then open https://www.playmatchup.xyz on a phone and a laptop. The SOL vs HYPE card must show live prices. The call panel must say
+"Prices are relayed from the middle price of Coinbase, Kraken, Bitstamp and Bitfinex. If the exchanges disagree or too few have
+enough trades, the round is refunded."
 
-The relay accepts any price within the band of Chainlink's own figure. Inside it the runner picks the price, and a typical hour moves much less than 2.5%. The multi-exchange rule makes an honest price robust, but it does not stop a dishonest runner. That is why step D6 (publishing the trades) matters, and why the site's "Where the prices come from" text must stay true.
+After a mainnet build on the PC, put the testnet copy back before you run the scripts tests:
+```
+cd C:\Users\Frank\Desktop\arc-arena
+$env:NEXT_PUBLIC_NETWORK = 'testnet'; node scripts/sync-web-deployment.mjs
+```
 
-## Checks to run after any change
+### Step 6: watch the first rounds
+Watch the log. Each price log entry (`data/price-log-mainnet.jsonl` on the server) lists each exchange's trade count and price. If
+anything looks wrong, pause the market from the owner wallet: `setMarketPaused(13, true)`. That spends a little USDC (gas). It stops
+new calls, and calls already made are kept. `docs/RUNBOOK.md` says how to send it.
+
+## Publishing the testnet contracts' source (6 still to verify)
+
+Six testnet (rehearsal) contracts are not yet verified on the testnet explorer. They are most likely the six built from older source:
+the arena, the three USD relays and the two RatioGuards. The script checks them against the commits they were built from. It needs
+no keys and spends nothing.
+
+**Make the PC quiet first.** The script compiles the contracts three times (today's source and two old commits), and that needs a lot
+of memory. Close the browser, any `npm run dev`, and other heavy programs. Then, on your PC:
+```
+cd C:\Users\Frank\Desktop\arc-arena
+node scripts/verify-source.mjs --set rehearsal
+```
+Each contract gets one line: verified, already verified, or NOT verified, with its explorer link and the source used. It is safe to run
+again: contracts that are already verified are skipped. If the explorer is slow, the script tries 4 times, then reports the contract as
+NOT verified. Just run it again later.
+
+## Open risks
+
+- **The runner picks the price inside the band.** The relay takes any price within 2.5% of Chainlink's. The multi-exchange rule
+  makes an honest price robust, but it cannot stop a dishonest or hacked runner. The trades behind each price are kept in our own
+  log, not published yet. The site's "Where the prices come from" text says so, and must stay true.
+- **The owner key is in a plain `.env` file on the PC.** Anyone who gets that file controls the arena and every relay. Move ownership
+  to a hardware wallet (`docs/RUNBOOK.md`, section 1).
+- **Very few real players.** A round with calls on one side only is refunded, and the runner pushes no price for it. So the price
+  rule has hardly been tested with real money yet.
+- **HYPE is thin on Bitfinex.** The site's live HYPE price and chart come from Bitfinex only (display, not the round's price), so the
+  card may often show "…" for HYPE.
+
+## What was built (for reference)
+
+| Step | Commit | What |
+|---|---|---|
+| Probe | `b39165d` | `scripts/liquidity-probe.mjs` + `deploy/liquidity-probe.service`: SOL and HYPE trades per window on four exchanges. Read only. |
+| 2 | `73aa721` | `runner/exchanges.mjs`: the four exchanges' public trade readers. |
+| 3 | `2624e47` | `runner/multiMedian.mjs`: the price rule above, pure code. |
+| 4 | `da0c0e7` | Wired into `runner/exchangePrices.mjs` and `runner/plan.mjs` behind `RATIO_LEG_RULES`. |
+| 6 | `46f0a89` | `SOL/HYPE` in `runner/pairs.mjs`; `PLANNED_COINS` and `PLANNED_RATIO` in `scripts/markets.mjs`. |
+| 7 | `618338e` | `scripts/deploy-ratio-mainnet.mjs --pair ethbtc\|solhype`. |
+| 8 | `3ac839f` | Website: the SOL vs HYPE card, HYPE live price and candles. |
+| 9 | `5a23074` | Agents: HYPE candles, so they can pick on SOL vs HYPE. |
+| Scoring | `a20d273` | The agents' SOL/HYPE picks are scored with the same rule; no result when it refuses. |
+| 10 | `8beb3eb` | Phone alerts (`runner/alerts.mjs`). |
+| Gap | `4fc2e40` | `scripts/ratio-gap.mjs --pair solhype` + `deploy/ratio-gap-solhype.service`. |
+| Rule | `744ad37` | Outlier limit 75 bps (was 50); band stays 250 bps. |
+| F | `05bdcbd` | **Rule switched on** for SOL/HYPE; site wording names the four exchanges and both refund reasons. |
+
+HYPE and SOL/HYPE are still not in `COINS`, `RATIO_PAIRS` or `RATIO_MARKETS` (`scripts/markets.mjs`). That is on purpose:
+`scripts/deploy-ratio-mainnet.mjs` reads the planned tables directly, so the other deploy scripts are unchanged.
+
+## Checks to run after any code change (on your PC)
 
 ```
 node --test runner/*.test.mjs
 node --test agents/agents.test.mjs agents/ai.test.mjs
 npm run test:scripts
-cd web && npm test && npx eslint .
+cd web; npm test; npx eslint .; npx tsc --noEmit
 ```
-On 1 Dec 2026 (after step 10) all pass: runner 330, agents 64, scripts 123, web 143.
-
-To see the SOL vs HYPE card before it exists, make a local-only preview:
-1. In `web/`, add a made-up `"SOL/HYPE 1h"` entry to `web/lib/deployment.generated.json`.
-2. Run `npx next build`. This skips the step that rewrites that file.
-3. Run `npx next start`.
-4. Afterwards, run a normal `npm run build` to put the real list back.
-
-Never commit that file.
-
-`npm run test:scripts` includes a check that `web/lib/deployment.generated.json` is the testnet copy. A mainnet website build on the PC rewrites that file. Rebuild it as testnet (`NEXT_PUBLIC_NETWORK=testnet node scripts/sync-web-deployment.mjs`) before running the scripts tests. Never commit it.
+`npm run test:scripts` checks that `web/lib/deployment.generated.json` is the testnet copy. After a mainnet build, put it back first
+(the `sync-web-deployment.mjs` command in step 5). Never commit that file.
