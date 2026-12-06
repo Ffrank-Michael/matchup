@@ -187,6 +187,19 @@
       "tx": "0x23b523092e4f6ab187cf42de23d5b407bd1bf881193e15d616757744b7181bf9",
       "block": 33846804,
       "commit": "d65ee505c03d53465738e7a38ae7bf77f0cf2fb9"
+    },
+    {
+      "id": 13,
+      "name": "SOL/HYPE 1h",
+      "coin": "solhype",
+      "kind": "ratio",
+      "round": 3600,
+      "offset": 250,
+      "feed": "0xE5f52107edd032ff42869465bDCD80821c5D30fE",
+      "minStake": 500000,
+      "tx": "0xe4b43ea34ae83aa63286aefb4ed4f3f6c51188a520555cc100f963b7d5bfa67a",
+      "block": 34915864,
+      "commit": "0c974e8226b1fd475e3f50988fd639c9b77f5ca1"
     }
   ],
   "deployedAt": "2026-10-29T15:22:31.913Z",
@@ -199,6 +212,14 @@
         "top": "0x50FCDD99D6762D1C170DC6A9111db944AEE6D364",
         "bottom": "0xa109B535C70C8Be9995be64Bb6751AcDB27e03De",
         "commit": "d65ee505c03d53465738e7a38ae7bf77f0cf2fb9"
+      },
+      "solhype": {
+        "address": "0xF1E294CB4a750156661667cbA69123f3279F9E5e",
+        "tx": "0x5d64ddedb4f129a32e97f898e743e36484e86caeee970318043ed2d2353a8f3a",
+        "block": 34915823,
+        "top": "0x2d04D354f5fDaE3De723df475745B0a9B4edf90C",
+        "bottom": "0x953E668F395a76283ff73CCd26ACaEC96a057F9A",
+        "commit": "0c974e8226b1fd475e3f50988fd639c9b77f5ca1"
       }
     },
     "feeds": {
@@ -207,6 +228,12 @@
         "tx": "0x0968f1e60fdd2252b9dd393b4f9c63c4f9ff305e8732d8cbaeebb349e359cf29",
         "block": 33846787,
         "commit": "d65ee505c03d53465738e7a38ae7bf77f0cf2fb9"
+      },
+      "solhype": {
+        "address": "0xE5f52107edd032ff42869465bDCD80821c5D30fE",
+        "tx": "0xbb563ef4d777a82bfc0ec58190a4e653a81a989400c6cf157012842ea6679a7e",
+        "block": 34915846,
+        "commit": "0c974e8226b1fd475e3f50988fd639c9b77f5ca1"
       }
     },
     "deployedAt": "2026-11-30T01:36:27.000Z"
