@@ -31,6 +31,7 @@
 import { pairOf, isRatioPair, legsOf, ratio18, toUsd8, RATIO_DECIMALS, USD_DECIMALS } from './pairs.mjs';
 import { CFG } from './config.mjs';
 import { multiMedian } from './multiMedian.mjs';
+import { createBitfinexBudget } from './bitfinexBudget.mjs';
 import { EXCHANGE_NAMES, fetchJson as fetchJsonDefault, readTrades as readTradesDefault } from './exchanges.mjs';
 
 export const SOURCE = 'Bitfinex';
@@ -59,11 +60,14 @@ export const WINDOW_SETTLE_SEC = 2;
  */
 
 /**
- * The SOL vs HYPE values (docs/HANDOFF.md), used by RATIO_LEG_RULES below. 90 s windows as ETH, 5 s for the other exchanges' history to catch up, at least 2 trades on at
- * least 2 exchanges, an exchange more than 75 bps from the others dropped (75, not 50: the gap log replayed at 50 bps refunded
- * 7% of samples, at 75 bps 4.3%, with the same typical, 95% and 99% gap to Chainlink).
+ * The SOL vs HYPE values (docs/HANDOFF.md), used by RATIO_LEG_RULES below. 90 s windows as ETH, 5 s for the other exchanges'
+ * history to catch up, at least 5 trades on at least 2 exchanges, an exchange more than 75 bps from the others dropped (75, not
+ * 50: the gap log replayed at 50 bps refunded 7% of samples, at 75 bps 4.3%, with the same typical, 95% and 99% gap to Chainlink).
+ * With only 2 exchanges left they must agree within 25 bps, so one bad exchange moves the price at most about 12 bps (review of
+ * 6 Dec 2026, finding 1). The gap log of 3-6 Dec (1954 samples) replayed: 3.9% refunds with the old values (2 trades, 75 bps for
+ * 2 exchanges too), 4.3% with the 25 bps rule, 4.9% with 5 trades, 5.4% with both (these values).
  */
-const PROPOSED_LEG = { seconds: 90, settleSec: 5, minPerExchange: 2, minExchanges: 2, outlierBps: 75, sources: ['bitfinex', 'coinbase', 'kraken', 'bitstamp'] };
+const PROPOSED_LEG = { seconds: 90, settleSec: 5, minPerExchange: 5, minExchanges: 2, outlierBps: 75, twoExchangeBps: 25, sources: ['bitfinex', 'coinbase', 'kraken', 'bitstamp'] };
 export const PROPOSED_SOL_HYPE_LEG_RULES = { 'SOL/USD': PROPOSED_LEG, 'HYPE/USD': PROPOSED_LEG };
 
 export const RATIO_LEG_RULES = { 'SOL/HYPE': PROPOSED_SOL_HYPE_LEG_RULES };
@@ -106,10 +110,20 @@ export function createExchangePrices({
   // after every request to an exchange: (exchange, ok, detail). ok = an answer was read (even an empty one); not ok = the request or
   // its answer failed. A window with too few trades is NOT a failure. The runner's alerts use it (runner/alerts.mjs).
   onExchangeResult = () => {},
+  multiMinGapMs = 30_000,  // a multi-exchange leg (SOL/HYPE) is asked at most once every 30 s, even after a failure
+  // Bitfinex's budget (runner/bitfinexBudget.mjs): the runner passes ONE to this module and to the guide, so every Bitfinex request
+  // of the process is counted; a multi-exchange leg asks Bitfinex only within the room the other markets leave.
+  bitfinexBudget = null,
 } = {}) {
+  const bfx = bitfinexBudget ?? createBitfinexBudget({ nowMs });
   const cache = {};        // market name -> { at, quote }
   const lastTry = {};      // market name -> ms
   const lastPrice = {};    // market name -> last USD price handed out
+  // Every answer of a multi-exchange leg that is not a failure, per exchange and window: a window that has closed cannot change, so a
+  // retry asks only the exchanges that failed (review of 6 Dec 2026, finding 4). Kept 2 hours.
+  const answers = new Map(); // `${exchange}|${pair}|${fromSec}|${toSec}` -> answer
+  const noteBitfinex = () => bfx.sent(false);        // a BTC, ETH or SOL request: counted, never held back
+  const noteBitfinexAnswer = (detail) => bfx.answer(detail);
 
   // One request to Bitfinex for the given market; returns the checked quote of the first trade in the answer,
   // or null when the answer is an empty list (no trade in that range).
@@ -120,11 +134,13 @@ export function createExchangePrices({
     lastTry[pair] = nowMs();
 
     let res, data;
+    noteBitfinex();
     try {
       res = await fetchFn(`${BASE}/${symbol}/hist?${query}`, { signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error(`Bitfinex answered HTTP ${res.status}${res.status === 429 ? ' (too many requests: rate limited)' : ''}`);
       data = await res.json();
-    } catch (e) { onExchangeResult('bitfinex', false, e.message); throw e; }
+    } catch (e) { noteBitfinexAnswer(e.message); onExchangeResult('bitfinex', false, e.message); throw e; }
+    if (Array.isArray(data) && data[0] === 'error') noteBitfinexAnswer(data.slice(1).join(' '));
     onExchangeResult('bitfinex', !(Array.isArray(data) && data[0] === 'error'), Array.isArray(data) && data[0] === 'error' ? data.slice(1).join(' ') : '');
     if (Array.isArray(data) && data.length === 0) return null;
     const trade = Array.isArray(data) && Array.isArray(data[0]) ? data[0] : null; // an error answer looks like ["error", 11010, "ratelimit: error"]
@@ -160,11 +176,13 @@ export function createExchangePrices({
     if (nowMs() - (lastTry[pair] ?? -Infinity) < minGapMs) throw new Error('price API was tried a moment ago; waiting before asking again');
     lastTry[pair] = nowMs();
     let res, data;
+    noteBitfinex();
     try {
       res = await fetchFn(`${BASE}/${symbol}/hist?start=${Math.floor(fromSec * 1000)}&end=${Math.floor(toSec * 1000) - 1}&limit=10000&sort=1`, { signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error(`Bitfinex answered HTTP ${res.status}${res.status === 429 ? ' (too many requests: rate limited)' : ''}`);
       data = await res.json();
-    } catch (e) { onExchangeResult('bitfinex', false, e.message); throw e; }
+    } catch (e) { noteBitfinexAnswer(e.message); onExchangeResult('bitfinex', false, e.message); throw e; }
+    if (Array.isArray(data) && data[0] === 'error') noteBitfinexAnswer(data.slice(1).join(' '));
     onExchangeResult('bitfinex', !(Array.isArray(data) && data[0] === 'error'), Array.isArray(data) && data[0] === 'error' ? data.slice(1).join(' ') : '');
     if (!Array.isArray(data) || (data.length && !Array.isArray(data[0]))) throw new Error(`Bitfinex gave no usable trades for ${symbol}${data?.[0] === 'error' ? ` (${data.slice(1).join(' ')})` : ''}`);
     const dateHeader = res.headers?.get?.('date');
@@ -228,16 +246,14 @@ export function createExchangePrices({
   }
 
   /**
-   * A coin-vs-coin market ("ETH/BTC"): both coins are asked (for the START price each coin's own first trade at or after
-   * firstTradeAfter), and the price is top / bottom with 18 decimals, the same maths as the RatioGuard contract.
-   * Both trades are kept in `legs`, so the price log can show where the ratio came from.
-   */
-  /**
    * One leg of a coin-vs-coin pair priced by the multi-exchange rule (RATIO_LEG_RULES): every source in the rule is asked for the
    * same window, the start window [firstTradeAfter, + seconds) or the end window closing endMargin before endsAt, and
    * multiMedian() makes the price. Not before the window closed settleSec ago (a non-final error: the runner asks again). A refusal
    * is FINAL when asking again cannot change it (no price: the round refunds); while an exchange failed it is not final.
    * Only start and end prices: there is no "latest" multi-exchange quote.
+   * Retries (review of 6 Dec 2026, finding 4): at most one try every multiMinGapMs (30 s); every answer that is not a failure is
+   * remembered for its window, so a retry asks only the exchanges that failed; Bitfinex is asked only within the room
+   * runner/bitfinexBudget.mjs leaves (else it is left out of that try, as if it failed). No jump check (finding 3).
    */
   async function multiQuote(ratioPair, legPair, rule, firstTradeAfter, endsAt) {
     let fromSec;
@@ -248,11 +264,29 @@ export function createExchangePrices({
     const nowSec = nowMs() / 1000;
     if (nowSec < toSec + rule.settleSec) throw new Error(`the ${legPair} price window (${hhmmss(fromSec)} to ${hhmmss(toSec)} UTC) is not over yet; will try again`);
     const key = `${ratioPair}:${legPair}`;
-    if (nowMs() - (lastTry[key] ?? -Infinity) < minGapMs) throw new Error('price APIs were tried a moment ago; waiting before asking again');
+    if (nowMs() - (lastTry[key] ?? -Infinity) < multiMinGapMs) throw new Error(`the ${legPair} exchanges were asked less than ${Math.round(multiMinGapMs / 1000)} s ago; will try again`);
     lastTry[key] = nowMs();
-    const answers = await Promise.all(rule.sources.map((ex) => readTrades(ex, legPair, fromSec, toSec)));
-    const results = Object.fromEntries(rule.sources.map((ex, i) => [ex, answers[i]]));
-    for (const [ex, a] of Object.entries(results)) onExchangeResult(ex, !a.error, a.error ?? '');
+    for (const [k, a] of answers) if (a.toSec < nowSec - 7200) answers.delete(k);
+    // Synchronous up to the reads, so the other leg, asked at the same moment, already sees this leg's Bitfinex request in the budget.
+    const pending = rule.sources.map((ex) => {
+      const id = `${ex}|${legPair}|${fromSec}|${toSec}`;
+      if (answers.has(id)) return { cached: true, answer: answers.get(id).answer };
+      if (ex === 'bitfinex') {
+        const busy = bfx.multiRefusal();
+        if (busy) return { skipped: true, answer: { error: `not asked this time, to keep Bitfinex free for the other markets (${busy})` } };
+        bfx.sent(true);
+      }
+      return { id, read: readTrades(ex, legPair, fromSec, toSec) };
+    });
+    const got = await Promise.all(pending.map((p) => p.read ?? p.answer));
+    const results = Object.fromEntries(rule.sources.map((ex, i) => [ex, got[i]]));
+    pending.forEach((p, i) => {
+      if (!p.read) return; // remembered or not asked: nothing new to report
+      const ex = rule.sources[i], a = got[i];
+      if (ex === 'bitfinex' && a.error) noteBitfinexAnswer(a.error);
+      onExchangeResult(ex, !a.error, a.error ?? '');
+      if (!a.error) answers.set(p.id, { toSec, answer: a });
+    });
     const r = multiMedian(results, fromSec, toSec, rule);
     const exchanges = Object.fromEntries(Object.entries(r.exchanges).map(([ex, p]) => [ex, { n: p.n, median: p.median, counts: p.counts, ...(p.why ? { why: p.why } : {}) }]));
     if (!r.ok) {
@@ -261,7 +295,8 @@ export function createExchangePrices({
       e.final = r.final;
       throw e;
     }
-    jumpCheck(key, r.usd); // its own memory: never compared with the coin's own USD market
+    // No 20% jump check here nor on the ratio: the relay's Chainlink band (250 bps) already bounds the price, and a jump check that
+    // remembers a price from days ago could refuse every round after a real move (review of 6 Dec 2026, finding 3).
     const lastTrade = Math.max(...r.used.flatMap((ex) => (results[ex].trades ?? []).filter((t) => t.ms >= fromSec * 1000 && t.ms < toSec * 1000).map((t) => t.ms)));
     return {
       price: toUsd8(r.usd), decimals: USD_DECIMALS, usd: r.usd,
@@ -278,20 +313,33 @@ export function createExchangePrices({
     return rule ? multiQuote(ratioPair, legPair, rule, firstTradeAfter, endsAt) : usdQuote(legPair, firstTradeAfter, endsAt);
   };
 
+  /**
+   * A coin-vs-coin market ("ETH/BTC"): both coins are asked (for the START price each coin's own first trade at or after
+   * firstTradeAfter), and the price is top / bottom with 18 decimals, the same maths as the RatioGuard contract.
+   * Both trades are kept in `legs`, so the price log can show where the ratio came from.
+   */
   async function ratioQuote(pair, firstTradeAfter, endsAt) {
     const [topPair, bottomPair] = legsOf(pair);
-    const top = await legQuote(pair, topPair, firstTradeAfter, endsAt);
-    const bottom = await legQuote(pair, bottomPair, firstTradeAfter, endsAt);
+    // A pair priced from several exchanges (SOL/HYPE) reads both coins at once (review of 6 Dec 2026, finding 5): both read the clock
+    // at the same moment, so the start check does not count the first coin's lookup as chain lag, and the other markets wait one
+    // lookup instead of two. The other pairs (ETH/BTC) keep one coin after the other, exactly as before.
+    const multi = [topPair, bottomPair].some((l) => legRule(pair, l, ratioLegRules));
+    let top, bottom;
+    if (multi) {
+      [top, bottom] = await Promise.all([legQuote(pair, topPair, firstTradeAfter, endsAt), legQuote(pair, bottomPair, firstTradeAfter, endsAt)]);
+    } else {
+      top = await legQuote(pair, topPair, firstTradeAfter, endsAt);
+      bottom = await legQuote(pair, bottomPair, firstTradeAfter, endsAt);
+    }
     const price = ratio18(top.price, bottom.price);
     const value = Number(price) / 10 ** RATIO_DECIMALS;
-    jumpCheck(pair, value);
+    if (!multi) jumpCheck(pair, value); // a multi-exchange pair (SOL/HYPE) has none: see multiQuote
     const leg = (p, q) => ({
       pair: p, usd: q.usd, price: String(q.price), tradeAt: q.tradeAt, quotedAt: q.quotedAt,
       ...(q.method ? { method: q.method, trades: q.trades, windowFrom: q.windowFrom, windowTo: q.windowTo } : {}),
       // a multi-exchange leg also keeps each exchange's count and median, which ones made the price and which were dropped
       ...(q.method === 'multi-median' ? { source: q.source, exchanges: q.exchanges, used: q.used, dropped: q.dropped, spreadBps: q.spreadBps } : {}),
     });
-    const multi = [top, bottom].some((q) => q.method === 'multi-median');
     return {
       price, usd: value, decimals: RATIO_DECIMALS, source: multi ? [...new Set([top.source, bottom.source].flatMap((s) => s.split(', ')))].join(', ') : SOURCE,
       quotedAt: Math.max(top.quotedAt, bottom.quotedAt),

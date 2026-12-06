@@ -3,7 +3,7 @@
 //   multiMedian(results, fromSec, toSec, rule) -> { ok: true, usd, ... } | { ok: false, final, reason, ... }
 //
 // results: one entry per exchange, as runner/exchanges.mjs readTrades() gives it: { trades, complete } | { notListed } | { error }.
-// rule:    { minPerExchange, minExchanges, outlierBps }   (proposed: 2, 2, 50; the probe data sets the final values)
+// rule:    { minPerExchange, minExchanges, outlierBps, twoExchangeBps? }   (the runner's values: PROPOSED_LEG in runner/exchangePrices.mjs)
 //
 // The rule, in order:
 //   1. Per exchange: its trades with fromSec <= time < toSec (the runner's window rule). It COUNTS only when it answered in full
@@ -14,6 +14,9 @@
 //      from the reference is dropped (exactly outlierBps is kept).
 //   4. The exchanges left must still be at least minExchanges, and within outlierBps of each other (highest minus lowest, over the
 //      price): with two exchanges, "each within X of their middle" would otherwise let them be 2X apart.
+//      When exactly TWO exchanges are left, the price is their midpoint, so one bad exchange alone moves it by half their gap. Then
+//      they must agree within twoExchangeBps instead (25 bps in the runner: one exchange moves the price at most about 12 bps,
+//      where 75 bps would let it move about 37). Without twoExchangeBps the limit stays outlierBps.
 //   5. The price is the median of the remaining exchanges' medians: one vote per exchange, however many trades it has, so a flood
 //      of small trades on one thin exchange cannot move it.
 // Refuse, never guess: any failed step gives ok: false and no price, so the round refunds. final is true when asking again
@@ -42,12 +45,14 @@ const spread = (values, base) => Math.round(((Math.max(...values) - Math.min(...
 
 export function multiMedian(results, fromSec, toSec, rule) {
   const { minPerExchange, minExchanges, outlierBps } = rule;
+  const twoExchangeBps = rule.twoExchangeBps ?? outlierBps;
   if (!(minPerExchange >= 1) || !(minExchanges >= 2) || !(outlierBps > 0)) throw new Error('multiMedian: the rule needs minPerExchange >= 1, minExchanges >= 2 and outlierBps > 0');
+  if (!(twoExchangeBps > 0) || twoExchangeBps > outlierBps) throw new Error('multiMedian: twoExchangeBps must be above 0 and at most outlierBps');
   const parts = {};
   for (const [ex, r] of Object.entries(results)) parts[ex] = exchangePart(r, fromSec, toSec, minPerExchange);
   const failed = Object.keys(parts).filter((ex) => parts[ex].failed);
   const counting = Object.keys(parts).filter((ex) => parts[ex].counts);
-  const base = { exchanges: parts, windowFrom: fromSec, windowTo: toSec, rule: { minPerExchange, minExchanges, outlierBps } };
+  const base = { exchanges: parts, windowFrom: fromSec, windowTo: toSec, rule: { minPerExchange, minExchanges, outlierBps, twoExchangeBps } };
   // a refusal is final unless an exchange failed and could still answer if asked again
   const refuse = (reason, extra = {}) => ({ ok: false, final: failed.length === 0, reason, ...base, ...extra });
 
@@ -63,8 +68,9 @@ export function multiMedian(results, fromSec, toSec, rule) {
   }
   const medians = kept.map((ex) => parts[ex].median);
   const usd = median(medians);
-  if (!withinBps(Math.max(...medians), Math.min(...medians), usd, outlierBps)) {
-    return refuse(`the exchanges disagree: ${spread(medians, usd)} bps apart (at most ${outlierBps})`, { reference, dropped });
+  const limit = kept.length === 2 ? twoExchangeBps : outlierBps;
+  if (!withinBps(Math.max(...medians), Math.min(...medians), usd, limit)) {
+    return refuse(`the exchanges disagree: ${spread(medians, usd)} bps apart (at most ${limit}${kept.length === 2 && limit !== outlierBps ? ' with only 2 exchanges' : ''})`, { reference, dropped });
   }
   return {
     ok: true,

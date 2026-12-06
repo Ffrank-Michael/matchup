@@ -134,10 +134,10 @@ test('--pair: ethbtc by default (same file as before), solhype with its own log 
   assert.match(parseArgs(['--pair']).error, /needs a value/);
 });
 
-test('the SOL/HYPE rule is the one asked for: 90 s, 2 trades per exchange, 2 exchanges, 75 bps, four exchanges; band 250 bps', () => {
+test('the SOL/HYPE rule is the one asked for: 90 s, 5 trades per exchange, 2 exchanges, 75 bps (25 bps with only 2 exchanges), four exchanges; band 250 bps', () => {
   for (const pair of ['SOL/USD', 'HYPE/USD']) {
     const r = SOLHYPE_RULES[pair];
-    assert.deepEqual([r.seconds, r.minPerExchange, r.minExchanges, r.outlierBps], [90, 2, 2, 75]);
+    assert.deepEqual([r.seconds, r.minPerExchange, r.minExchanges, r.outlierBps, r.twoExchangeBps], [90, 5, 2, 75, 25]);
     assert.deepEqual([...r.sources].sort(), ['bitfinex', 'bitstamp', 'coinbase', 'kraken']);
   }
   assert.equal(SOLHYPE_BAND_BPS, PLANNED_RATIO.solhype.bandBps);
@@ -147,6 +147,8 @@ test('the SOL/HYPE rule is the one asked for: 90 s, 2 trades per exchange, 2 exc
 const RULE = SOLHYPE_RULES['SOL/USD'];
 const TO = NOW - RULE.settleSec - 1, FROM = TO - RULE.seconds;
 // trades at `price` (or a list of prices), inside the window
+/** five trades at one price: the rule needs at least 5 per exchange */
+const five = (price) => Array(5).fill(price);
 const trades = (prices) => ({ trades: [].concat(prices).map((price, i) => ({ ms: (FROM + 1 + i) * 1000, price })), complete: true });
 const book = (spec) => ({ bitfinex: { trades: [], complete: true }, coinbase: { trades: [], complete: true }, kraken: { trades: [], complete: true }, bitstamp: { trades: [], complete: true }, ...spec });
 const usd8 = (usd, age = 600) => ({ answer: BigInt(Math.round(usd * 1e8)), updatedAt: BigInt(NOW - age) });
@@ -154,8 +156,8 @@ const mm = (spec) => multiMedian(book(spec), FROM, TO, RULE);
 
 test('a priced SOL/HYPE sample: ratio from 8-decimal legs (as the runner), gap to Chainlink, each leg gap and exchanges', () => {
   const r = {
-    sol: mm({ coinbase: trades([200, 200, 200]), kraken: trades([200, 200]), bitfinex: trades([201]) }),
-    hype: mm({ coinbase: trades([40.4, 40.4]), kraken: trades([40.4, 40.4]) }),
+    sol: mm({ coinbase: trades(five(200)), kraken: trades(five(200)), bitfinex: trades([201]) }),
+    hype: mm({ coinbase: trades(five(40.4)), kraken: trades(five(40.4)) }),
   };
   const e = makeSolHypeEntry(NOW, FROM, TO, r, { sol: usd8(200), hype: usd8(40) });
   assert.equal(e.pair, 'SOL/HYPE');
@@ -175,8 +177,8 @@ test('a priced SOL/HYPE sample: ratio from 8-decimal legs (as the runner), gap t
 
 test('no price: logged as a refund with the leg, the rule\'s reason, the kind, and whether it was final', () => {
   const r = {
-    sol: mm({ coinbase: trades([200, 200]), kraken: trades([200, 200]) }),
-    hype: mm({ coinbase: trades([40, 40, 40]), kraken: trades([40]), bitstamp: { error: 'HTTP 502' } }),
+    sol: mm({ coinbase: trades(five(200)), kraken: trades(five(200)) }),
+    hype: mm({ coinbase: trades(five(40)), kraken: trades([40]), bitstamp: { error: 'HTTP 502' } }),
   };
   const e = makeSolHypeEntry(NOW, FROM, TO, r, { sol: usd8(200), hype: usd8(40) });
   assert.equal(e.refund, true);
@@ -186,11 +188,11 @@ test('no price: logged as a refund with the leg, the rule\'s reason, the kind, a
   assert.equal(e.sol.ok, true);
   assert.equal(e.why.length, 1);
   assert.equal(e.why[0].leg, 'HYPE');
-  assert.match(e.why[0].reason, /only 1 exchange with at least 2 trades/);
+  assert.match(e.why[0].reason, /only 1 exchange with at least 5 trades/);
   assert.equal(e.why[0].final, false); // Bitstamp failed: the runner would have asked again
   assert.match(e.why[0].kind, /^too few exchanges with enough trades, while an exchange failed/);
 
-  const split = makeSolHypeEntry(NOW, FROM, TO, { sol: mm({ coinbase: trades([200, 200]), kraken: trades([202, 202]) }), hype: r.sol }, { sol: usd8(200), hype: usd8(200) });
+  const split = makeSolHypeEntry(NOW, FROM, TO, { sol: mm({ coinbase: trades(five(200)), kraken: trades(five(202)) }), hype: r.sol }, { sol: usd8(200), hype: usd8(200) });
   assert.equal(split.why[0].leg, 'SOL');
   assert.equal(split.why[0].final, true);
   assert.equal(split.why[0].kind, 'the exchanges disagree (outlier limit)');
@@ -204,7 +206,7 @@ test('refund kinds', () => {
 
 test('a SOL/HYPE sample asks every exchange for both legs over the same closed window, then Chainlink; an RPC failure is logged', async () => {
   const asked = [];
-  const market = { 'SOL/USD': book({ coinbase: trades([200, 200]), kraken: trades([200, 200]) }), 'HYPE/USD': book({ coinbase: trades([40, 40]), kraken: trades([40, 40]) }) };
+  const market = { 'SOL/USD': book({ coinbase: trades(five(200)), kraken: trades(five(200)) }), 'HYPE/USD': book({ coinbase: trades(five(40)), kraken: trades(five(40)) }) };
   const deps = {
     nowSec: () => NOW + 0.4, rules: SOLHYPE_RULES,
     readTrades: async (ex, pair, f, t) => { asked.push(`${pair} ${ex} ${f}-${t}`); return market[pair][ex]; },
@@ -229,8 +231,8 @@ test('gap statistics: typical, 95%, 99%, worst by size with its sign', () => {
 
 test('the SOL/HYPE summary: gaps over priced samples, how often no price and why, which exchanges counted; ETH/BTC lines ignored', () => {
   const at = (i) => NOW + i * 120;
-  const ok = (sol, hype, i) => ({ ...makeSolHypeEntry(at(i), FROM, TO, { sol: mm({ coinbase: trades([sol, sol]), kraken: trades([sol, sol]) }), hype: mm({ coinbase: trades([hype, hype]), kraken: trades([hype, hype]) }) }, { sol: usd8(200), hype: usd8(40) }), t: at(i), iso: new Date(at(i) * 1000).toISOString() });
-  const thin = (i) => ({ ...makeSolHypeEntry(at(i), FROM, TO, { sol: mm({ coinbase: trades([200, 200]), kraken: trades([200, 200]) }), hype: mm({ coinbase: trades([40, 40]) }) }, { sol: usd8(200), hype: usd8(40) }), t: at(i), iso: new Date(at(i) * 1000).toISOString() });
+  const ok = (sol, hype, i) => ({ ...makeSolHypeEntry(at(i), FROM, TO, { sol: mm({ coinbase: trades(five(sol)), kraken: trades(five(sol)) }), hype: mm({ coinbase: trades(five(hype)), kraken: trades(five(hype)) }) }, { sol: usd8(200), hype: usd8(40) }), t: at(i), iso: new Date(at(i) * 1000).toISOString() });
+  const thin = (i) => ({ ...makeSolHypeEntry(at(i), FROM, TO, { sol: mm({ coinbase: trades(five(200)), kraken: trades(five(200)) }), hype: mm({ coinbase: trades(five(40)) }) }, { sol: usd8(200), hype: usd8(40) }), t: at(i), iso: new Date(at(i) * 1000).toISOString() });
   const entries = [
     ok(200, 40, 0),                 // 0
     ok(200.2, 40, 1),               // +10 bps
@@ -251,7 +253,7 @@ test('the SOL/HYPE summary: gaps over priced samples, how often no price and why
 
   const text = summaryTextSolHype(s, { days: 7 });
   assert.match(text, /last 7 day\(s\)/);
-  assert.match(text, /Rule: 90 s windows, at least 2 trades per exchange, at least 2 exchanges, outlier limit 75 bps/);
+  assert.match(text, /Rule: 90 s windows, at least 5 trades per exchange, at least 2 exchanges, outlier limit 75 bps, 25 bps with only 2 exchanges;/);
   assert.match(text, /4 samples from .*; 1 failed/);
   assert.match(text, /No price \(the round would refund\): 1 of 4 \(25%\)\./);
   assert.match(text, /HYPE: too few exchanges with enough trades: 1 \(25%\)/);

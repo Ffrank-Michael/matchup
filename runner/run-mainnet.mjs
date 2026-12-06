@@ -30,6 +30,7 @@ import { createPusherWatch } from './pusherWatch.mjs';
 import { holdsOwnerKey, OWNER_KEY_NAME } from './ownerKey.mjs';
 import { notify } from './supervise.mjs';
 import { createExchangePrices } from './exchangePrices.mjs';
+import { createBitfinexBudget } from './bitfinexBudget.mjs';
 import { createAlerter, createRefundWatch, createExchangeHealth, createChainlinkWatch, MESSAGES, GAS_LOW_WEI } from './alerts.mjs';
 
 const stamp = () => new Date().toISOString().slice(11, 19);
@@ -68,7 +69,10 @@ const readSnapshot = makeReader({ pub, usdc: cfg.usdc, deployments: { arena: { a
 const planCfg = { ...CFG, random: Math.random, matchedOnly: true, runnerOnly: true };
 
 const candleSource = createCandles();
-const guide = createGuide({ env: runnerEnv, live: LIVE, log, getCandles: (coin) => freshCandles(candleSource, coin) });
+// ONE Bitfinex budget for the whole process: the price module and the guide both count their Bitfinex requests in it, and SOL/HYPE
+// asks Bitfinex only within the room left (runner/bitfinexBudget.mjs), so it can never push the BTC, ETH and SOL markets into a block.
+const bitfinexBudget = createBitfinexBudget();
+const guide = createGuide({ env: runnerEnv, live: LIVE, log, getCandles: (coin) => freshCandles(candleSource, coin), bitfinexBudget });
 let execute;
 let checked = false;
 // Any PusherChanged on a relay, or a relay whose pusher is no longer this runner: phone alert + log (dry run too: it only reads).
@@ -94,7 +98,7 @@ const inflight = new Set();    // action texts being executed right now
 async function tick() {
   const snap = await readSnapshot();
   const { art } = snap; // the contracts' ABIs, compiled once by the reader
-  execute ||= makeMainnetExecutor({ prices: createExchangePrices({ onExchangeResult: exchangeHealth.record }), live: LIVE, pub, wallet, arena: cfg.arena, arenaAbi: art.arena.abi, relayAbi: art.relay.abi, guardAbi: art.feed.abi, explorer: chain.blockExplorers.default.url, chainId: chain.id });
+  execute ||= makeMainnetExecutor({ prices: createExchangePrices({ onExchangeResult: exchangeHealth.record, bitfinexBudget }), live: LIVE, pub, wallet, arena: cfg.arena, arenaAbi: art.arena.abi, relayAbi: art.relay.abi, guardAbi: art.feed.abi, explorer: chain.blockExplorers.default.url, chainId: chain.id });
   if (!checked) { // once, with the first look at the markets: is this the right chain, arena and pusher?
     const feeds = [...new Set(snap.markets.map((m) => m.feed.address))];
     const problems = await preflight({ pub, arena: cfg.arena, arenaAbi: art.arena.abi, relayAbi: art.relay.abi, runner: account.address, feeds });

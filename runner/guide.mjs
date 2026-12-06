@@ -40,6 +40,7 @@ import { SYMBOLS, RATIO_LEG_RULES } from './exchangePrices.mjs';
 import { isRatioPair, legsOf, ratio18, toUsd8 } from './pairs.mjs';
 import { CFG } from './config.mjs';
 import { multiMedian } from './multiMedian.mjs';
+import { createBitfinexBudget } from './bitfinexBudget.mjs';
 import { fetchJson as fetchJsonDefault, readTrades as readTradesDefault } from './exchanges.mjs';
 
 export const GUIDE_AGENTS = ['trend-follower', 'contrarian', 'chart-reader', 'coin-flipper'];
@@ -148,9 +149,11 @@ export function createGuide({
   random = Math.random, file = GUIDE_FILE, stateFile = GUIDE_STATE_FILE, priceFile = GUIDE_PRICE_FILE, chainPriceLog = () => readPriceLog(),
   ratioLegRules = RATIO_LEG_RULES, // the coin-vs-coin legs priced from several exchanges (SOL/HYPE only): scored the same way
   readTrades = null,               // (exchange, pair, fromSec, toSec) -> runner/exchanges.mjs readTrades; tests pass a fake
+  bitfinexBudget = null,           // the runner's ONE Bitfinex budget (runner/bitfinexBudget.mjs), shared with its price module
   cfg: over = {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), models = GUIDE_MODELS, agentModels = AGENT_MODELS, fallbackModels = FALLBACK_MODELS,
 } = {}) {
   const cfg = { ...GUIDE_CFG, ...over };
+  const bfx = bitfinexBudget ?? createBitfinexBudget({ nowMs: now });
   const apiKey = env.GEMINI_API_KEY || '';
   const redisUrl = String(env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
   const redisToken = env.UPSTASH_REDIS_REST_TOKEN || '';
@@ -389,7 +392,14 @@ export function createGuide({
     const toSec = fromSec + rule.seconds;
     if (nowSec() < toSec + rule.settleSec) return null;
     attempts++;
-    const answers = await Promise.all(rule.sources.map((ex) => readLeg(ex, leg, fromSec, toSec)));
+    // SOL/HYPE asks Bitfinex only within the room the BTC, ETH and SOL markets leave (runner/bitfinexBudget.mjs); else not this time
+    const answers = await Promise.all(rule.sources.map((ex) => {
+      if (ex !== 'bitfinex') return readLeg(ex, leg, fromSec, toSec);
+      const busy = bfx.multiRefusal();
+      if (busy) return { error: `not asked this time, to keep Bitfinex free for the other markets (${busy})` };
+      bfx.sent(true);
+      return readLeg(ex, leg, fromSec, toSec).then((a) => { if (a.error) bfx.answer(a.error); return a; });
+    }));
     const results = Object.fromEntries(rule.sources.map((ex, i) => [ex, answers[i]]));
     const r = multiMedian(results, fromSec, toSec, rule);
     if (r.ok) {
@@ -437,11 +447,13 @@ export function createGuide({
     const gap = lastFetch + cfg.fetchGapMs - now();
     if (gap > 0) await sleep(gap);
     lastFetch = now(); attempts++;
+    bfx.sent(false); // counted in the shared budget, never held back
     const query = kind === 'start' ? `limit=1&sort=1&start=${(time + 2) * 1000}` : `limit=1&sort=-1&end=${time * 1000}`;
     try {
       const res = await fetchFn(`https://api-pub.bitfinex.com/v2/trades/${SYMBOLS[coin]}/hist?${query}`, { signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (Array.isArray(data) && data[0] === 'error') bfx.answer(data.slice(1).join(' '));
       const trade = Array.isArray(data) && Array.isArray(data[0]) ? data[0] : null;
       const ms = trade?.[1], price = trade?.[3];
       if (typeof ms !== 'number' || !(price > 0)) throw new Error('no trade yet');
@@ -452,6 +464,7 @@ export function createGuide({
       append(priceFile, { v: 1, label: 'GUIDE CALLS - NO MONEY, NOTHING ON CHAIN', coin, kind, forTime: time, priceUsd: price, tradeAt, source: 'Bitfinex', recordedAt: nowSec() });
       return hit;
     } catch (e) {
+      bfx.answer(e.message); // HTTP 429: SOL/HYPE stays off Bitfinex for a while
       failedUntil.set(key, now() + cfg.retryFetchMs);
       log(`GUIDE: no ${coin} ${kind} price from Bitfinex for ${hhmm(time * 1000)} UTC yet (${String(e.message).slice(0, 60)}); trying again later`);
       return null;

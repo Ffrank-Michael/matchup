@@ -571,6 +571,12 @@ test('live: an AI answer against its own rule is not saved: that call shows as s
 // ------------------------------------------------------------------------------------------------ SOL vs HYPE: scored from several exchanges
 
 import { PROPOSED_SOL_HYPE_LEG_RULES } from './exchangePrices.mjs';
+import { createBitfinexBudget } from './bitfinexBudget.mjs';
+
+/** n trades at one price (the rule needs at least 5 per exchange). */
+const fiveAt = (price, n = 5) => Array(n).fill(price);
+/** A budget with room for every request: these tests are about scoring; the budget has its own tests below. */
+const roomy = () => createBitfinexBudget({ room: 100, multiPerMin: 100 });
 
 // SOL/HYPE 1h locks at T0 + 250 (T0 is a multiple of 3600) and ends at T0 + 3850
 const solHype = () => [mk(13, 'SOL/HYPE 1h', 3600, 250, T0 + 250)];
@@ -606,8 +612,8 @@ async function runSolHype(over) {
 }
 
 test('SOL/HYPE: a round nobody pushed a price for is scored from several exchanges, never from Bitfinex alone', async () => {
-  const ex = fakeExchanges((_ex, pair, kind) => (pair === 'SOL/USD' ? (kind === 'start' ? [72, 72] : [73, 73]) : [64, 64]));
-  const { t, urls } = await runSolHype({ guide: { ratioLegRules: ON, readTrades: ex.read } });
+  const ex = fakeExchanges((_ex, pair, kind) => (pair === 'SOL/USD' ? (kind === 'start' ? fiveAt(72) : fiveAt(73)) : fiveAt(64)));
+  const { t, urls } = await runSolHype({ guide: { ratioLegRules: ON, readTrades: ex.read, bitfinexBudget: roomy() } });
   assert.ok(t.g.scored.has(`13:${solHype()[0].nextRound}`), 'scored');
   assert.deepEqual(urls, [], 'Bitfinex was never asked');
   const logged = t.logs.find((l) => l.startsWith('GUIDE scored SOL/HYPE 1h'));
@@ -622,8 +628,8 @@ test('SOL/HYPE: a round nobody pushed a price for is scored from several exchang
 });
 
 test('SOL/HYPE: when the rule refuses (the exchanges disagree), the round gets no result, never a guess', async () => {
-  const ex = fakeExchanges((exName, pair) => (pair === 'HYPE/USD' ? (exName === 'bitfinex' ? [64, 64] : exName === 'bitstamp' ? [70, 70] : null) : [72, 72]));
-  const { t, urls } = await runSolHype({ guide: { ratioLegRules: ON, readTrades: ex.read } });
+  const ex = fakeExchanges((exName, pair) => (pair === 'HYPE/USD' ? (exName === 'bitfinex' ? fiveAt(64) : exName === 'bitstamp' ? fiveAt(70) : null) : fiveAt(72)));
+  const { t, urls } = await runSolHype({ guide: { ratioLegRules: ON, readTrades: ex.read, bitfinexBudget: roomy() } });
   assert.deepEqual(urls, []);
   const logged = t.logs.find((l) => l.startsWith('GUIDE scored SOL/HYPE 1h'));
   assert.match(logged, /no price \(HYPE\/USD: the exchanges disagree/);
@@ -638,6 +644,25 @@ test('SOL/HYPE: while an exchange only failed and too few answered, the round wa
   assert.deepEqual(urls, []);
   assert.equal(t.g.scored.size, 0);
   assert.ok(t.logs.some((l) => /no SOL\/USD start price from several exchanges .* trying again later/.test(l)));
+});
+
+test('SOL/HYPE: the guide uses the runner\'s Bitfinex budget: after a rate limit it leaves Bitfinex out and scores from the other three', async () => {
+  const budget = createBitfinexBudget({ nowMs: () => 0 });
+  budget.answer('Bitfinex answered HTTP 429 (too many requests: rate limited)'); // a BTC market was just rate limited
+  const ex = fakeExchanges((_ex, pair, kind) => (pair === 'SOL/USD' ? (kind === 'start' ? fiveAt(72) : fiveAt(73)) : fiveAt(64)));
+  const { t, urls } = await runSolHype({ guide: { ratioLegRules: ON, readTrades: ex.read, bitfinexBudget: budget } });
+  assert.deepEqual(urls, []);
+  assert.ok(ex.asked.length > 0 && ex.asked.every((a) => a.ex !== 'bitfinex'), 'Bitfinex is never asked for SOL/HYPE');
+  assert.ok(t.g.scored.has(`13:${solHype()[0].nextRound}`), 'still scored');
+  assert.match(t.logs.find((l) => l.startsWith('GUIDE scored SOL/HYPE 1h')), /\(3 exchanges\)/);
+});
+
+test('SOL/HYPE: the guide sends at most 2 Bitfinex requests a minute for SOL/HYPE', async () => {
+  const budget = createBitfinexBudget({ nowMs: () => 0 });
+  const ex = fakeExchanges((_ex, pair, kind) => (pair === 'SOL/USD' ? (kind === 'start' ? fiveAt(72) : fiveAt(73)) : fiveAt(64)));
+  await runSolHype({ guide: { ratioLegRules: ON, readTrades: ex.read, bitfinexBudget: budget } }); // start and end of both coins at once
+  assert.equal(ex.asked.filter((a) => a.ex === 'bitfinex').length, 2);
+  assert.deepEqual(budget.count(), { all: 2, multi: 2 });
 });
 
 test('SOL/HYPE with the rule switched off (rules {}): HYPE is never priced from Bitfinex, so the round is never scored on a guess', async () => {

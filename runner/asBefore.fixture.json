@@ -1,0 +1,247 @@
+[
+ {
+  "name": "ETH/BTC start",
+  "ok": true,
+  "price": "30000000000000000",
+  "usd": 0.03,
+  "decimals": 18,
+  "source": "Bitfinex",
+  "tradeAt": 1800000007,
+  "quotedAt": 1800000097,
+  "legs": [
+   {
+    "pair": "ETH/USD",
+    "usd": 3000,
+    "price": "300000000000",
+    "tradeAt": 1800000007,
+    "quotedAt": 1800000097,
+    "method": "median",
+    "trades": 5,
+    "windowFrom": 1800000002,
+    "windowTo": 1800000092
+   },
+   {
+    "pair": "BTC/USD",
+    "usd": 100000,
+    "price": "10000000000000",
+    "tradeAt": 1800000007,
+    "quotedAt": 1800000097,
+    "method": "median",
+    "trades": 5,
+    "windowFrom": 1800000002,
+    "windowTo": 1800000062
+   }
+  ],
+  "urls": [
+   "tETHUSD/hist?start=1800000002000&end=1800000091999&limit=10000&sort=1",
+   "tBTCUSD/hist?start=1800000002000&end=1800000061999&limit=10000&sort=1"
+  ]
+ },
+ {
+  "name": "BTC 5m start right after (5 s gap)",
+  "ok": true,
+  "price": "10000000000000",
+  "usd": 100000,
+  "decimals": 8,
+  "source": "Bitfinex",
+  "method": "median",
+  "trades": 5,
+  "windowFrom": 1800000002,
+  "windowTo": 1800000062,
+  "tradeAt": 1800000007,
+  "quotedAt": 1800000103,
+  "urls": [
+   "tBTCUSD/hist?start=1800000002000&end=1800000061999&limit=10000&sort=1"
+  ]
+ },
+ {
+  "name": "BTC 5m start",
+  "ok": true,
+  "price": "10000000000000",
+  "usd": 100000,
+  "decimals": 8,
+  "source": "Bitfinex",
+  "method": "median",
+  "trades": 5,
+  "windowFrom": 1800000002,
+  "windowTo": 1800000062,
+  "tradeAt": 1800000007,
+  "quotedAt": 1800000109,
+  "urls": [
+   "tBTCUSD/hist?start=1800000002000&end=1800000061999&limit=10000&sort=1"
+  ]
+ },
+ {
+  "name": "ETH 5m start",
+  "ok": true,
+  "price": "300000000000",
+  "usd": 3000,
+  "decimals": 8,
+  "source": "Bitfinex",
+  "method": "median",
+  "trades": 5,
+  "windowFrom": 1800000002,
+  "windowTo": 1800000092,
+  "tradeAt": 1800000007,
+  "quotedAt": 1800000115,
+  "urls": [
+   "tETHUSD/hist?start=1800000002000&end=1800000091999&limit=10000&sort=1"
+  ]
+ },
+ {
+  "name": "SOL 5m start (single trade)",
+  "ok": true,
+  "price": "15000000000",
+  "usd": 150,
+  "decimals": 8,
+  "source": "Bitfinex",
+  "tradeAt": 1800000002,
+  "quotedAt": 1800000121,
+  "urls": [
+   "tSOLUSD/hist?limit=1&sort=1&start=1800000002000"
+  ]
+ },
+ {
+  "name": "SOL latest",
+  "ok": true,
+  "price": "15000000000",
+  "usd": 150,
+  "decimals": 8,
+  "source": "Bitfinex",
+  "tradeAt": 1800000126,
+  "quotedAt": 1800000127,
+  "urls": [
+   "tSOLUSD/hist?limit=1"
+  ]
+ },
+ {
+  "name": "SOL latest again (cache)",
+  "ok": true,
+  "price": "15000000000",
+  "usd": 150,
+  "decimals": 8,
+  "source": "Bitfinex",
+  "tradeAt": 1800000132,
+  "quotedAt": 1800000133,
+  "urls": [
+   "tSOLUSD/hist?limit=1"
+  ]
+ },
+ {
+  "name": "ETH 5m end, window not over",
+  "ok": false,
+  "error": "the ETH/USD price window (08:02:30 to 08:04:00 UTC) is not over yet; will try again",
+  "final": null,
+  "urls": []
+ },
+ {
+  "name": "ETH 5m end",
+  "ok": true,
+  "price": "300000000000",
+  "usd": 3000,
+  "decimals": 8,
+  "source": "Bitfinex",
+  "method": "median",
+  "trades": 5,
+  "windowFrom": 1800000150,
+  "windowTo": 1800000240,
+  "tradeAt": 1800000155,
+  "quotedAt": 1800000243,
+  "urls": [
+   "tETHUSD/hist?start=1800000150000&end=1800000239999&limit=10000&sort=1"
+  ]
+ },
+ {
+  "name": "BTC 5m end, 30% jump",
+  "ok": false,
+  "error": "BTC/USD moved from 100000 to 130000 (over 20%): not trusting it",
+  "final": null,
+  "urls": [
+   "tBTCUSD/hist?start=1800000180000&end=1800000239999&limit=10000&sort=1"
+  ]
+ },
+ {
+  "name": "ETH/BTC end, BTC leg 30% jump",
+  "ok": false,
+  "error": "BTC/USD moved from 100000 to 130000 (over 20%): not trusting it",
+  "final": null,
+  "urls": [
+   "tETHUSD/hist?start=1800003450000&end=1800003539999&limit=10000&sort=1",
+   "tBTCUSD/hist?start=1800003480000&end=1800003539999&limit=10000&sort=1"
+  ]
+ },
+ {
+  "name": "ETH 1h start, too few trades",
+  "ok": false,
+  "error": "only 2 ETH/USD trades on Bitfinex from 08:00:02 to 08:01:32 UTC (at least 3 needed): no price, so the round refunds",
+  "final": true,
+  "urls": [
+   "tETHUSD/hist?start=1800000002000&end=1800000091999&limit=10000&sort=1"
+  ]
+ },
+ {
+  "name": "BTC 1h end, rate limited",
+  "ok": false,
+  "error": "Bitfinex answered HTTP 429 (too many requests: rate limited)",
+  "final": null,
+  "urls": [
+   "tBTCUSD/hist?start=1800003480000&end=1800003539999&limit=10000&sort=1"
+  ]
+ },
+ {
+  "name": "ETH/BTC end, ETH leg rate limited",
+  "ok": false,
+  "error": "Bitfinex answered HTTP 429 (too many requests: rate limited)",
+  "final": null,
+  "urls": [
+   "tETHUSD/hist?start=1800003450000&end=1800003539999&limit=10000&sort=1"
+  ]
+ },
+ {
+  "name": "ETH/BTC end, ETH leg error answer",
+  "ok": false,
+  "error": "Bitfinex gave no usable trades for tETHUSD (10020 symbol: invalid)",
+  "final": null,
+  "urls": [
+   "tETHUSD/hist?start=1800003450000&end=1800003539999&limit=10000&sort=1"
+  ]
+ },
+ {
+  "name": "ETH/BTC end",
+  "ok": true,
+  "price": "30300000000000000",
+  "usd": 0.0303,
+  "decimals": 18,
+  "source": "Bitfinex",
+  "tradeAt": 1800003485,
+  "quotedAt": 1800003573,
+  "legs": [
+   {
+    "pair": "ETH/USD",
+    "usd": 3030,
+    "price": "303000000000",
+    "tradeAt": 1800003455,
+    "quotedAt": 1800003573,
+    "method": "median",
+    "trades": 5,
+    "windowFrom": 1800003450,
+    "windowTo": 1800003540
+   },
+   {
+    "pair": "BTC/USD",
+    "usd": 100000,
+    "price": "10000000000000",
+    "tradeAt": 1800003485,
+    "quotedAt": 1800003573,
+    "method": "median",
+    "trades": 5,
+    "windowFrom": 1800003480,
+    "windowTo": 1800003540
+   }
+  ],
+  "urls": [
+   "tETHUSD/hist?start=1800003450000&end=1800003539999&limit=10000&sort=1",
+   "tBTCUSD/hist?start=1800003480000&end=1800003539999&limit=10000&sort=1"
+  ]
+ }
+]
