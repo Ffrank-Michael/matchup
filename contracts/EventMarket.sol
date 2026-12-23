@@ -31,6 +31,12 @@ import {LmsrMath} from "./LmsrMath.sol";
 //    vaultFree   the owner's: the only money the owner can withdraw
 //    reserved    players': every open market's lossLimit + stakes, and after the end whatever players can still claim
 //    The contract's balance is always at least vaultFree + reserved.
+//
+//  Who can do what
+//    owner     everything below, and: withdraw free vault money, rule on challenges, cancel, choose the creator and its limits
+//    creator   only createMarket, inside the owner's limits (setCreator). For a server that opens markets by itself: it can
+//              never withdraw, rule, cancel, post a result or call. The owner can switch it off at any time.
+//    resolver  only postResult, in the markets that name it
 // =============================================================
 
 contract EventMarket is Ownable2Step, ReentrancyGuard {
@@ -125,6 +131,14 @@ contract EventMarket is Ownable2Step, ReentrancyGuard {
         string rulingEvidence; // Resolver: link posted with the owner's ruling
     }
 
+    /// @notice What the creator may do. Its markets also only use feeds and the resolver the owner approved.
+    struct CreatorLimits {
+        uint16 maxOpen;        // markets it made that are not finished yet
+        uint16 maxPerDay;      // new markets per UTC day
+        uint128 maxLoss;       // the largest lossLimit of one market
+        uint128 maxStake;      // the largest maxStake of one market
+    }
+
     struct Position {
         uint128 stake;
         uint128 shares;
@@ -147,6 +161,19 @@ contract EventMarket is Ownable2Step, ReentrancyGuard {
     mapping(uint256 => Terms) private _terms;
     mapping(uint256 => State) private _states;
     mapping(uint256 => mapping(address => Position)) public positions;
+
+    /// @notice A second wallet that may create markets, inside creatorLimits. address(0) = switched off.
+    address public creator;
+    /// @notice The only resolver the creator may name.
+    address public creatorResolver;
+    CreatorLimits public creatorLimits;
+    /// @notice Price feeds the creator may use. Without this list it could name a feed of its own and set the result.
+    mapping(address => bool) public creatorFeeds;
+    /// @notice Markets made by a creator that are not finished (written down as final) yet.
+    uint256 public creatorOpen;
+    /// @notice Markets made by a creator on each UTC day (unix time / 1 days).
+    mapping(uint256 => uint256) public creatorMadeOn;
+    mapping(uint256 => bool) public madeByCreator;
 
     // ---------------------------------------------------------
     //  Errors
@@ -182,6 +209,11 @@ contract EventMarket is Ownable2Step, ReentrancyGuard {
     error NothingToFinalize();
     error NothingToClaim();
     error PlayerFundsAtRisk();
+    error BadCreatorSettings();
+    error CreatorTooManyOpen(uint256 limit);
+    error CreatorTooManyToday(uint256 limit);
+    error CreatorOverLimit();
+    error CreatorNotApproved();
 
     // ---------------------------------------------------------
     //  Events
@@ -200,6 +232,8 @@ contract EventMarket is Ownable2Step, ReentrancyGuard {
     event MarketRefunded(uint256 indexed marketId, RefundReason reason);
     event Claimed(uint256 indexed marketId, address indexed player, uint256 paid, uint256 fee, uint256 bondShare);
     event BondReturned(uint256 indexed marketId, address indexed challenger, uint256 amount);
+    event CreatorSet(address indexed creator, address indexed resolver, CreatorLimits limits);
+    event CreatorFeedSet(address indexed feed, bool allowed);
 
     // ---------------------------------------------------------
     //  Set-up
@@ -240,11 +274,52 @@ contract EventMarket is Ownable2Step, ReentrancyGuard {
     }
 
     // ---------------------------------------------------------
-    //  Creating and cancelling a market (owner)
+    //  The creator: a wallet that can only open markets
+    // ---------------------------------------------------------
+
+    /// @notice Choose the creator, the resolver its markets must name, and its limits. creator_ = address(0) switches it off.
+    ///         The creator's open markets keep counting against maxOpen after a change.
+    function setCreator(address creator_, address resolver_, CreatorLimits calldata limits) external onlyOwner {
+        if (creator_ != address(0)) {
+            if (creator_ == owner() || resolver_ == address(0) || resolver_ == owner() || resolver_ == creator_) revert BadCreatorSettings();
+            if (limits.maxOpen == 0 || limits.maxPerDay == 0 || limits.maxLoss < MIN_LOSS_LIMIT || limits.maxStake < MIN_CALL) {
+                revert BadCreatorSettings();
+            }
+        }
+        creator = creator_;
+        creatorResolver = resolver_;
+        creatorLimits = limits;
+        emit CreatorSet(creator_, resolver_, limits);
+    }
+
+    /// @notice Allow (or stop allowing) the creator to use a price feed.
+    function setCreatorFeed(address feed, bool allowed) external onlyOwner {
+        if (feed == address(0)) revert ZeroAddress();
+        creatorFeeds[feed] = allowed;
+        emit CreatorFeedSet(feed, allowed);
+    }
+
+    /// @dev Everything a creator's market must keep to, on top of the checks every market gets. Counts the market.
+    function _useCreatorLimits(Terms calldata t) private {
+        if (msg.sender != creator) revert OwnableUnauthorizedAccount(msg.sender);
+        CreatorLimits memory l = creatorLimits;
+        uint256 today = block.timestamp / 1 days;
+        if (creatorOpen >= l.maxOpen) revert CreatorTooManyOpen(l.maxOpen);
+        if (creatorMadeOn[today] >= l.maxPerDay) revert CreatorTooManyToday(l.maxPerDay);
+        if (t.lossLimit > l.maxLoss || t.maxStake > l.maxStake) revert CreatorOverLimit();
+        if (t.settlement == Settlement.Feed ? !creatorFeeds[address(t.feed)] : t.resolver != creatorResolver) revert CreatorNotApproved();
+        creatorOpen++;
+        creatorMadeOn[today]++;
+        madeByCreator[marketCount] = true;
+    }
+
+    // ---------------------------------------------------------
+    //  Creating (owner or creator) and cancelling (owner) a market
     // ---------------------------------------------------------
 
     /// @notice Open a market. Its whole loss limit moves from vaultFree to reserved now, or this fails.
-    function createMarket(Terms calldata t) external onlyOwner nonReentrant returns (uint256 marketId) {
+    function createMarket(Terms calldata t) external nonReentrant returns (uint256 marketId) {
+        if (msg.sender != owner()) _useCreatorLimits(t);
         _checkText(t.question);
         _checkText(t.rules);
         _checkText(t.source);
@@ -349,7 +424,7 @@ contract EventMarket is Ownable2Step, ReentrancyGuard {
         view
     {
         if (s.status != Status.Open || block.timestamp >= t.lockTime) revert CallsClosed();
-        if (player == owner() || player == t.resolver) revert OwnerCannotCall();
+        if (player == owner() || player == t.resolver || player == creator) revert OwnerCannotCall();
         if (amount < MIN_CALL) revert CallTooSmall();
         if (p.stake != 0 && p.yes != yes) revert OneSidePerWallet();
         // Written this way round so that a huge `amount` cannot overflow.
@@ -493,6 +568,7 @@ contract EventMarket is Ownable2Step, ReentrancyGuard {
     /// @dev YES or NO is final. The winners' full shares stay reserved; only the rest goes back to the vault.
     function _final(uint256 marketId, Terms storage t, State storage s, bool yes) private {
         s.status = yes ? Status.Yes : Status.No;
+        if (madeByCreator[marketId]) creatorOpen--;
         uint256 back = uint256(t.lossLimit) + s.totalStake - (yes ? s.yesShares : s.noShares);
         reserved -= back;
         vaultFree += back;
@@ -502,6 +578,7 @@ contract EventMarket is Ownable2Step, ReentrancyGuard {
     /// @dev All stakes stay reserved for the players; the untouched loss limit goes back to the vault.
     function _refund(uint256 marketId, Terms storage t, State storage s, RefundReason reason) private {
         s.status = Status.Refunded;
+        if (madeByCreator[marketId]) creatorOpen--;
         reserved -= t.lossLimit;
         vaultFree += t.lossLimit;
         emit MarketRefunded(marketId, reason);

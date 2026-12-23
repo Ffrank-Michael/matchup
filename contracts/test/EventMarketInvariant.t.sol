@@ -17,6 +17,7 @@ contract EventMarketHandler is Test {
     MockPriceFeed public feed;
     address public owner = makeAddr("owner");
     address public resolver = makeAddr("resolver");
+    address public desk = makeAddr("desk"); // the creator: makes some of the markets, inside its limits
     address[5] public players;
 
     uint256 constant MAX_MARKETS = 6;
@@ -58,6 +59,10 @@ contract EventMarketHandler is Test {
         }
         vm.prank(owner);
         usdc.approve(address(m), type(uint256).max);
+        vm.startPrank(owner);
+        m.setCreator(desk, resolver, EventMarket.CreatorLimits(4, 3, type(uint128).max, type(uint128).max));
+        m.setCreatorFeed(address(feed), true);
+        vm.stopPrank();
         push(0, 0);
         deposit(200e6);
         // a feed market and a resolver market, with different limits and starting probabilities in each half
@@ -132,7 +137,9 @@ contract EventMarketHandler is Test {
             t.resolver = resolver;
             t.challengeBond = uint128(_bound(c >> 8, 500_000, 10e6));
         }
-        vm.prank(owner);
+        bool byDesk = (a >> 40) % 2 == 0 && m.creatorOpen() < 4 && m.creatorMadeOn(block.timestamp / 1 days) < 3;
+        if (byDesk) seen["byDesk"]++;
+        vm.prank(byDesk ? desk : owner);
         m.createMarket(t);
         G storage x = g.push();
         x.limit = t.lossLimit;
@@ -341,6 +348,18 @@ abstract contract EventMarketInvariantBase is Test {
         s[13] = h.claim.selector;
         s[14] = h.claimBond.selector;
         targetSelector(FuzzSelector({addr: address(h), selectors: s}));
+    }
+
+    /// The creator's open count is exactly its markets that are not written down as final, and never over its limit.
+    function invariant_creatorOpenCount() public view {
+        EventMarket m = h.m();
+        uint256 open;
+        for (uint256 i; i < h.count(); i++) {
+            (, EventMarket.State memory st) = m.getMarket(i);
+            if (m.madeByCreator(i) && uint256(st.status) <= uint256(EventMarket.Status.Challenged)) open++;
+        }
+        assertEq(m.creatorOpen(), open);
+        assertLe(open, 4);
     }
 
     /// After every step: the money is there for the worst result of every market at once, the vault cannot lose more than
