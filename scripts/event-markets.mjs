@@ -16,7 +16,7 @@ const TOPIC = { crypto: 0, ai: 1, economy: 2, news: 3 };
 const TEST_LABEL = '[TEST PRICES] ';
 
 const testPriceRules = (coin, when) => `TEST PRICES, not a real Chainlink feed: Chainlink has no ${coin} feed on Arc testnet, so `
-  + `Matchup fills this stand-in feed by hand with the ${coin}/USD price of public exchanges. `
+  + `Matchup fills this stand-in feed by hand with the last ${coin}/USD trade on Bitfinex. `
   + `YES if the feed's last price at or before ${when} is at or above the target. Exactly the target is YES. Below it is NO. `
   + 'Later prices do not count. If that price is more than 1 hour old, or nobody settles the market within 3 days, there is no '
   + 'result and everyone gets their stake back.';
