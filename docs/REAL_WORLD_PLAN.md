@@ -1,7 +1,9 @@
 # Real-world markets on Arc: the plan
 
-Status, 23 Dec 2026: **contract, tests and scripts only, on branch `real-world`.** Nothing is deployed, no USDC was used, and
+Status, 23 Dec 2026, branch `real-world`: **on Arc testnet only**, with test USDC. The contract is at
+`0x50269c4f947b46b4177b18848a9e3d13c2a7a2b9` with five open markets (`deployments/arc-testnet-events.json`). Nothing is on mainnet, and
 PredictionArena, the live runner and the live site were not changed. The contract has **not** had an outside audit.
+The creator role and the market desk (section 6) are written and tested, but **not on testnet yet**: they need a new test contract.
 
 Topics: Crypto, AI, Economy and markets, News. YES or NO questions only.
 
@@ -11,6 +13,8 @@ Topics: Crypto, AI, Economy and markets, News. YES or NO questions only.
 | `contracts/LmsrMath.sol` | The pricing maths (uses Solady 0.1.26, a widely used maths library) |
 | `contracts/test/EventMarket*.t.sol`, `LmsrMath.t.sol` | The tests |
 | `scripts/event-ideas.mjs` | Lists 20 market ideas from Polymarket. Read only |
+| `runner/marketDesk.mjs`, `desk*.mjs` | The market desk: keeps the markets fresh (section 6) |
+| `scripts/try-desk-local.mjs` | Tries the desk with real transactions on a private chain |
 | `scripts/simulate-vault.mjs` | Simulates what the vault might earn or lose. Read only |
 
 ---
@@ -175,3 +179,89 @@ announced to the players of that market. Later, a posted result could also need 
 - **Who are the three judges?** See the rule above.
 - **Loss limit and wallet limit** for the first markets.
 - **Elections**: allowed as a topic or not? They carry the most legal risk.
+
+---
+
+## 6. The market desk
+
+`node runner/marketDesk.mjs` is a dry run: it shows a full day's check and sends nothing. `--send --watch` does a real pass every 10
+minutes. It only runs on chain 5042002 (Arc testnet) and has no mainnet option.
+
+| It does by itself | It never does by itself |
+|---|---|
+| Opens weekly BTC, ETH and SOL test price markets, 2 days before the old ones stop taking calls | Creates an AI, economy, news or country market: you approve each exact text |
+| Writes the test prices before a price result, then settles | Rules on a challenge, cancels, or touches vault money: only the owner wallet can |
+| Posts US inflation, US unemployment and Fed rate results, when two sources agree | Posts any other result, or one where the sources differ: it alerts you |
+
+**Approving a draft.** The phone shows the full draft with a short code. On the computer that runs the desk:
+`node runner/marketDesk.mjs --approve <code>` (add `--odds 55` when the draft has no starting chance) or `--skip <code>`. The phone
+cannot approve, because anyone who learns the alert topic could write to it. The code belongs to that exact text: if one letter
+changes, the approval is void. If the odds move more than 10 points before it is created, it asks again.
+
+**It refuses a market when** the result could be known less than 1 hour after calls stop, the source is not on our list of official
+sites, the rules leave out YES, NO or the refund, an open market already covers it, or the vault cannot pay its full loss limit.
+
+**Alerts:** fewer than 3 open markets in Real World or Local, a result to post by hand, a challenge, less than 15 USDC free in the
+vault, and a missed step. If the whole machine is off, the desk cannot alert; it tells you about the gap when it starts again.
+
+**Two sources, honestly.** FRED copies its inflation and jobs numbers from BLS. It catches a broken page or a wrong month, not a mistake
+by BLS itself. The market rules say BLS decides, so that is the right number anyway.
+
+### The creator role
+
+The first contract only lets the owner create markets. The new version adds a second wallet, `creator`, that can only open markets:
+
+- a limit on open markets, on new markets per day, on the loss per market and on the stake per wallet, all set by the owner
+- only price feeds and the one resolver the owner approved, or a stolen key could make a market with its own answer
+- it cannot withdraw, cancel, rule on a challenge, post a result or call, and the owner can switch it off at once
+
+**If the desk's keys are stolen.** The vault can lose at most the loss limit of the markets that are open or that the thief can still
+open: with 12 open markets of 5 USDC, 60 USDC, and never more than is in the vault. A false type B result can be challenged for 24
+hours, but only by a player in that market. On testnet the desk also writes the test prices, so a thief could set those. On mainnet
+prices must come from Chainlink, never from a wallet of ours.
+
+**The owner key must never be on the server.** The desk stops if one of its wallets is the owner, or if its key file holds any other
+wallet. Keep the owner key on your own computer.
+
+### To switch it on
+
+1. Put the new contract on testnet, with a SOL test feed and test feeds the desk's `pricer` wallet can write (you approve this first).
+2. The owner adds test USDC to the vault (15 USDC a week for the three price markets, 5 for each other market) and sets the limits.
+3. Run `--send --watch` on a computer that stays on.
+
+---
+
+## 7. Calendar: 23 December 2026 to 21 February 2027
+
+Every date was read on 23 December 2026 from the official page linked next to it. Times are UTC; Nigeria is one hour ahead. Official
+dates can move, so look again before approving a draft. **Draft** means the desk will suggest it (`runner/deskCalendar.mjs`).
+
+| Date (UTC) | What | For | Official page | Market |
+|---|---|---|---|---|
+| Tue 29 Dec, 17:00 | BTC and ETH test price markets end | Crypto | our own weekly time | open now |
+| Every Tue from 5 Jan, 17:00 | Weekly BTC, ETH, SOL test price markets end (7 weeks, to 16 Feb) | Crypto | our own weekly time | automatic |
+| 6 to 9 Jan | CES 2027, Las Vegas | AI | [CES](https://www.ces.tech/press-releases/cta-announces-expanded-official-ces-2027-media-days-schedule) | no: nothing with one clear answer |
+| Fri 8 Jan, 13:30 | US jobs report for December | US | [BLS](https://www.bls.gov/schedule/news_release/empsit.htm) | draft |
+| Wed 13 Jan, 13:30 | US inflation (CPI) for December | US | [BLS](https://www.bls.gov/schedule/news_release/cpi.htm) | open now |
+| Fri 15 Jan, 17:00 | Reading of the Arena AI leaderboard | AI | our own reading day | draft |
+| Sat 16 Jan | President and National Assembly elections | Nigeria | [INEC](https://inecnigeria.org/elections/calendar) | open now (President), draft (Senate) |
+| Tue 26 Jan | Ethereum upgrade "Glamsterdam", **date not yet confirmed** | Crypto | [ethereum.org](https://ethereum.org/roadmap/glamsterdam/) | refused: a delay could be announced on any day |
+| Wed 27 Jan, 19:00 | US Fed rate decision (meeting 26 and 27 Jan) | US | [Federal Reserve](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) | draft |
+| Thu 28 Jan, 13:30 | US GDP, fourth quarter, first estimate | US | [BEA](https://www.bea.gov/news/schedule/next-year) | draft |
+| Sun 31 Jan, 17:00 | Reading of the Arena AI leaderboard | AI | our own reading day | open now |
+| Thu 4 Feb, 12:00 | Bank of England rate decision | Economy | [Bank of England](https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates) | draft |
+| Thu 4 Feb, 13:15 | European Central Bank rate decision | Economy | [ECB](https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html) | draft |
+| Fri 5 Feb, 13:30 | US jobs report for January | US | [BLS](https://www.bls.gov/schedule/news_release/empsit.htm) | draft, from 8 Jan |
+| Sat 6 Feb | Governor and State Assembly elections | Nigeria | [INEC](https://inecnigeria.org/elections/calendar) | drafts (Lagos, Oyo) |
+| Thu 11 Feb, 13:30 | US inflation (CPI) for January | US | [BLS](https://www.bls.gov/schedule/2027/02_sched_list.htm) | draft, from 13 Jan |
+| Mon 15 Feb, 17:00 | Reading of the Arena AI leaderboard | AI | our own reading day | draft |
+| 16 to 23 Feb | AAAI-27 AI conference, Montréal | AI | [AAAI](https://aaai.org/conference/aaai/aaai-27/) | no: nothing with one clear answer |
+| 22 and 23 Feb (just after) | Central Bank of Nigeria rate decision | Nigeria | [CBN, last page](https://www.cbn.gov.ng/Out/2026/CCD/MPC%20Communique%20No%20165%20of%20November%202026.pdf) | draft |
+
+**Dates that are not official yet, so there is no market:**
+
+- Nigerian inflation: the [NBS calendar](https://nigerianstat.gov.ng/) stops at 31 December 2026. It usually comes out around the 15th.
+- Results of Nvidia, Microsoft, Alphabet and Meta: no official 2027 dates found.
+
+The hours for the Fed, the Bank of England and the ECB are their usual publication times; their calendar pages give only the day. The
+desk's rules cover a moved date. The BLS site blocks programs, so its dates were read through a search of bls.gov, not on the page itself.
