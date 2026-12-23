@@ -148,8 +148,30 @@ Each step waits for your approval.
 8. **Two weeks of testnet use**, with a phone alert for "result due" and "challenge opened".
 9. Only then talk about mainnet: outside audit, legal advice, hardware wallet for the owner.
 
+### Rule: no real USDC on type B until independent judges replace the owner ruling
+
+Today the owner decides challenges and also owns the vault, so the owner can gain from a false ruling. **Type B markets must not use
+real USDC until this is changed.** Type A does not have this problem: the contract reads the price itself.
+
+**Simplest design (a proposal, not built):**
+
+1. Each type B market gets a **judge address**, fixed when it is created and shown to players. It must differ from the owner and
+   the resolver, and it cannot call in that market.
+2. Only the judge can rule on a challenge. The owner loses that power completely.
+3. The judge address is a **2-of-3 shared wallet** held by three named people who have no share in the vault, no family or work tie to
+   Matchup, and do not play. Two of them must agree. Whether a trusted shared-wallet contract (such as Safe) exists on Arc must be
+   checked first.
+4. They are paid the same small amount for every ruling, whatever they decide, and publish their reason with the evidence link.
+5. The rest stays: 24 hours to challenge, 72 hours to rule, and exact refunds if the judges stay silent.
+
+In the contract this is small: one new address in the market's terms, and one changed check in `ruleOnChallenge`. It still needs new
+tests and the outside audit.
+
+**What it does not fix:** a false result that nobody challenges within 24 hours still becomes final. So every posted result must be
+announced to the players of that market. Later, a posted result could also need one judge's approval.
+
 ### Decisions for you
 
-- **Who judges challenges?** Before real USDC, a group of 3 or more people who do not share in the vault should hold that power.
+- **Who are the three judges?** See the rule above.
 - **Loss limit and wallet limit** for the first markets.
 - **Elections**: allowed as a topic or not? They carry the most legal risk.
