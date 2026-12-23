@@ -10,6 +10,7 @@ import {
   COINS,
   DEFAULT_FRAME,
   FRAMES_OF,
+  isMatchupKey,
   LIVE_MATCHUPS,
   MARKETS,
   marketFor,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/markets";
 import { COIN_VS_COIN_HEADING, COIN_VS_COIN_ROUNDS, comingSoonPairs, pickWords, UP_OR_DOWN_HEADING } from "@/lib/coin-vs-coin";
 import { comingSoonCards } from "@/lib/coming-soon-card";
+import { tabsFor } from "@/lib/home-tabs";
 import { waitingSide } from "@/lib/hot-round";
 import { MatchupRow } from "@/lib/matchup-row";
 import { readShare, sharedNote, type Shared } from "@/lib/share-link";
@@ -32,7 +34,10 @@ import { START_DIFFERS, startsDiffer } from "@/lib/chain-start";
 import { useChainStart } from "@/onchain/useChainStart";
 import {
   useAgentStats,
+  EVENT_CONTRACT,
   useAllRounds,
+  useEventPositions,
+  useEvents,
   useMarkets,
   useMyOlderRounds,
   useMyPositions,
@@ -42,6 +47,10 @@ import {
 import { AgentLeaderboard } from "./agent-leaderboard";
 import { AgentStrip } from "./agent-strip";
 import { ChartSheet } from "./chart-sheet";
+import { EventCallSheet } from "./event-call-sheet";
+import { EventCalls } from "./event-calls";
+import { LocalView, RealWorldView } from "./event-views";
+import { HomeTabs, PANEL_ID, tabId, TabSync, useHomeTab } from "./home-tabs";
 import { LiveCalls } from "./live-calls";
 import { LivePill } from "./live-pill";
 import { MarketCard } from "./market-card";
@@ -67,8 +76,18 @@ import { usePlayer } from "@/onchain/usePlayer";
 /** Coin vs Coin pairs not live yet (SOL vs HYPE), shown as Coming soon cards; gone once the deployment has their market. */
 const SOON_MATCHUPS = comingSoonPairs(LIVE_MATCHUPS.map((p) => p.key));
 
+/** The tabs of this network: Real World and Local only where their contract exists (onchain/eventAddresses.ts). */
+const TABS = tabsFor(EVENT_CONTRACT);
+const RATIO_IDS = MARKETS.filter((m) => m.kind === "ratio").map((m) => m.id);
+
 export function KairoHome() {
-  const [selected, setSelected] = React.useState<MarketKey>("BTC");
+  const [tab, goTab] = useHomeTab(TABS, RATIO_IDS);
+  const onArena = tab === "up-or-down" || tab === "coin-vs-coin";
+  // Each of the two price tabs remembers its own market.
+  const [coin, setCoin] = React.useState<MarketKey>("BTC");
+  const [pair, setPair] = React.useState<MarketKey | null>(LIVE_MATCHUPS[0]?.key ?? null);
+  const selected = tab === "coin-vs-coin" && pair ? pair : coin;
+  const setSelected = React.useCallback((key: MarketKey) => (isMatchupKey(key) ? setPair(key) : setCoin(key)), []);
   // The time frame (round length in seconds: 300 = 5 min, the default, or 600 = 10 min). Picked in the call panel.
   const [frame, setFrame] = React.useState<number>(DEFAULT_FRAME);
   const [side, setSide] = React.useState<Side | null>(null);
@@ -99,7 +118,7 @@ export function KairoHome() {
       window.clearTimeout(pick);
       window.clearTimeout(scroll);
     };
-  }, []);
+  }, [setSelected]);
   // share link: end
   const { address: me } = usePlayer();
   const backingAgent = AGENTS.find((a) => a.key === backing) ?? null;
@@ -113,6 +132,12 @@ export function KairoHome() {
   const feed = usePriceFeed();
   const now = useNowSeconds();
   const nowMs = now === null ? null : now * 1000;
+  // Real World and Local: the markets, this wallet's calls in them, and the market open in their call panel
+  const { events, failed: eventsFailed } = useEvents();
+  const eventPositions = useEventPositions(events?.length ?? 0);
+  const [eventCall, setEventCall] = React.useState<{ id: number; yes: boolean } | null>(null);
+  const closeEventCall = React.useCallback(() => setEventCall(null), []);
+  const onEventCall = React.useCallback((id: number, yes: boolean) => setEventCall({ id, yes }), []);
   // The selected coin + time frame is ONE market on the chain; the timer, call panel and live calls follow it.
   const market = marketFor(selected, frame);
   const sideWords = pickWords(market); // the agents' picks in the call panel's words on Coin vs Coin ("ETH does better"), else null
@@ -192,6 +217,9 @@ export function KairoHome() {
     feed.status === "reconnecting" &&
     COINS.every((c) => feed.candles[c.key] === null);
 
+  const eventRows =
+    events && eventPositions?.length && now !== null ? <EventCalls positions={eventPositions} events={events} nowSec={now} /> : null;
+
   return (
     <RoundCardProvider roundsByMarket={roundsByMarket} nowSec={now} me={me}>
       <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col px-4 py-4 sm:px-8 sm:py-8">
@@ -217,9 +245,19 @@ export function KairoHome() {
           </div>
         </header>
 
-        <div className="flex flex-col gap-6 lg:gap-8">
+        <TabSync />
+        <HomeTabs tabs={TABS} tab={tab} onTab={goTab} />
+
+        <div role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(tab)} className="flex flex-col gap-6 lg:gap-8">
+          {tab === "real-world" ? <RealWorldView events={events} failed={eventsFailed} nowSec={now} onCall={onEventCall} /> : null}
+          {tab === "local" ? <LocalView events={events} failed={eventsFailed} nowSec={now} onCall={onEventCall} /> : null}
+          {onArena ? null : (
+            <YourCalls positions={positions} roundsByMarket={myRounds} nowSec={now} onOpen={openWatch} index={2} events={eventRows} noFirstCallLink />
+          )}
+
           {/* 1. Up or Down: one card per coin (name, live price, last hour), all three in ONE row, also on a phone.
             Tapping a card picks that market in the call panel. */}
+          {tab === "up-or-down" ? (
           <MarketSection id="up-or-down" heading={UP_OR_DOWN_HEADING}>
           <div className="grid grid-cols-3 gap-2 lg:gap-3">
             {COINS.map((c, i) => {
@@ -242,11 +280,12 @@ export function KairoHome() {
             })}
           </div>
           </MarketSection>
+          ) : null}
 
           {/* 2. Coin vs Coin (ETH vs BTC; only when the deployment has such markets, 1-hour rounds only): one head-to-head card
             per pair. On a laptop the cards share a row (1 full width, 2 halves, 3 thirds, then a new row); on a phone each is full
             width (lib/matchup-row.ts). The two coins' last-hour changes come from their own last-hour points (the coin cards' lines). */}
-          {LIVE_MATCHUPS.length ? (
+          {tab === "coin-vs-coin" && LIVE_MATCHUPS.length ? (
             <MarketSection id="coin-vs-coin" heading={COIN_VS_COIN_HEADING} note={COIN_VS_COIN_ROUNDS}>
               <MatchupRow pairs={LIVE_MATCHUPS.length + SOON_MATCHUPS.length}>
                 {LIVE_MATCHUPS.map((p, i) => {
@@ -279,6 +318,7 @@ export function KairoHome() {
             Laptop: two independent columns, each from the top at its natural height (nothing stretches, nothing sticks):
             [agents, live calls, your calls | your call, leaderboard].
             The wrapper is "contents" on a phone, so its tiles take part in the one-column order. */}
+          {onArena ? (
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
             <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
               <AgentStrip
@@ -303,6 +343,7 @@ export function KairoHome() {
                 onOpen={openWatch}
                 index={7}
                 className="order-4 lg:order-none"
+                events={eventRows}
               />
             </div>
             <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-3">
@@ -358,7 +399,16 @@ export function KairoHome() {
             />
             </div>
           </div>
+          ) : null}
         </div>
+
+        <EventCallSheet
+          event={eventCall ? (events?.[eventCall.id] ?? null) : null}
+          startYes={eventCall?.yes ?? true}
+          position={eventPositions?.find((p) => p.id === eventCall?.id) ?? null}
+          nowSec={now}
+          onClose={closeEventCall}
+        />
 
         <WatchSheet
           watch={watch}
@@ -371,9 +421,9 @@ export function KairoHome() {
           onNext={(m) => {
             setSelected(m.key);
             setFrame(m.roundSeconds);
-            document
-              .getElementById("your-call")
-              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            goTab(isMatchupKey(m.key) ? "coin-vs-coin" : "up-or-down");
+            // after the tab has drawn its call panel
+            window.setTimeout(() => document.getElementById("your-call")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
           }}
         />
 

@@ -219,7 +219,7 @@ test("SOL vs HYPE: listed with HYPE as a leg-only coin, hidden until the deploym
   has(markets, 'export const LEG_COINS = [{ key: "HYPE", pair: "HYPE/USD" }] as const;');
   // the row shows LIVE_MATCHUPS only: the pairs with a market in the deployment file
   has(markets, "export const LIVE_MATCHUPS = MATCHUPS.filter((p) => MARKETS.some((m) => m.key === p.key));");
-  has(home, "{LIVE_MATCHUPS.length ? (");
+  has(home, '{tab === "coin-vs-coin" && LIVE_MATCHUPS.length ? (');
   has(home, "LIVE_MATCHUPS.map((p, i) => {");
   // live on mainnet (market 13), not on testnet: the card shows on the mainnet site only
   for (const [f, live] of [["arc-mainnet.json", true], ["arc-testnet.json", false]] as const) {

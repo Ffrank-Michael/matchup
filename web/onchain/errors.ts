@@ -133,6 +133,22 @@ const CONTRACT_MESSAGES: Record<string, string> = {
     "Ownership cannot be renounced.",
   FeedBNotSupportedYet:
     "Head-to-head markets are not available yet.",
+
+  // ── Real World and Local markets (EventMarket.sol) ────────
+  CallsClosed:
+    "Calls for this market have closed. Your call was not sent.",
+  SharesBelowMinimum:
+    "The chance moved past your slippage limit, so your call was not sent. Check the new numbers and try again.",
+  OverWalletLimit:
+    "That is more than one wallet may call in this market.",
+  OneSidePerWallet:
+    "You already called the other side of this market. One side per wallet.",
+  CallTooSmall:
+    "The smallest call is 0.50 USDC.",
+  NoProfitPossible:
+    "This side is already almost certain, so a call would earn nothing. Your call was not sent.",
+  OwnerCannotCall:
+    "This wallet belongs to Matchup, so it cannot call here.",
 };
 
 // ── Wallet / network error patterns ──────────────────────────
