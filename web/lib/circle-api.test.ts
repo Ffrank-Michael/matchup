@@ -372,13 +372,13 @@ test("approveArena: USDC approve(arena, amount) only; the spender is always the 
   });
 });
 
-test("approveArena: the permission must be above 0 and at most 1000 USDC", async () => {
+test("approveArena: the permission must be above 0 and at most 50 USDC", async () => {
   const c = fakeCircle(201, { data: { challengeId: "x" } });
-  for (const amount of ["0", "1000.000001", "abc", "", "-5", 50]) {
+  for (const amount of ["0", "50.000001", "1000", "abc", "", "-5", 50]) {
     assert.equal((await runCircleAction({ action: "approveArena", userToken: "ut", walletId: WALLET, amount }, callOpts(c))).status, 400, String(amount));
   }
   assert.equal(c.sent.length, 0);
-  assert.equal((await runCircleAction({ action: "approveArena", userToken: "ut", walletId: WALLET, amount: "1000" }, callOpts(c))).status, 200);
+  assert.equal((await runCircleAction({ action: "approveArena", userToken: "ut", walletId: WALLET, amount: "50" }, callOpts(c))).status, 200);
 });
 
 test("placeCall: the arena's placeCall with checked numbers; the browser cannot pick the contract or function", async () => {

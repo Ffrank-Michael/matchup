@@ -8,6 +8,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { guard } from "@/lib/request-guard";
+
 const AGENTS = ["trend-follower", "contrarian", "chart-reader", "coin-flipper"] as const;
 type Agent = (typeof AGENTS)[number];
 const HASH = "kairo:guide";
@@ -105,6 +107,8 @@ function build(market: number, round: number, fields: string[], values: (string 
 const cache = new Map<string, { at: number; answer: Answer }>();
 
 export async function GET(request: Request) {
+  const refused = await guard(request, "guide");
+  if (refused) return refused;
   const { searchParams } = new URL(request.url);
   const market = Number(searchParams.get("market"));
   const round = Number(searchParams.get("round"));

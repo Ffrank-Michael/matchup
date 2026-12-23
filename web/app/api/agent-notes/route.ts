@@ -5,6 +5,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { guard } from "@/lib/request-guard";
+
 const AGENTS = new Set(["trend-follower", "contrarian", "chart-reader"]);
 const MAX_ROUNDS = 8;
 const MAX_TEXT = 200;
@@ -60,6 +62,8 @@ function fromLocalFile(): unknown[] {
 }
 
 export async function GET(request: Request) {
+  const refused = await guard(request, "notes");
+  if (refused) return refused;
   const { searchParams } = new URL(request.url);
   const market = Number(searchParams.get("market"));
   const rounds = (searchParams.get("rounds") ?? "").split(",").map(Number).filter((r) => Number.isInteger(r) && r >= 0);

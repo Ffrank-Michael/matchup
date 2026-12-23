@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 // lib/price-feed.ts, onchain/chains.ts). If any of those change what is sent or kept, change this page too.
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy Policy" updated="21 November 2026">
+    <LegalPage title="Privacy Policy" updated="23 December 2026">
       <LegalSection title="The short version">
         <p>
           Matchup has no accounts and no player database. We don&apos;t ask for your name or email, and we don&apos;t use
@@ -52,6 +52,10 @@ export default function Privacy() {
         </p>
         <p>
           Like most websites, our hosting provider may keep basic request logs, such as IP address, time and page.
+        </p>
+        <p>
+          To stop abuse, our server counts how many requests each visitor makes per minute. It does not store your IP address
+          for this: it turns it into a code that changes every day, and each count is deleted after about two minutes.
         </p>
       </LegalSection>
 

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
+import { securityHeaders } from "./lib/security-headers";
 
 // The WalletConnect (Reown) project id is public (it ends up in the page), and it is kept in the project's .env next to the
 // other settings. Next.js only reads .env files inside web/, so this copies THAT ONE value from ../.env (or ../.env.local).
@@ -25,6 +26,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   env: { NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID: walletConnectProjectId() ?? "" },
+  // Every page and API answer: no framing by other sites, and the full content policy in report-only mode (lib/security-headers.ts)
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") }];
+  },
   turbopack: {
     // The web folder lives inside the contracts project, which has its own package-lock.json: pin the root here.
     root: path.resolve(import.meta.dirname),

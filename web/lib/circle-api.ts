@@ -11,7 +11,7 @@
 //   createTransfer      { userToken, walletId, destinationAddress, amount } -> { challengeId }  (nothing moves until the player
 //                                                                              approves it on Circle's confirmation screen)
 //   listTransfers       { userToken, walletId } -> { transfers: [{ id, state, txHash, destinationAddress, amounts, errorReason }] }
-//   approveArena        { userToken, walletId, amount }  -> { challengeId }   USDC approve(arena, amount), at most 1000 USDC
+//   approveArena        { userToken, walletId, amount }  -> { challengeId }   USDC approve(arena, amount), at most 50 USDC
 //   placeCall           { userToken, walletId, marketId, roundIndex, up, amount } -> { challengeId }   the arena's placeCall,
 //                                                                              at most the beta limit (10 USDC)
 //   claimRounds         { userToken, walletId, marketIds: string[], roundIndexes: string[] } -> { challengeId }   the arena's
@@ -59,8 +59,8 @@ export const CLAIM_SIGNATURE = "claim(uint256,uint256)";
 export const CLAIM_MANY_SIGNATURE = "claimMany(uint256[],uint256[])";
 /** The most rounds one claim may hold */
 export const MAX_CLAIM_ROUNDS = 20;
-/** The largest permission the Google wallet may give the arena (the site asks for 50 by default) */
-export const MAX_APPROVAL_MICRO = 1000n * 1_000_000n;
+/** The largest permission the Google wallet may give the arena (the site asks for 10 by default) */
+export const MAX_APPROVAL_MICRO = 50n * 1_000_000n;
 /** The beta limit: at most 10 USDC per wallet per round (the site checks the per-round total; this caps a single call) */
 export const MAX_CALL_MICRO = 10n * 1_000_000n;
 
