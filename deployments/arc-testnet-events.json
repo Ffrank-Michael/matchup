@@ -1,0 +1,401 @@
+{
+  "network": "arc-testnet",
+  "chainId": 5042002,
+  "deployCommit": "bfbe1f57d2995a698d432a90dd3921d21a1bea22",
+  "usdc": "0x3600000000000000000000000000000000000000",
+  "owner": "0xBFdC116Fe9eb9Ef4d38a946ca34d07bc7e678c9b",
+  "resolver": "0xc39CE6b000b62b0595934600D39674A1Db285318",
+  "players": [
+    "0x00842cC68E9af168ccE0E002D8d483Dc5bAb356F",
+    "0x4380DC243AD5dD117718005DaF80aAaf238E9266"
+  ],
+  "startedAt": "2026-12-23T11:15:34.506Z",
+  "txs": {
+    "fund owner from player1": {
+      "hash": "0x02118883e18ac49335333e578e9f77fcc482ca5d90bcd56311e680c886043a28",
+      "block": 78831295,
+      "done": true
+    },
+    "fund owner from player2": {
+      "hash": "0x208812be7a056526c9116adbb2907cb452aeb2c219b057af0d8af33f0cf7b98e",
+      "block": 78831300,
+      "done": true
+    },
+    "fund resolver from player2": {
+      "hash": "0x9cf778e643a20efbf57cdd82065f276533e5df3a12e7916c1465d27e1f2edf29",
+      "block": 78831306,
+      "done": true
+    },
+    "deploy EventMarket": {
+      "hash": "0x8ecf9adf6f29002fa71148ce4bc8f6899e9442a7d8a241611a07bdf3a4317def",
+      "block": 78831311,
+      "done": true
+    },
+    "deploy test feed BTC": {
+      "hash": "0x61fa8eaae453fcf8cb8cfd86726e1387a4d6f0a6b660be3a2526775fa9cccc32",
+      "block": 78831317,
+      "done": true
+    },
+    "first test price BTC": {
+      "hash": "0x9bf3d50fd4cd822f21f3a24d662d84ace9c5229d6085de4f7871e006d9294b8f",
+      "block": 78831323,
+      "done": true
+    },
+    "deploy test feed ETH": {
+      "hash": "0xa02b614e9bc8d215d68d68da6471acbfc3e27444bfac6e6ceddc0e88f1d946f7",
+      "block": 78831328,
+      "done": true
+    },
+    "first test price ETH": {
+      "hash": "0xa0791ccad8a85a6f8fee16c5222aafb8a1f146de31d4c17e60912606023cfc2b",
+      "block": 78831334,
+      "done": true
+    },
+    "approve the vault deposit": {
+      "hash": "0x8b64c40834ea606dd704aac742bcc442d09f5dec987bc4ea8d4e00f7a34584b3",
+      "block": 78831339,
+      "done": true
+    },
+    "deposit into the vault": {
+      "hash": "0xc8bc51415e5c87d0c8f20de6b9341af06ecaed7c22bcfe23793f878ea915a0c8",
+      "block": 78831344,
+      "done": true
+    },
+    "create rehearsal-cancel": {
+      "hash": "0x768e03f2d483c9e54c0667f5597594119037c68c5c027fbaa1609bc00e44591e",
+      "block": 78831351,
+      "done": true
+    },
+    "rehearsal-cancel: player1 calls YES (approve)": {
+      "hash": "0x81f71a378511158e601f412be52e2cc71af8e181a6c4f7c94a280652efd2d19b",
+      "block": 78831355,
+      "done": true
+    },
+    "rehearsal-cancel: player1 calls YES": {
+      "hash": "0x81fe84e192774ad56c8d784e5da5da0adfe16bb835d244a4600e9d34d87e314d",
+      "block": 78831360,
+      "done": true
+    },
+    "rehearsal-cancel: player2 calls NO (approve)": {
+      "hash": "0x2bec1ecc137f777d1b707d3aeb13ef0b1a9498d5cb8ac5fac0ed3a0979447693",
+      "block": 78831365,
+      "done": true
+    },
+    "rehearsal-cancel: player2 calls NO": {
+      "hash": "0x1db4b93c6a02b86f756d3b18ad0ef790502a3e55e4b38ca3fc3f7d716991f17c",
+      "block": 78831371,
+      "done": true
+    },
+    "rehearsal-cancel: cancel": {
+      "hash": "0xd3c6b1489a1df74b3346039d51bf9fb42441199e5521f8a66ca8106b67db0a9a",
+      "block": 78831377,
+      "done": true
+    },
+    "rehearsal-cancel: player1 claims": {
+      "hash": "0xace9049145875c0233b0c997e5fe3d9ec8138f1e1527789b149d3aad2b151690",
+      "block": 78831382,
+      "done": true
+    },
+    "rehearsal-cancel: player2 claims": {
+      "hash": "0x3897e0745fccf4337a5ce8f9ecde3cb07c606505b783d1cbc6d9e0283b2cb629",
+      "block": 78831386,
+      "done": true
+    },
+    "create rehearsal-a": {
+      "hash": "0xed60c31f495d0c385c7c9f24c310cba88596ef1054a7f318e1b9d32ca012fbc8",
+      "block": 78831395,
+      "done": true
+    },
+    "create rehearsal-b": {
+      "hash": "0xe577fed2cc89a249a9c5736597c08f08e5d0ecb9e6e07cafef1456f399b142ba",
+      "block": 78831402,
+      "done": true
+    },
+    "rehearsal-a: player1 calls YES (approve)": {
+      "hash": "0x8db4f6b9b1371f2147d0a71e1fcf38bca0c5c2e0482aa4056a3e336156f50a61",
+      "block": 78831406,
+      "done": true
+    },
+    "rehearsal-a: player1 calls YES": {
+      "hash": "0xa2e0f182dab7a569fc0f01bba29a1843c2e076f2d6cf5054c593855287e8e55b",
+      "block": 78831411,
+      "done": true
+    },
+    "rehearsal-a: player2 calls NO (approve)": {
+      "hash": "0x0fcb5e481d3d313e530d7e6cac170d0c19bb7ec9db171ede1812d074ac4f4c6a",
+      "block": 78831416,
+      "done": true
+    },
+    "rehearsal-a: player2 calls NO": {
+      "hash": "0x9999888832107214970cc5b3508d58dc1c5f396e5a7cec514ca74cd97f4cf925",
+      "block": 78831421,
+      "done": true
+    },
+    "rehearsal-b: player1 calls YES (approve)": {
+      "hash": "0x6d69850222eb59d65888d23d91a4ca708802899544cd636417bcbb3e50a33fed",
+      "block": 78831426,
+      "done": true
+    },
+    "rehearsal-b: player1 calls YES": {
+      "hash": "0x865740524cabff9325a199f600517944cd15f840a7876d387eb2f24a6a222ad6",
+      "block": 78831431,
+      "done": true
+    },
+    "rehearsal-b: player2 calls NO (approve)": {
+      "hash": "0x1094432efb511af6cfcc782e32b7700ebd293c6b1fbc5e2a2436313655503af9",
+      "block": 78831436,
+      "done": true
+    },
+    "rehearsal-b: player2 calls NO": {
+      "hash": "0x77b778db21bd52d19b30a25ea3f5ca2bcff727a84a4469b4b911ff465c1a84b9",
+      "block": 78831440,
+      "done": true
+    },
+    "create btc-48000": {
+      "hash": "0x27d8742e98f9aff96e8181d6e06faf0c5cef2236b2e62335810e6893de307ad1",
+      "block": 78831451,
+      "done": true
+    },
+    "create eth-1500": {
+      "hash": "0x031d9e8fd0225b74c031f036d18d460afe206f1b7d8f4dfe3f36341bdc005560",
+      "block": 78831456,
+      "done": true
+    },
+    "create openai-top-model": {
+      "hash": "0xa47405336e96a973614be8e2bc4172387a0538b757e9bbbd1886a83bc06ab697",
+      "block": 78831462,
+      "done": true
+    },
+    "create us-cpi-3-3": {
+      "hash": "0xf383c074e360a81eb3af0a9ec1e807b34a7378c384451963d78af2575a5c3f31",
+      "block": 78831467,
+      "done": true
+    },
+    "create nigeria-tinubu": {
+      "hash": "0xe9e9565b2244fb952e80829f08bc12cab6b0708cd783d1e1b435f841fd91b9b0",
+      "block": 78831472,
+      "done": true
+    },
+    "rehearsal-a: test price before the result": {
+      "hash": "0x321fc86320eaf2d503e7622905bbfd359d46d32276b1fe02bc7b50fa1fbf8cf0",
+      "block": 78836674,
+      "done": true
+    },
+    "rehearsal-a: settle from the feed": {
+      "hash": "0xa909cc3debaacada2377ac13cd4e5676091b625a99b95aeda3987f3db61a552f",
+      "block": 78841694,
+      "done": true
+    },
+    "rehearsal-a: player1 claims": {
+      "hash": "0xbe4e1c45b9634c1e8d0d0109ae76bcc4be5116c44cc8adbeb110a4c935c125ad",
+      "block": 78841700,
+      "done": true
+    },
+    "rehearsal-b: post the result": {
+      "hash": "0xa678d16f6d949ec94fd97ad954518c371b59b6740feaa6186303806a1bf1ed8d",
+      "block": 78841720,
+      "done": true
+    }
+  },
+  "markets": {
+    "rehearsal-cancel": {
+      "id": 0,
+      "type": "B",
+      "testPrices": false,
+      "question": "[REHEARSAL] A market that will be cancelled to test refunds",
+      "startYes": "50%",
+      "lockTime": 1798110963,
+      "resultTime": 1798114563,
+      "deadline": 1798200963,
+      "tx": "0x768e03f2d483c9e54c0667f5597594119037c68c5c027fbaa1609bc00e44591e",
+      "paid": {
+        "player1": "1 USDC (fee 0 USDC)",
+        "player2": "1.5 USDC (fee 0 USDC)"
+      }
+    },
+    "rehearsal-a": {
+      "id": 1,
+      "type": "A",
+      "testPrices": true,
+      "question": "[REHEARSAL] [TEST PRICES] Will Bitcoin be at or above $47224.00 at 2026-12-23 12:41:25 UTC?",
+      "coin": "BTC",
+      "startYes": "50%",
+      "lockTime": 1798026085,
+      "resultTime": 1798029685,
+      "deadline": 1798288885,
+      "tx": "0xed60c31f495d0c385c7c9f24c310cba88596ef1054a7f318e1b9d32ca012fbc8",
+      "resultPrice": "47268",
+      "result": "Yes",
+      "paid": {
+        "player1": "3.532865 USDC (fee 0.031283 USDC)",
+        "player2": "nothing (wrong side)"
+      },
+      "finished": true
+    },
+    "rehearsal-b": {
+      "id": 2,
+      "type": "B",
+      "testPrices": false,
+      "question": "[REHEARSAL] Will the first Arc testnet block at or after 2026-12-23 12:41:28 UTC have an even number?",
+      "startYes": "50%",
+      "lockTime": 1798026088,
+      "resultTime": 1798029688,
+      "deadline": 1798288888,
+      "tx": "0xe577fed2cc89a249a9c5736597c08f08e5d0ecb9e6e07cafef1456f399b142ba",
+      "evidence": "https://explorer.testnet.arc.io/block/78841596",
+      "postedAt": 1798029750
+    },
+    "btc-48000": {
+      "id": 3,
+      "type": "A",
+      "testPrices": true,
+      "question": "[TEST PRICES] Will Bitcoin be at or above $48,000 on 29 December 2026 at 17:00 UTC?",
+      "coin": "BTC",
+      "startYes": "42%",
+      "oddsFrom": "Polymarket, 2026-12-23T11:16Z",
+      "lockTime": 1798477200,
+      "resultTime": 1798563600,
+      "deadline": 1798822800,
+      "tx": "0x27d8742e98f9aff96e8181d6e06faf0c5cef2236b2e62335810e6893de307ad1"
+    },
+    "eth-1500": {
+      "id": 4,
+      "type": "A",
+      "testPrices": true,
+      "question": "[TEST PRICES] Will Ethereum be at or above $1,500 on 29 December 2026 at 17:00 UTC?",
+      "coin": "ETH",
+      "startYes": "57%",
+      "oddsFrom": "Polymarket, 2026-12-23T11:16Z",
+      "lockTime": 1798477200,
+      "resultTime": 1798563600,
+      "deadline": 1798822800,
+      "tx": "0x031d9e8fd0225b74c031f036d18d460afe206f1b7d8f4dfe3f36341bdc005560"
+    },
+    "openai-top-model": {
+      "id": 5,
+      "type": "B",
+      "testPrices": false,
+      "question": "Will OpenAI have the #1 AI model on the Arena text leaderboard on 31 January 2027 at 17:00 UTC?",
+      "startYes": "38.45%",
+      "oddsFrom": "Polymarket, 2026-12-23T11:16Z",
+      "lockTime": 1801328400,
+      "resultTime": 1801414800,
+      "deadline": 1802019600,
+      "tx": "0xa47405336e96a973614be8e2bc4172387a0538b757e9bbbd1886a83bc06ab697"
+    },
+    "us-cpi-3-3": {
+      "id": 6,
+      "type": "B",
+      "testPrices": false,
+      "question": "Will US yearly inflation (CPI) for December 2026 be exactly 3.3%?",
+      "startYes": "37.5%",
+      "oddsFrom": "Polymarket, 2026-12-23T11:16Z",
+      "lockTime": 1799760600,
+      "resultTime": 1799847000,
+      "deadline": 1802266200,
+      "tx": "0xf383c074e360a81eb3af0a9ec1e807b34a7378c384451963d78af2575a5c3f31"
+    },
+    "nigeria-tinubu": {
+      "id": 7,
+      "type": "B",
+      "testPrices": false,
+      "question": "Will INEC declare Bola Tinubu the winner of Nigeria's 2027 presidential election?",
+      "startYes": "85%",
+      "oddsFrom": "Polymarket, 2026-12-23T11:16Z",
+      "lockTime": 1800050400,
+      "resultTime": 1800140400,
+      "deadline": 1802732400,
+      "tx": "0xe9e9565b2244fb952e80829f08bc12cab6b0708cd783d1e1b435f841fd91b9b0"
+    }
+  },
+  "vault": [
+    {
+      "label": "before the cancelled market",
+      "time": 1798024563,
+      "free": "35 USDC",
+      "reserved": "0 USDC",
+      "balance": "35 USDC"
+    },
+    {
+      "label": "with two calls in it",
+      "time": 1798024576,
+      "free": "30 USDC",
+      "reserved": "7.5 USDC",
+      "balance": "37.5 USDC"
+    },
+    {
+      "label": "after the cancel and both refunds",
+      "time": 1798024584,
+      "free": "35 USDC",
+      "reserved": "0 USDC",
+      "balance": "35 USDC"
+    },
+    {
+      "label": "before the two short markets",
+      "time": 1798024585,
+      "free": "35 USDC",
+      "reserved": "0 USDC",
+      "balance": "35 USDC"
+    },
+    {
+      "label": "with calls on both sides of both markets",
+      "time": 1798024611,
+      "free": "25 USDC",
+      "reserved": "18 USDC",
+      "balance": "43 USDC"
+    },
+    {
+      "label": "with all markets open",
+      "time": 1798024627,
+      "free": "0 USDC",
+      "reserved": "43 USDC",
+      "balance": "43 USDC"
+    },
+    {
+      "label": "before rehearsal-a is settled",
+      "time": 1798029734,
+      "free": "0 USDC",
+      "reserved": "43 USDC",
+      "balance": "43 USDC"
+    },
+    {
+      "label": "after rehearsal-a (Yes) and the claims",
+      "time": 1798029741,
+      "free": "5.467135 USDC",
+      "reserved": "34 USDC",
+      "balance": "39.467135 USDC"
+    },
+    {
+      "label": "before the rehearsal-b result is posted",
+      "time": 1798029748,
+      "free": "5.467135 USDC",
+      "reserved": "34 USDC",
+      "balance": "39.467135 USDC"
+    }
+  ],
+  "done": {
+    "cancel": true,
+    "short": true,
+    "ideas": true
+  },
+  "funded": true,
+  "eventMarket": {
+    "address": "0x50269c4f947b46b4177b18848a9e3d13c2a7a2b9",
+    "tx": "0x8ecf9adf6f29002fa71148ce4bc8f6899e9442a7d8a241611a07bdf3a4317def",
+    "block": 78831311
+  },
+  "feeds": {
+    "BTC": {
+      "address": "0x223529d22029ad40c266efc8dcf7318949ed5f36",
+      "tx": "0x61fa8eaae453fcf8cb8cfd86726e1387a4d6f0a6b660be3a2526775fa9cccc32",
+      "block": 78831317,
+      "label": "TEST PRICES - NOT REAL DATA / Chainlink stand-in BTC/USD"
+    },
+    "ETH": {
+      "address": "0x817565f3dea6ad50e8bfb9f4835168d729012a17",
+      "tx": "0xa02b614e9bc8d215d68d68da6471acbfc3e27444bfac6e6ceddc0e88f1d946f7",
+      "block": 78831328,
+      "label": "TEST PRICES - NOT REAL DATA / Chainlink stand-in ETH/USD"
+    }
+  }
+}
