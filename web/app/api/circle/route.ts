@@ -4,6 +4,7 @@
 // Tokens are never logged (see describeFailure).
 import deployment from "@/lib/deployment.generated.json";
 import { describeFailure, runCircleAction } from "@/lib/circle-api";
+import { guard } from "@/lib/request-guard";
 
 const NO_STORE = { "cache-control": "no-store" };
 
@@ -14,6 +15,8 @@ const ARENA = MAINNET ? deployment.arena : null;
 const MARKET_IDS = MAINNET ? deployment.markets.map((m) => m.id) : [];
 
 export async function POST(request: Request) {
+  const refused = await guard(request, "circle"); // other websites, and too many requests from one visitor
+  if (refused) return refused;
   const input: unknown = await request.json().catch(() => null);
   const { status, body } = await runCircleAction(input, { apiKey: process.env.CIRCLE_API_KEY ?? "", arena: ARENA, marketIds: MARKET_IDS });
   // A failure is written to the server log with Circle's own code and message (the key is already cut out of the message)

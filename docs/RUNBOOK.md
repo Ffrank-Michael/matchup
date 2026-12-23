@@ -24,7 +24,7 @@ Nothing in this file is secret, and no secret should ever be added to it.
 | BTC relay feed | `0x15dbb61c92fd8c301a19b769d984491731afab60` |
 | ETH relay feed | `0xdbb8d2106f1e45aa5287b666a4c8841bead356c0` |
 | SOL relay feed | `0x5f6952050147e922c7aa1264896aa62bafbc5462` |
-| Owner (today the deployer wallet, field `owner`) | `0x1AB2ADf11B3B16544C5F76d74c729B4EdCDcb4bC`, until it is moved to a hardware wallet (section 1) |
+| Owner (today the deployer wallet, field `owner`) | `0x1AB2ADf11B3B16544C5F76d74c729B4EdCDcb4bC`, until it is moved to the wallet on your phone (section 1) |
 | Explorer | https://explorer.arc.io (paste any address above into the search box) |
 
 **Good to know before anything else**
@@ -50,13 +50,15 @@ Nothing in this file is secret, and no secret should ever be added to it.
   (about 64 to 94 s after the lock on BTC 5m, 94 to 124 s on ETH 5m), and never once the end window has opened.
 - **Only one runner at a time.** Never run the mainnet runner on your PC while the server runs it.
 
+**In an emergency use [EMERGENCY.md](EMERGENCY.md): one page, works from your phone.**
+
 ---
 
 ## 1. Keys: who holds what
 
 | Key | Can do | Where it lives |
 |---|---|---|
-| **Owner** of the arena and of every relay (`MAINNET_DEPLOYER_PRIVATE_KEY` today) | `setPusher` on each relay (hand price control to any address, at once), `createMarket`, `setMarketPaused`, `withdrawFees`, move ownership | **Offline, or on a hardware wallet. Never on the server, never in the server's `.env`, never in a browser wallet used for anything else.** |
+| **Owner** of the arena and of every relay (`MAINNET_DEPLOYER_PRIVATE_KEY` today) | `setPusher` on each relay (hand price control to any address, at once), `createMarket`, `setMarketPaused`, `withdrawFees`, move ownership | **In its own wallet on your phone (or a hardware wallet), used for nothing else. Never on the server, never in the server's `.env`, never in a browser wallet used for anything else.** |
 | **Runner** (`MAINNET_RUNNER_PRIVATE_KEY`) | push prices to the relays, settle rounds | the server's `.env` only (`chmod 600`), a few USDC for gas |
 
 **Why the owner key matters this much.** The arena never lets the owner take player money, but the relay owner can make any
@@ -74,20 +76,59 @@ the pot.
   scripts need it, only prints a `WARNING`.
 - If the owner key was ever on the server, treat it as exposed: delete the line, and move ownership to a new wallet (below).
 
-**Move the owner to a hardware wallet** (do this before the coin-vs-coin markets go live; the contracts use two-step
-ownership, so a typo cannot lose them):
+**Move the owner to a new wallet on your phone** (the arena and all five relays: 6 contracts)
 
-1. From the current owner wallet: `transferOwnership(<hardware wallet address>)` on the arena and on each relay feed
-   (the three USD relays, and the ratio relay once deployed).
-2. From the hardware wallet: `acceptOwnership()` on each of them. Until this step the old owner keeps every power.
-3. Check that `owner()` on every contract reads the hardware wallet (on the explorer, or
-   `cast call <contract> "owner()(address)" --rpc-url <Arc mainnet RPC>`). Note: `node scripts/deploy.mjs --set mainnet --verify-only`
-   still expects the deployer wallet as the owner, so after the move it reports its owner lines as FAIL until that script
-   learns the new owner.
-4. Remove `MAINNET_DEPLOYER_PRIVATE_KEY` from `.env` on the PC. Later owner actions are signed on the hardware wallet
-   (the deploy scripts that need the owner, such as a mainnet `createMarket`, must then send through it instead of a key in `.env`).
+The contracts use a **two-step handover**: the old wallet proposes, the new wallet accepts. Until the new wallet accepts, nothing has
+changed, so a wrong address cannot lose a contract. Do one contract first as a test, on a quiet day, and take your time.
 
-Each of these steps sends an alert (section 2): that is expected when you are the one doing it.
+*Before you start*
+1. On the phone, make a **new wallet with new secret words**, not a second account from words you already use anywhere. Write the words on
+   paper, twice, kept in two places. No screenshot, no cloud note, no photo.
+2. Prove the paper works: remove the wallet from the app, bring it back from the paper, and see the same address.
+3. Lock the phone and the wallet app. Use this wallet for nothing else, and never connect it to a site other than the explorer.
+4. Add the Arc network to it (chain 5042, RPC `https://rpc.mainnet.arc.io`, currency USDC, explorer `https://explorer.arc.io`) and send it
+   **2 USDC** for fees from the site or another wallet. See it arrive.
+5. **Can you use the contracts from the phone?** Open each of the 6 addresses (docs/EMERGENCY.md has them) on the explorer in the phone
+   and look for **Contract > Write contract**. All 6 must have it, or you could not act in an emergency. The two coin-vs-coin relays
+   are the ones to check: `scripts/verify-source.mjs` does not cover them on mainnet. **If one has no Write tab, stop here and get that fixed first.**
+6. Tell the watchdog you are busy: expect alerts "ABOUT TO CHANGE" and "OWNER CHANGED" for every contract. That is you.
+
+*Step 1: a test with one contract, the ETH vs BTC relay*
+1. On the PC, a dry run. Copy the address from the phone by a message to yourself, then compare **every** character with the phone's screen:
+   ```
+   node scripts/emergency.mjs owner 0xYOUR_PHONE_WALLET --only ethbtc
+   ```
+   It must end with `All 1 steps would work. Nothing was sent.`
+2. The same line with `--i-understand-this-spends-real-usdc` after it. This sends one transaction from the PC's owner key.
+3. `node scripts/emergency.mjs status`: `ethbtc` still has the old owner, and your phone wallet under "proposed owner".
+4. On the phone: the ETH vs BTC relay on the explorer > **Contract > Write contract** > connect the new wallet > `acceptOwnership` > **Write** >
+   confirm. (The dry run for it: `node scripts/emergency.mjs accept --only ethbtc`.)
+5. `status` again: `ethbtc` now has the phone wallet as owner, and "-" under "proposed owner".
+6. **Prove that you can act from the phone:** on the same relay, `setPusher` with the **same** runner address as now,
+   `0x141043c9f604c8274286Dc0319a2F1c9124CEa3F`. Nothing changes, but it shows that the wallet, the network and the fees work.
+7. Wait a day. Did the runner go on as normal, and did the alerts come?
+
+*Step 2: the other five*
+1. `node scripts/emergency.mjs owner 0xYOUR_PHONE_WALLET` (dry run; it lists the 5 that are left), then with the long flag.
+2. On the phone, `acceptOwnership` on each: BTC relay, ETH relay, SOL relay, SOL vs HYPE relay, and the **arena last**.
+3. `status`: all 6 have the phone wallet as owner, "-" under "proposed owner", and the runner as price sender of all five.
+4. On the arena from the phone: `setMarketPaused`, market 13, `true`, then `false`. Now you know you can pause.
+
+*Step 3: tidy up*
+1. GitHub > Settings > Secrets and variables > Actions > **Variables** > `EXPECTED_OWNER` = the phone wallet. Otherwise the watchdog
+   goes on warning every 6 hours.
+2. Put the new address in `deployments/arc-mainnet.json` (field `owner`) and in `scripts/check-balances.mjs` (`OWNER`), and commit. Until then
+   `node scripts/deploy.mjs --set mainnet --verify-only` and `check-balances` report the old owner.
+3. Send what USDC is left in the old owner wallet to the new one. Fees are not in it: they wait in the arena (`withdrawFees`).
+4. Remove the line `MAINNET_DEPLOYER_PRIVATE_KEY` from `.env` on the PC, and any other copy of that key. The old key can do nothing any more.
+5. Scripts that need the owner's key on the PC (a new mainnet market or relay) no longer work as they are: those steps are then done
+   from the phone too.
+
+*If something goes wrong:* a wrong address was proposed: run step 1 again with the right one, it replaces the wrong one. The phone is lost
+**before** you accepted: nothing happened, start again. The phone is lost **after** you accepted: bring the wallet back from the
+paper on another phone. Paper lost too: nobody can ever pause a market or replace the price sender again. That is why there are two papers.
+
+Each step sends an alert (section 2): that is expected when you are the one doing it.
 
 `renounceOwnership` is disabled on purpose: a contract without an owner could not pause a market or replace a broken pusher.
 
@@ -127,8 +168,14 @@ pusher or owner alert before the next lock, not after the round.
 The watch remembers the last block it read in `data/pusher-watch-mainnet.json`, so a restart goes on from there and does
 not alert old events again.
 
-The supervisor itself is restarted by systemd if it dies. There is **no** alert if the whole VM is down (then nothing can
-send one), and none yet for a refused price jump (see "Known limits"): that is why section 3 is
+**The watchdog** (`scripts/watchdog.mjs`, run by GitHub about every 10 minutes, `.github/workflows/watchdog.yml`) looks at the same things from
+outside the server, so it also works when the server is down or in someone else's hands. It adds: fees withdrawn, a pushed price far from both
+Chainlink and a second exchange, and the runner being quiet while a round has calls on both sides. Its topic is the GitHub secret
+`WATCHDOG_NTFY_TOPIC`: use a **different** topic from the server's, so someone on the server cannot send you false "all is well" messages there.
+GitHub runs it only from the repository's default branch, may be 5 to 30 minutes late, and stops after 60 days without a commit. A note
+"watchdog is awake" comes once a week: if it stops coming, look at GitHub > Actions > Watchdog.
+
+The supervisor itself is restarted by systemd if it dies. If the whole VM is down, only the watchdog tells you, and only when a round has calls on both sides. There is none yet for a refused price jump (see "Known limits"): that is why section 3 is
 worth doing every day or two.
 
 **Lines in the log** (`journalctl -u kairo-runner-mainnet`)
@@ -374,8 +421,8 @@ it and the setup script is not `READY` with it. If you ever find it on the serve
 and move ownership to a new wallet (section 1).
 
 **On your PC: `C:\Users\Frank\Desktop\arc-arena\.env`**: everything above, plus `FINAL_OWNER_ADDRESS` (an address, not
-secret) and, **only until the owner is moved to a hardware wallet**, `MAINNET_DEPLOYER_PRIVATE_KEY`. After the move, delete
-that line (section 1, step 4); the owner then lives only on the hardware wallet and its recovery words, kept offline.
+secret) and, **only until the owner is moved to your phone**, `MAINNET_DEPLOYER_PRIVATE_KEY`. After the move, delete
+that line (section 1, "tidy up"); the owner then lives only in the phone wallet and its secret words on paper.
 **`web\.env.local`**: the site's settings for local testing (same names as on Vercel, below).
 
 **On Vercel** (project → Settings → Environment Variables)
@@ -383,7 +430,7 @@ that line (section 1, step 4); the owner then lives only on the hardware wallet 
 | Name | Secret? | What it is |
 |---|---|---|
 | `CIRCLE_API_KEY` | **Yes** | Circle key for Google sign-in wallets. Server only; must **not** start with `NEXT_PUBLIC_`. |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL`, `KV_REST_API_TOKEN`) | **Yes** (the token) | Reads the guide calls. Give Vercel the **read-only** token. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL`, `KV_REST_API_TOKEN`) | **Yes** (the token) | Reads the guide calls, and counts requests per visitor (`web/lib/request-guard.ts`), so it needs the **normal** token, not the read-only one. With a read-only token everything works, but each Vercel server counts alone, which is weaker. |
 | `NEXT_PUBLIC_NETWORK` | No | `mainnet` for the real site. |
 | `NEXT_PUBLIC_CIRCLE_APP_ID`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | No (public by design; anyone can see them in the page) | Sign-in and wallet-connect ids. |
 
@@ -420,7 +467,7 @@ could then decide close results (section 1); act fast on those.
 | Runner wallet balance drops fast | Many one-sided rounds to settle (P2-12), or something else sending from it | Look at the runner address on the explorer. Settles of real rounds: top up and keep watching. Transactions that are not ours: stop the runner and treat the key as leaked |
 
 **Pause a market** (stops new calls only; existing calls, settling and claims carry on). Only the owner can do it, from
-the owner wallet (the hardware wallet once moved), on the explorer: the arena address → Contract → Write →
+the owner wallet (the one on your phone once moved), on the explorer: the arena address → Contract → Write →
 `setMarketPaused` with the market id and `true` (`false` opens it again). Market ids are in `deployments/arc-mainnet.json`
 (0 = BTC/USD 5m, 1 = ETH/USD 5m, ...). Do this if a market itself is the problem (for example its price source is broken
 for days), or at once on an alert you did not cause.

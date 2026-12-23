@@ -48,7 +48,9 @@ node_modules/
 
 # --- Local tool state ---
 .arc-studio/
-.claude/
+.claude/*
+# the shared project settings: which files Claude's file tools may not open (no secrets in it)
+!.claude/settings.json
 .vscode/
 .idea/
 .DS_Store

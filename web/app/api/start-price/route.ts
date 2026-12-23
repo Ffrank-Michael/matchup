@@ -7,6 +7,7 @@
 // back the number. A finished answer never changes, so it is remembered.
 import { ratioOf } from "@/lib/ratio";
 import { START_AFTER_SECONDS, WINDOWS, median } from "@/lib/price-rule";
+import { guard } from "@/lib/request-guard";
 
 const SYMBOLS: Record<string, string> = { BTC: "tBTCUSD", ETH: "tETHUSD", SOL: "tSOLUSD" };
 // Coin vs coin: the start is the first coin's start price divided by the second coin's, each by its own rule (the runner does
@@ -55,6 +56,8 @@ async function startOf(coin: string, lock: number): Promise<Start | null> {
 }
 
 export async function GET(request: Request) {
+  const refused = await guard(request, "prices");
+  if (refused) return refused;
   const { searchParams } = new URL(request.url);
   const coin = searchParams.get("coin") ?? "";
   const lock = Number(searchParams.get("lock"));

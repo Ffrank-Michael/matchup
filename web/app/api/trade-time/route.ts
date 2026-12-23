@@ -1,10 +1,14 @@
 // When the Bitfinex trade behind a price on the chain happened. The relay stores the price and the time it landed on the chain,
 // not the trade's own time, so this looks at Bitfinex's trades in the 90 seconds before the push for the newest trade at that
 // exact price. Used for the "Verify" lines: anyone can compare it with Bitfinex's own history. A found answer never changes.
+import { guard } from "@/lib/request-guard";
+
 const SYMBOLS: Record<string, string> = { BTC: "tBTCUSD", ETH: "tETHUSD", SOL: "tSOLUSD" };
 const known = new Map<string, { tradeAt: number }>();
 
 export async function GET(request: Request) {
+  const refused = await guard(request, "prices");
+  if (refused) return refused;
   const { searchParams } = new URL(request.url);
   const coin = searchParams.get("coin") ?? "";
   const price = Number(searchParams.get("price"));

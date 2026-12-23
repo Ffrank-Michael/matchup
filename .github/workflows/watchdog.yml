@@ -1,0 +1,64 @@
+name: Watchdog
+
+# Looks at the mainnet contracts every 10 minutes from GitHub, away from our own server, and alerts the owner's phone
+# (scripts/watchdog.mjs says on what). No wallet key: it can only read. GitHub may start it late, or skip a run when it is busy.
+#
+# GitHub runs a schedule ONLY from the repository's default branch, and switches it off after 60 days without a commit.
+#
+# Settings > Secrets and variables > Actions:
+#   secret    WATCHDOG_NTFY_TOPIC   the ntfy.sh topic (required)
+#   secret    WATCHDOG_NTFY_TOKEN   an ntfy access token (optional: GitHub's machines share ntfy's free limit with strangers)
+#   variable  EXPECTED_OWNER        the new owner's address, after a planned handover (optional)
+#   variable  EXPECTED_PUSHER       the new runner's address, after a planned change (optional)
+on:
+  schedule:
+    - cron: "3-59/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Only send a test alert to the phone"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Install viem (pinned by package-lock.json, no install scripts)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      # what the last run saw: the last block read and which alerts were sent
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: watchdog-state.json
+          key: watchdog-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: watchdog-
+
+      - name: Look
+        run: node scripts/watchdog.mjs ${{ inputs.test && '--test' || '' }}
+        env:
+          WATCHDOG_NTFY_TOPIC: ${{ secrets.WATCHDOG_NTFY_TOPIC }}
+          WATCHDOG_NTFY_TOKEN: ${{ secrets.WATCHDOG_NTFY_TOKEN }}
+          EXPECTED_OWNER: ${{ vars.EXPECTED_OWNER }}
+          EXPECTED_PUSHER: ${{ vars.EXPECTED_PUSHER }}
+          WATCHDOG_STATE: watchdog-state.json
+
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: always() && hashFiles('watchdog-state.json') != ''
+        with:
+          path: watchdog-state.json
+          key: watchdog-${{ github.run_id }}-${{ github.run_attempt }}

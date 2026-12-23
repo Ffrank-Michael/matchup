@@ -56,9 +56,9 @@ test("no em dashes in the new wording", () => {
 test("the one-time permission: the agreed wording, from one shared file, on How it works and the call sheet", () => {
   assert.equal(
     PERMISSION_NOTE,
-    "Your first call asks your wallet for a one-time permission. The permission does not move any of your money to Matchup. It costs only Arc's tiny network fee, like every action. It lets the Matchup contract use up to 50 USDC of yours for calls, and nothing else. Each call takes only the amount you choose, at the moment you confirm that call. If you call 10 USDC, 10 USDC moves. You will not be asked again until the 50 USDC has been used up. In a browser wallet such as MetaMask you can lower the amount or remove the permission at any time.",
+    "Your first call asks your wallet for a one-time permission. The permission does not move any of your money to Matchup. It costs only Arc's tiny network fee, like every action. It lets the Matchup contract use up to 10 USDC of yours for calls, and nothing else. Each call takes only the amount you choose, at the moment you confirm that call. If you call 10 USDC, 10 USDC moves. You are asked again only when what is left of the 10 USDC is less than your next call. In a browser wallet such as MetaMask you can lower the amount or remove the permission at any time.",
   );
-  assert.equal(PERMISSION_USDC, 50);
+  assert.equal(PERMISSION_USDC, 10);
   assert.doesNotMatch(PERMISSION_NOTE, /—/);
   assert.match(howItWorks, /\{PERMISSION_NOTE\}/);
   const makeCall = read("onchain", "useMakeCall.ts");

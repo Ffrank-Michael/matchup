@@ -6,8 +6,8 @@
  *
  * Flow (each step waits for its receipt before the next):
  *   1. checks, nothing sent, plain-words error if one fails
- *   2. if the allowance is below the amount: a one-time approval (50 USDC by default, the visitor can change it), so later
- *      calls need one confirmation only; it can be removed at any time (useRevokeApproval)
+ *   2. if the allowance is below the amount: an approval (10 USDC by default, the visitor can change it), so later calls
+ *      need one confirmation only until what is left is below the next call, then it is set to 10 again; it can be removed at any time (useRevokeApproval)
  *   3. simulate placeCall (a revert reason shows before the wallet opens), then send it
  *   4. wait for the receipt, refresh the screens
  *
@@ -26,6 +26,7 @@ import { parseUnits } from "viem";
 
 import { ARENA_ABI, ERC20_ABI } from "./abi";
 import { ARENA_ADDRESSES } from "./addresses";
+import { approvalToAsk } from "./approval";
 import { USDC_ADDRESS } from "./chains";
 import { NETWORK } from "./env";
 import { explainError } from "./errors";
@@ -73,7 +74,7 @@ export interface MakeCallParams {
   side: "UP" | "DOWN";
   /** Dollars as text, e.g. "1.50", at most 6 decimals */
   amountUsdc: string;
-  /** How much to allow in the one-time permission, in dollars as text. Default 50; never less than the call itself. */
+  /** How much to allow in the one-time permission, in dollars as text. Default 10; never less than the call itself. */
   approvalUsdc?: string;
 }
 
@@ -194,6 +195,10 @@ export function useMakeCall(): UseMakeCallReturn {
           );
         }
 
+        // null when the present permission covers this call; otherwise how much to ask for (onchain/approval.ts)
+        const wanted = params.approvalUsdc !== undefined && validateAmount(params.approvalUsdc) === null ? parseUnits(params.approvalUsdc, 6) : undefined;
+        const allowRaw = approvalToAsk(allowance, amountRaw, wanted);
+
         if (source === "google") {
           // ── Google wallet: the permission and the call go through Circle ──
           const lt = Number(await client.readContract({ ...arena, functionName: "lockTime", args: [BigInt(params.marketId), BigInt(params.round)] }));
@@ -202,10 +207,7 @@ export function useMakeCall(): UseMakeCallReturn {
           if (late) return stop(late);
           const hex = (h: string | null) => (h && /^0x[0-9a-fA-F]{64}$/.test(h) ? (h as `0x${string}`) : null);
 
-          if (allowance < amountRaw) {
-            let allowRaw = parseUnits(String(DEFAULT_APPROVAL_USDC), 6);
-            if (params.approvalUsdc !== undefined && validateAmount(params.approvalUsdc) === null) allowRaw = parseUnits(params.approvalUsdc, 6);
-            if (allowRaw < amountRaw) allowRaw = amountRaw;
+          if (allowRaw !== null) {
             setStatus("approve-wallet");
             const a = await google.contractCall(
               "approve",
@@ -240,10 +242,7 @@ export function useMakeCall(): UseMakeCallReturn {
         await ensureNetwork();
 
         // The one-time permission, only when the current one is too small. The visitor can change its size; it is never below the call.
-        if (allowance < amountRaw) {
-          let allowRaw = parseUnits(String(DEFAULT_APPROVAL_USDC), 6);
-          if (params.approvalUsdc !== undefined && validateAmount(params.approvalUsdc) === null) allowRaw = parseUnits(params.approvalUsdc, 6);
-          if (allowRaw < amountRaw) allowRaw = amountRaw;
+        if (allowRaw !== null) {
           setStatus("approve-wallet");
           const approveHash = await writeContractAsync({ address: USDC_ADDRESS, abi: ERC20_ABI, functionName: "approve", args: [arenaAddress, allowRaw] });
           setApproveTxHash(approveHash);
