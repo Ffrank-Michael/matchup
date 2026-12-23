@@ -9,6 +9,7 @@ import { decodeAbiParameters, parseAbiItem, parseAbiParameters, toEventSelector 
 import { usePublicClient } from "wagmi";
 
 import { ARENA_ADDRESSES } from "./addresses";
+import { arenaNames } from "./arenaNames";
 import { NETWORK } from "./env";
 import { explorerLogs, numberTopic } from "./explorerLogs";
 
@@ -25,8 +26,11 @@ export interface RoundCall {
   amount: bigint;
 }
 
-const CALL_PLACED_TOPIC = toEventSelector("CallPlaced(uint256,uint256,address,bool,uint256)");
-const CALL_PLACED = parseAbiItem("event CallPlaced(uint256 indexed marketId, uint256 indexed roundIndex, address indexed player, bool up, uint256 amount)");
+const CALL_PLACED_TOPIC = toEventSelector(`${arenaNames(ARENA_ADDRESSES[NETWORK]).callEvent}(uint256,uint256,address,bool,uint256)`);
+const CALL_PLACED = {
+  ...parseAbiItem("event CallPlaced(uint256 indexed marketId, uint256 indexed roundIndex, address indexed player, bool up, uint256 amount)"),
+  name: arenaNames(ARENA_ADDRESSES[NETWORK]).callEvent,
+};
 
 export function useRoundCalls(marketId: number | null, roundIndex: number | null, lockTimeSec: number | null, roundLength: number | null) {
   const client = usePublicClient();

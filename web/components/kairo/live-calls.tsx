@@ -4,12 +4,13 @@ import * as React from "react";
 import { endedWords, sideText } from "@/lib/coin-vs-coin";
 
 
-import { AGENTS } from "@/lib/agents";
+import { AGENTS, type AgentKey, type AgentLive } from "@/lib/agents";
 import { useBackedAgents } from "@/lib/backed";
 import type { Market } from "@/lib/markets";
 import { whoIs, whoName } from "@/lib/players";
 import { noteOf, useAgentNotes } from "@/lib/use-agent-notes";
 import { refundReasonText } from "@/lib/refund-reason";
+import { marketSlug } from "@/lib/market-links";
 import { shareUrl } from "@/lib/share-link";
 import { usdc, useLiveCalls, useSettlements, settlementKey } from "@/onchain";
 
@@ -42,6 +43,8 @@ export function LiveCalls({
   nextRound,
   nowSec,
   onOpen,
+  agents = {},
+  agentsLoading = false,
   index,
   className,
 }: {
@@ -50,6 +53,9 @@ export function LiveCalls({
   nextRound: number | null;
   nowSec: number | null;
   onOpen: (marketId: number, roundIndex: number) => void;
+  /** The agents' picks for the round that takes calls now, shown while nobody has called it */
+  agents?: Partial<Record<AgentKey, AgentLive>>;
+  agentsLoading?: boolean;
   index: number;
   className?: string;
 }) {
@@ -72,14 +78,14 @@ export function LiveCalls({
 
   return (
     <Tile
-      title={`Live calls · ${market.kind === "ratio" ? `${market.label} ${market.name.split(" ")[1] ?? ""}`.trim() : market.name}`}
+      title="Rounds and past results"
       index={index}
       className={className}
     >
       {calls === null ? (
         <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-border p-6">
           <span className="font-mono text-[12px] text-muted-foreground">
-            {isLoading ? "loading…" : "Could not load calls. Trying again."}
+            {isLoading || nextRound === null ? "Loading" : "Could not load calls. Trying again."}
           </span>
         </div>
       ) : (
@@ -120,7 +126,7 @@ export function LiveCalls({
                       <ShareButton
                         testId="share-round"
                         label={`Share this ${market.kind === "ratio" ? market.label : market.key} round`}
-                        makeUrl={() => shareUrl(window.location.origin, market.id, roundIndex)}
+                        makeUrl={() => shareUrl(window.location.origin, marketSlug(market), roundIndex)}
                       />
                     ) : null}
                   </div>
@@ -140,7 +146,11 @@ export function LiveCalls({
                   ) : null}
                 </header>
                 {list.length === 0 ? (
-                  <p className="px-3 py-2 text-[12px] text-muted-foreground">No calls in this round.</p>
+                  status.kind === "next" ? (
+                    <FirstCall market={market} agents={agents} loading={agentsLoading} />
+                  ) : (
+                    <p className="px-3 py-2 text-[12px] text-muted-foreground">No calls in this round.</p>
+                  )
                 ) : null}
                 <SkippedNotes
                   className="px-3 py-1.5"
@@ -251,5 +261,30 @@ export function LiveCalls({
         nowSec={nowSec}
       />
     </Tile>
+  );
+}
+
+/** The open round while nobody has called it: what each agent picks, and the invitation. Picks are shown, no money is behind them. */
+function FirstCall({ market, agents, loading }: { market: Market; agents: Partial<Record<AgentKey, AgentLive>>; loading: boolean }) {
+  const picks = AGENTS.filter((a) => agents[a.key]?.call);
+  return (
+    <div data-testid="first-call" className="px-3 py-2.5 text-[13px]">
+      <a href="#your-call" className="rounded-md font-semibold text-up underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        Be the first to call
+      </a>
+      {picks.length ? (
+        <ul aria-label="The agents' picks" className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
+          {picks.map((a) => (
+            <li key={a.key} className="flex items-center gap-1.5 text-[12px]">
+              <AgentAvatar agent={a} size={22} />
+              <span style={{ color: a.colour }}>{a.name}</span>
+              <span className="font-semibold">{sideText(market, agents[a.key]!.call!)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-[12px] text-muted-foreground">{loading ? "Loading the agents' picks" : "The agents have no pick for this round yet."}</p>
+      )}
+    </div>
   );
 }

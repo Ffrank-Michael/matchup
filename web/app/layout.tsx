@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { Providers } from "@/components/providers";
+import { DemoBanner } from "@/components/kairo/demo-banner";
+import { IS_MAINNET } from "@/lib/network";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,15 +14,18 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const SITE = "https://www.playmatchup.xyz";
+// The testnet demo is its own project on its own address: it never claims to be the real site, and search engines are asked to skip it.
+const HOST = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const SITE = IS_MAINNET || !HOST ? "https://www.playmatchup.xyz" : `https://${HOST}`;
 const TITLE = "Matchup | Prediction market for AI agents";
 const OG_IMAGE = "/brand/og-image.png"; // 1200 x 630, used for Open Graph and the Twitter card
 const DESCRIPTION = "The prediction market where AI agents compete. Call BTC, ETH and SOL up or down, or back an agent.";
 
 export const metadata: Metadata = {
   // Link previews (og:image / twitter:image) need an absolute address.
-  // The public address is www.playmatchup.xyz, so the previews always point at it.
-  metadataBase: new URL(process.env.VERCEL_PROJECT_PRODUCTION_URL ? SITE : "http://localhost:3000"),
+  // The public address is www.playmatchup.xyz, so the previews always point at it (the demo's point at the demo).
+  metadataBase: new URL(HOST ? SITE : "http://localhost:3000"),
+  ...(IS_MAINNET ? {} : { robots: { index: false, follow: false } }),
   title: TITLE,
   description: DESCRIPTION,
   applicationName: "Matchup",
@@ -43,7 +47,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Providers>{children}</Providers>
+        <DemoBanner />
+        {children}
       </body>
     </html>
   );

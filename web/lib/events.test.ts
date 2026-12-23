@@ -4,14 +4,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  artOf, chances, countryOf, feeOn, FIRST_CONTRACT, isFinished, minSharesFor, myResult, payoutFor, phaseOf, PHASE_TEXT, placesOf, plainQuestion,
+  artOf, chances, countryOf, feeOn, FIRST_CONTRACT, isFinished, minSharesFor, MOVE_LIMIT, MOVED_TEXT, myResult, payoutFor, phaseOf, PHASE_TEXT, placesOf, plainQuestion,
   readAmount, safeLink, usesTestPrices, whoDecides, type EventInfo,
 } from "./events.ts";
 
 const web = path.resolve(import.meta.dirname, "..");
 const e = (over: Partial<EventInfo>): EventInfo => ({
   id: 99, question: "Will it happen?", rules: "YES if so.", source: "https://www.bls.gov/x", topic: "News", byFeed: false,
-  lockTime: 1000, resultTime: 5000, deadline: 9000, maxStake: 2_000_000n, ...over,
+  lockTime: 1000, resultTime: 5000, deadline: 9000, maxStake: 2_000_000n, liquidity: 5_000_000n * 10n ** 18n, ...over,
 });
 
 test("places: Tinubu only in Local under Nigeria; US inflation in both; the rest only in Real World", () => {
@@ -67,9 +67,13 @@ test("payout: the same numbers as the contract gave in the testnet rehearsal", (
   assert.equal(feeOn(2n, 1n), 0n);
 });
 
-test("slippage: the call is refused below this many shares", () => {
-  assert.equal(minSharesFor(1_000_000n, 2), 980_000n);
-  assert.equal(minSharesFor(1_000_001n, 1), 990_000n);
+test("a call is cancelled when the odds moved more than 2%, always, and nobody has to choose it", () => {
+  assert.equal(MOVE_LIMIT, 2);
+  assert.equal(minSharesFor(1_000_000n), 980_000n);
+  assert.equal(MOVED_TEXT, "If the odds move too much before your call lands, it is cancelled and you keep your money.");
+  const panel = fs.readFileSync(path.join(web, "components/kairo/event-call.tsx"), "utf8");
+  assert.match(panel, /getNote=\{isOpen \? MOVED_TEXT : null\}/);
+  assert.match(panel, /minSharesFor\(q\.shares\)/);
 });
 
 test("amount: 0.50 to 2 USDC per wallet and market, counting earlier calls", () => {
@@ -83,8 +87,9 @@ test("amount: 0.50 to 2 USDC per wallet and market, counting earlier calls", () 
 });
 
 test("who decides: one line per kind, and test prices are named as such", () => {
-  assert.equal(whoDecides(e({ byFeed: true, question: "[TEST PRICES] Up?" }), "29 Dec"), "A test price decides, at 29 Dec.");
-  assert.equal(whoDecides(e({}), "29 Dec"), "Matchup posts the result from bls.gov after 29 Dec. Players then have 24 hours to challenge it.");
+  assert.equal(whoDecides(e({ byFeed: true, question: "[TEST PRICES] Up?" })), "A test price decides, filled in by Matchup by hand.");
+  assert.equal(whoDecides(e({ byFeed: true, question: "Up?" })), "The Chainlink price decides.");
+  assert.equal(whoDecides(e({})), "Matchup posts the result from bls.gov. Players then have 24 hours to challenge it.");
 });
 
 test("only https links from the chain become links", () => {
@@ -103,10 +108,17 @@ test("every topic has a picture stored in the project", () => {
 });
 
 test("wording: never the b-word, no em dashes", () => {
-  const files = ["home-tabs", "event-cards", "event-views", "event-call-sheet", "event-calls"].map((f) => `components/kairo/${f}.tsx`);
-  for (const f of [...files, "lib/events.ts", "lib/home-tabs.ts", "app/market-rules/page.tsx", "onchain/useEventSend.ts"]) {
+  const files = ["call-panel", "event-call", "round-call", "preview-call", "event-page", "round-page", "preview-page", "preview-cards", "type-page", "home-page", "market-row", "market-layout", "past-events", "event-calls", "wallet-send", "demo-banner", "site-frame", "ticker"].map((f) => `components/kairo/${f}.tsx`);
+  for (const f of [...files, "lib/events.ts", "lib/previews.ts", "lib/market-links.ts", "lib/event-title.ts", "lib/wallet-send.ts", "app/market-rules/page.tsx", "onchain/useEventSend.ts", "onchain/useSendUsdc.ts"]) {
     const src = fs.readFileSync(path.join(web, f), "utf8");
     assert.doesNotMatch(src, /\bbet(s|ting)?\b/i, f);
     assert.doesNotMatch(src, /\u2014/, f);
+  }
+});
+
+test("the word slippage is nowhere on the site", () => {
+  const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]));
+  for (const f of ["app", "components", "lib", "onchain"].flatMap((d) => walk(path.join(web, d)))) {
+    if (/\.(ts|tsx)$/.test(f) && !f.endsWith(".test.ts")) assert.doesNotMatch(fs.readFileSync(f, "utf8"), /slippage/i, f);
   }
 });

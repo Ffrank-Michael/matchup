@@ -71,7 +71,6 @@ export function YourCalls({
   index,
   className,
   events = null,
-  noFirstCallLink,
 }: {
   positions: MyPosition[] | null;
   roundsByMarket: Record<number, Round[]> | null;
@@ -81,8 +80,6 @@ export function YourCalls({
   className?: string;
   /** This wallet's Real World and Local calls (event-calls.tsx), or null when it has none */
   events?: React.ReactNode;
-  /** The page has no Up or Down call panel to link to (Real World and Local tabs) */
-  noFirstCallLink?: boolean;
 }) {
   const { address } = usePlayer();
   const { claim, claimAll, status, statusText, txHash, errorMessage, reset } = useClaim();
@@ -120,6 +117,7 @@ export function YourCalls({
 
   return (
     <Tile
+      id="your-calls"
       title="Your calls"
       index={index}
       className={className}
@@ -141,17 +139,17 @@ export function YourCalls({
         </p>
       ) : events && !rows.length ? null : positions === null ? (
         <p className="rounded-xl border border-dashed border-border px-4 py-2.5 font-mono text-[12px] text-muted-foreground">
-          loading…
+          Loading
         </p>
       ) : rows.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border px-4 py-2.5 text-[13px] text-muted-foreground">
           No calls yet.{" "}
-          {noFirstCallLink ? "Tap YES or NO on a market to make your first one." : <a
-            href="#your-call"
+          <a
+            href="#closing-soon"
             className="font-semibold text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Make your first call →
-          </a>}
+            Pick a market to make your first one
+          </a>
         </p>
       ) : (
         <ul className="flex flex-col divide-y divide-border">

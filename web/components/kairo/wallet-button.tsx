@@ -7,6 +7,7 @@ import { useConnect, useConnection, useConnectors, useSwitchChain } from "wagmi"
 import { chipAddress } from "@/lib/arc";
 import { useGoogleWallet, type GooglePhase, type GoogleWallet } from "@/lib/use-google-wallet";
 import { GoogleDeposit, GoogleWithdraw } from "@/components/kairo/google-send";
+import { WalletSend } from "@/components/kairo/wallet-send";
 import { useRevokeApproval, useUsdc, usdcRaw } from "@/onchain";
 import { arcMainnet } from "@/onchain/chains";
 import { activeChain, isAnnouncedWallet, useDisconnectWallet } from "@/onchain/wagmiConfig";
@@ -244,7 +245,8 @@ function RemoveAccess() {
   );
 }
 
-function AccountView({ address, wrongNetwork, onDone }: { address: `0x${string}`; wrongNetwork: boolean; onDone: () => void }) {
+/** The wallet window for MetaMask, WalletConnect and other browser wallets: the same parts, in the same order, as for a Google wallet. */
+function AccountView({ address, wrongNetwork, onDone, onSwitch }: { address: `0x${string}`; wrongNetwork: boolean; onDone: () => void; onSwitch: () => void }) {
   const disconnect = useDisconnectWallet();
   const { mutate: switchChain, isPending: switching, error: switchError } = useSwitchChain();
   const { balanceRaw } = useUsdc(); // the USDC token (6 decimals), never the 18-decimal native view of the same money
@@ -262,7 +264,32 @@ function AccountView({ address, wrongNetwork, onDone }: { address: `0x${string}`
 
   return (
     <>
-      <p className="break-all rounded-2xl bg-muted px-4 py-3 font-mono text-[12px]">{address}</p>
+      {wrongNetwork ? (
+        <div className="rounded-2xl border border-amber-400/50 bg-amber-400/10 p-3">
+          <p className="text-[13px]">Your wallet is on a different network. Matchup runs on {activeChain.name}.</p>
+          <button
+            type="button"
+            disabled={switching}
+            onClick={() => switchChain({ chainId: activeChain.id })}
+            className="mt-2 w-full rounded-full bg-foreground px-4 py-2.5 text-[13px] font-semibold text-background disabled:opacity-60"
+          >
+            {switching ? "Check your wallet…" : `Switch to ${activeChain.name}`}
+          </button>
+          {switchError ? <p className="mt-2 text-[12px] text-muted-foreground">{friendly(switchError)}</p> : null}
+        </div>
+      ) : (
+        <p className="flex items-center justify-between rounded-2xl border border-border px-4 py-3 text-[13px]">
+          <span className="text-muted-foreground">{activeChain.name} · balance</span>
+          <span className="font-mono font-semibold tabular-nums">
+            {balanceRaw !== null ? `${usdcRaw(balanceRaw)} USDC` : "…"}
+          </span>
+        </p>
+      )}
+      <section className="mt-4 rounded-2xl border border-border px-4 py-3" aria-labelledby="wallet-address-title">
+        <h3 id="wallet-address-title" className="text-[13px] font-semibold">
+          Your address
+        </h3>
+        <p className="mt-2 break-all rounded-xl bg-muted px-3 py-2 font-mono text-[12px]">{address}</p>
       <div className="mt-2 flex gap-2">
         <button type="button" onClick={copy} className="flex-1 rounded-full border border-border px-3 py-2 text-[12px] font-medium hover:bg-muted">
           {copied ? "Copied" : "Copy address"}
@@ -276,39 +303,31 @@ function AccountView({ address, wrongNetwork, onDone }: { address: `0x${string}`
           View on explorer
         </a>
       </div>
+      </section>
 
-      {wrongNetwork ? (
-        <div className="mt-4 rounded-2xl border border-amber-400/50 bg-amber-400/10 p-3">
-          <p className="text-[13px]">Your wallet is on a different network. Matchup runs on {activeChain.name}.</p>
-          <button
-            type="button"
-            disabled={switching}
-            onClick={() => switchChain({ chainId: activeChain.id })}
-            className="mt-2 w-full rounded-full bg-foreground px-4 py-2.5 text-[13px] font-semibold text-background disabled:opacity-60"
-          >
-            {switching ? "Check your wallet…" : `Switch to ${activeChain.name}`}
-          </button>
-          {switchError ? <p className="mt-2 text-[12px] text-muted-foreground">{friendly(switchError)}</p> : null}
-        </div>
-      ) : (
-        <p className="mt-4 flex items-center justify-between rounded-2xl border border-border px-4 py-3 text-[13px]">
-          <span className="text-muted-foreground">{activeChain.name} · balance</span>
-          <span className="font-mono font-semibold tabular-nums">
-            {balanceRaw !== null ? `${usdcRaw(balanceRaw)} USDC` : "…"}
-          </span>
-        </p>
-      )}
+      {wrongNetwork ? null : <WalletSend key={address} from={address} balance={balanceRaw} />}
 
-      <button
-        type="button"
-        onClick={() => {
-          disconnect();
-          onDone();
-        }}
-        className="mt-4 w-full rounded-full border border-border px-4 py-2.5 text-[13px] font-medium hover:bg-muted"
-      >
-        Disconnect
-      </button>
+      <p className="mt-4 text-[12px] text-muted-foreground">Your own wallet app confirms every call and every transfer. Matchup never asks for your private key or recovery phrase.</p>
+
+      <div className="mt-4 flex gap-2">
+        <button
+          type="button"
+          onClick={() => disconnect(onSwitch)} // the wallet list opens once the old wallet is disconnected
+          className="flex-1 rounded-full border border-border px-4 py-2.5 text-[13px] font-medium hover:bg-muted"
+        >
+          Switch wallet
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            disconnect();
+            onDone();
+          }}
+          className="flex-1 rounded-full border border-border px-4 py-2.5 text-[13px] font-medium hover:bg-muted"
+        >
+          Disconnect
+        </button>
+      </div>
 
       {wrongNetwork ? null : <RemoveAccess />}
     </>
@@ -386,98 +405,19 @@ const GOOGLE_BUSY: Partial<Record<GooglePhase, string>> = {
   loading: "Loading wallet…",
 };
 
-const menuItem =
-  "block w-full rounded-xl px-3 py-2.5 text-left text-[13px] font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
-/** The address button's small menu: copy the address, pick another wallet, disconnect (and the full wallet window for the rest). */
-function AccountMenu({ address, onSwitch, onDetails }: { address: `0x${string}`; onSwitch: () => void; onDetails: () => void }) {
-  const disconnect = useDisconnectWallet();
-  const [menuOpen, setMenuOpen] = React.useState(false);
-  const [copied, setCopied] = React.useState(false);
-  const wrap = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    if (!menuOpen) return;
-    const away = (e: PointerEvent) => {
-      if (wrap.current && !wrap.current.contains(e.target as Node)) setMenuOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [menuOpen]);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(address);
-      setCopied(true);
-      setTimeout(() => {
-        setCopied(false);
-        setMenuOpen(false);
-      }, 900);
-    } catch {
-      setMenuOpen(false); // clipboard not allowed here: the full address is in "Wallet details"
-    }
-  };
-
+/** The small button with the short address. It opens "Your wallet", the same for every kind of wallet. */
+function WalletChip({ address, onOpen }: { address: `0x${string}`; onOpen: () => void }) {
   return (
-    <div ref={wrap} className="relative">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        onClick={() => setMenuOpen((v) => !v)}
-        className={cn(pillBase, "flex items-center gap-2 border border-border hover:bg-muted")}
-      >
-        <span className="size-2 rounded-full bg-up" aria-hidden />
-        {chipAddress(address)}
-      </button>
-      {menuOpen ? (
-        <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl border border-border bg-card p-1.5 text-card-foreground shadow-lg">
-          <button type="button" role="menuitem" onClick={copy} className={menuItem}>
-            {copied ? "Copied" : "Copy address"}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setMenuOpen(false);
-              disconnect(onSwitch); // the wallet list opens once the old wallet is disconnected
-            }}
-            className={menuItem}
-          >
-            Switch wallet
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setMenuOpen(false);
-              onDetails();
-            }}
-            className={menuItem}
-          >
-            Wallet details
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setMenuOpen(false);
-              disconnect();
-            }}
-            className={menuItem}
-          >
-            Disconnect
-          </button>
-        </div>
-      ) : null}
-    </div>
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={`Your wallet, ${chipAddress(address)}`}
+      onClick={onOpen}
+      className={cn(pillBase, "flex items-center gap-2 border border-border hover:bg-muted")}
+    >
+      <span className="size-2 rounded-full bg-up" aria-hidden />
+      {chipAddress(address)}
+    </button>
   );
 }
 
@@ -537,13 +477,10 @@ export function WalletButton() {
       </button>
     );
   } else if (connected) {
-    button = <AccountMenu address={address} onSwitch={() => setOpen(true)} onDetails={() => setOpen(true)} />;
+    button = <WalletChip address={address} onOpen={() => setOpen(true)} />;
   } else if (googleAddress) {
     button = (
-      <button type="button" onClick={() => setOpen(true)} className={cn(pillBase, "flex items-center gap-2 border border-border hover:bg-muted")}>
-        <span className="size-2 rounded-full bg-up" aria-hidden />
-        {chipAddress(googleAddress)}
-      </button>
+      <WalletChip address={googleAddress} onOpen={() => setOpen(true)} />
     );
   } else if (googleBusy) {
     button = (
@@ -569,7 +506,7 @@ export function WalletButton() {
           if (e.target === e.currentTarget) setOpen(false);
         }}
         aria-label={connected || googleAddress ? "Your wallet" : "Connect wallet"}
-        className="mb-3 mt-auto w-[calc(100%-1.5rem)] max-w-md rounded-[26px] border border-border bg-card p-5 text-card-foreground backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:m-auto"
+        className="mx-auto mb-3 mt-auto w-[calc(100%-1.5rem)] max-w-md rounded-[26px] border border-border bg-card p-5 text-card-foreground backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:m-auto"
       >
         {open ? (
           <>
@@ -580,7 +517,7 @@ export function WalletButton() {
               </button>
             </div>
             {connected ? (
-              <AccountView address={address} wrongNetwork={wrongNetwork} onDone={() => setOpen(false)} />
+              <AccountView address={address} wrongNetwork={wrongNetwork} onDone={() => setOpen(false)} onSwitch={() => setOpen(true)} />
             ) : googleAddress ? (
               <GoogleAccountView google={google} address={googleAddress} onDone={() => setOpen(false)} />
             ) : (

@@ -1,6 +1,10 @@
 "use client";
 
-import { localDate, myResult, payoutFor, phaseOf, plainQuestion } from "@/lib/events";
+import Link from "next/link";
+
+import { shortTitle } from "@/lib/event-title";
+import { localDate, myResult, payoutFor, phaseOf } from "@/lib/events";
+import { eventHref } from "@/lib/market-links";
 import { RESULT_TAG_COLOURS, resultTagText } from "@/lib/result-tag";
 import { claimLabel, txLink, usdc, useEventSend, type EventPosition, type EventRow } from "@/onchain";
 
@@ -35,7 +39,9 @@ export function EventCalls({ positions, events, nowSec }: { positions: EventPosi
                     <span className="rounded-full border border-border px-2.5 py-1 text-[12px] font-semibold leading-none">{result.text}</span>
                   )}
                 </span>
-                <span className="mt-1 block leading-snug">{plainQuestion(e.question)}</span>
+                <Link href={eventHref(e.id)} className="mt-1 block rounded-md leading-snug hover:underline hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {shortTitle(e)}
+                </Link>
                 <span className="mt-0.5 block text-[11px] text-muted-foreground">
                   {result.kind === null
                     ? `If right you get ${usdc(p.stake + profit)} · result from ${localDate(e.resultTime)}`

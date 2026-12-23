@@ -2,20 +2,14 @@
 
 import Link from "next/link";
 import * as React from "react";
-import { useConnection } from "wagmi";
-
-import { useDisconnectWallet } from "@/onchain/wagmiConfig";
 
 const itemClass =
   "flex w-full items-center justify-between gap-3 rounded-2xl border border-border bg-background/40 px-4 py-3 text-left text-[14px] font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** The phone's menu: a ☰ button in the top bar that opens a small sheet from the bottom. Laptops keep the plain "How it works" link. */
 export function PhoneMenu() {
-  const { address, status } = useConnection();
-  const disconnect = useDisconnectWallet();
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDialogElement>(null);
-  const connected = status === "connected" && address !== undefined;
 
   React.useEffect(() => {
     const d = ref.current;
@@ -44,7 +38,7 @@ export function PhoneMenu() {
           if (e.target === e.currentTarget) close();
         }}
         aria-label="Menu"
-        className="mb-3 mt-auto w-[calc(100%-1.5rem)] max-w-md rounded-[26px] border border-border bg-card p-5 text-card-foreground backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+        className="mx-auto mb-3 mt-auto w-[calc(100%-1.5rem)] max-w-md rounded-[26px] border border-border bg-card p-5 text-card-foreground backdrop:bg-black/60 backdrop:backdrop-blur-sm"
       >
         {open ? (
           <>
@@ -61,20 +55,6 @@ export function PhoneMenu() {
               <Link href="/how-it-works#fees" onClick={close} className={itemClass}>
                 Rules &amp; fees
               </Link>
-              {connected ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      disconnect();
-                      close();
-                    }}
-                    className={itemClass}
-                  >
-                    Disconnect
-                  </button>
-                </>
-              ) : null}
             </nav>
           </>
         ) : null}

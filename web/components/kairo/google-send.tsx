@@ -8,6 +8,7 @@
 import * as React from "react";
 
 import { arcMainnet } from "@/onchain/chains";
+import { OWN_CONTRACTS } from "@/lib/own-contracts";
 import type { GoogleWallet, SendFrom } from "@/lib/use-google-wallet";
 import {
   LARGE_SEND,
@@ -119,7 +120,7 @@ export function GoogleWithdraw({
   }, [feeKey, estimateAmount, target, estimateFee]);
   const fee = !sponsored && feeFor && feeFor.key === feeKey ? feeFor.fee : null;
 
-  const problem = checkSend({ to, amount, own: address, balance, fee });
+  const problem = checkSend({ to, amount, own: address, balance, fee, blocked: OWN_CONTRACTS });
   const showProblem = tried || (to.trim() !== "" && amount.trim() !== "");
 
   const onMax = () => {

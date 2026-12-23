@@ -8,6 +8,7 @@ import { parseAbiItem } from "viem";
 import { usePublicClient } from "wagmi";
 
 import { ARENA_ADDRESSES } from "./addresses";
+import { arenaNames } from "./arenaNames";
 import { NETWORK } from "./env";
 
 const LOOK_BACK_BLOCKS = 4_000n; // the public RPC refuses a range above about 5,000 blocks (about 50 minutes on Arc)
@@ -25,7 +26,10 @@ export interface LiveCall {
   time: number;
 }
 
-const CALL_PLACED = parseAbiItem("event CallPlaced(uint256 indexed marketId, uint256 indexed roundIndex, address indexed player, bool up, uint256 amount)");
+const CALL_PLACED = {
+  ...parseAbiItem("event CallPlaced(uint256 indexed marketId, uint256 indexed roundIndex, address indexed player, bool up, uint256 amount)"),
+  name: arenaNames(ARENA_ADDRESSES[NETWORK]).callEvent,
+};
 
 export function useLiveCalls(marketId: number | null): { calls: LiveCall[] | null; isLoading: boolean } {
   const client = usePublicClient();

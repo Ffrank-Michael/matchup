@@ -242,6 +242,9 @@ export default function HowItWorks() {
           in a round you can call UP or DOWN, not both.
         </li>
       </ul>
+      <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+        <span className="font-semibold text-foreground">If you sign in with Google:</span> Turn on 2-step verification in your Google account to protect your wallet.
+      </p>
       <ContractNote className="mt-3 text-[15px] leading-relaxed text-muted-foreground" />
 
       <p className="mt-6 text-[13px] text-muted-foreground">

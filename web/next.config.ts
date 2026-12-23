@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
+import { oldLinkRedirects } from "./lib/market-links";
+import { MARKETS } from "./lib/markets";
 import { securityHeaders } from "./lib/security-headers";
 
 // The WalletConnect (Reown) project id is public (it ends up in the page), and it is kept in the project's .env next to the
@@ -29,6 +31,10 @@ const nextConfig: NextConfig = {
   // Every page and API answer: no framing by other sites, and the full content policy in report-only mode (lib/security-headers.ts)
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") }];
+  },
+  // Old links keep working: /?tab=real-world and shared rounds like /?market=3&round=42 (lib/market-links.ts)
+  async redirects() {
+    return oldLinkRedirects(MARKETS);
   },
   turbopack: {
     // The web folder lives inside the contracts project, which has its own package-lock.json: pin the root here.

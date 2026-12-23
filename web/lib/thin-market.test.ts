@@ -20,7 +20,7 @@ test("the notice says it is a thin market and uses one trade (the last one for t
 });
 
 test("the call panel shows it next to the buttons of a SOL market", () => {
-  const src = fs.readFileSync(path.resolve(import.meta.dirname, "..", "components", "kairo", "your-call.tsx"), "utf8");
+  const src = fs.readFileSync(path.resolve(import.meta.dirname, "..", "components", "kairo", "round-call.tsx"), "utf8");
   assert.match(src, /\{usesThinMarket\(market\.key\) \? <ThinMarketNotice \/> : null\}/);
   assert.match(src, /\{THIN_MARKET_NOTE\}/);
 });

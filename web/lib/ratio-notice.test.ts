@@ -14,12 +14,12 @@ import {
 } from "./coin-vs-coin.ts";
 
 const read = (...p: string[]) => fs.readFileSync(path.resolve(import.meta.dirname, "..", ...p), "utf8");
-const panel = read("components", "kairo", "your-call.tsx");
+const panel = read("components", "kairo", "round-call.tsx");
 const howItWorks = read("app", "how-it-works", "page.tsx");
 const ETH_BTC = ratioPricesParagraph([["ETH", "BTC"]]);
 
 test("no page claims a price can be checked against Bitfinex", () => {
-  for (const [name, text] of [["your-call", panel], ["how-it-works", howItWorks], ["paragraph", ETH_BTC]] as const) {
+  for (const [name, text] of [["round-call", panel], ["how-it-works", howItWorks], ["paragraph", ETH_BTC]] as const) {
     const flat = text.replace(/\s+/g, " ");
     assert.doesNotMatch(flat, /can be checked against Bitfinex/, name);
     assert.doesNotMatch(flat, /(you|players) can check/i, name);

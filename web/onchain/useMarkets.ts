@@ -16,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { usePublicClient } from "wagmi";
 import { ARENA_ABI } from "./abi";
 import { ARENA_ADDRESSES } from "./addresses";
+import { arenaNames } from "./arenaNames";
 import { NETWORK } from "./env";
 
 const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as const;
@@ -74,12 +75,13 @@ export function useMarkets(): { markets: Market[] | null; isLoading: boolean; er
       if (n === 0) return [];
 
       const ids = Array.from({ length: n }, (_, i) => i);
+      const names = arenaNames(arenaAddress);
 
       // Step 2: batch all market reads in ONE multicall
       const calls = ids.flatMap((id) => [
         { address: arenaAddress, abi: ARENA_ABI, functionName: "markets" as const, args: [BigInt(id)] },
         { address: arenaAddress, abi: ARENA_ABI, functionName: "marketName" as const, args: [BigInt(id)] },
-        { address: arenaAddress, abi: ARENA_ABI, functionName: "nextCallableRound" as const, args: [BigInt(id)] },
+        { address: arenaAddress, abi: ARENA_ABI, functionName: names.nextRound, args: [BigInt(id)] },
       ]);
 
       const results = await client.multicall({

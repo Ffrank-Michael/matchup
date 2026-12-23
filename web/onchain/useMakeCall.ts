@@ -26,6 +26,7 @@ import { parseUnits } from "viem";
 
 import { ARENA_ABI, ERC20_ABI } from "./abi";
 import { ARENA_ADDRESSES } from "./addresses";
+import { arenaNames } from "./arenaNames";
 import { approvalToAsk } from "./approval";
 import { USDC_ADDRESS } from "./chains";
 import { NETWORK } from "./env";
@@ -167,10 +168,11 @@ export function useMakeCall(): UseMakeCallReturn {
 
         // Everything the checks need, read from the chain right now (the site's clock can be a second behind).
         const arena = { address: arenaAddress, abi: ARENA_ABI } as const;
+        const names = arenaNames(arenaAddress);
         const [market, nextRound, position, balance, allowance] = await client.multicall({
           contracts: [
             { ...arena, functionName: "markets", args: [BigInt(params.marketId)] },
-            { ...arena, functionName: "nextCallableRound", args: [BigInt(params.marketId)] },
+            { ...arena, functionName: names.nextRound, args: [BigInt(params.marketId)] },
             { ...arena, functionName: "positions", args: [BigInt(params.marketId), BigInt(params.round), address] },
             { address: USDC_ADDRESS, abi: ERC20_ABI, functionName: "balanceOf", args: [address] },
             { address: USDC_ADDRESS, abi: ERC20_ABI, functionName: "allowance", args: [address, arenaAddress] },
@@ -223,7 +225,7 @@ export function useMakeCall(): UseMakeCallReturn {
 
           // Catch a revert reason before Circle's window opens (a read: the Google wallet's address is enough).
           const googleArgs = [BigInt(params.marketId), BigInt(params.round), params.side === "UP", amountRaw] as const;
-          await client.simulateContract({ ...arena, functionName: "placeCall", args: googleArgs, account: address });
+          await client.simulateContract({ ...arena, functionName: names.placeCall, args: googleArgs, account: address });
 
           setStatus("call-wallet");
           const r = await google.contractCall(
@@ -253,10 +255,10 @@ export function useMakeCall(): UseMakeCallReturn {
 
         // Catch a revert reason before the wallet opens.
         const callArgs = [BigInt(params.marketId), BigInt(params.round), params.side === "UP", amountRaw] as const;
-        await client.simulateContract({ ...arena, functionName: "placeCall", args: callArgs, account: address });
+        await client.simulateContract({ ...arena, functionName: names.placeCall, args: callArgs, account: address });
 
         setStatus("call-wallet");
-        const hash = await writeContractAsync({ ...arena, functionName: "placeCall", args: callArgs });
+        const hash = await writeContractAsync({ ...arena, functionName: names.placeCall, args: callArgs });
         setTxHash(hash);
         setStatus("call-confirming");
         const receipt = await client.waitForTransactionReceipt({ hash });

@@ -69,12 +69,17 @@ export function isAddress(s: string): boolean {
   return ADDRESS.test(s.trim());
 }
 
+/** Our own contracts and USDC itself: money sent to them would be lost. */
+export const isBlocked = (to: string, blocked: readonly string[]) => blocked.some((b) => b.toLowerCase() === to.trim().toLowerCase());
+export const OWN_CONTRACT = "That is a Matchup or USDC contract, not a wallet. USDC sent there would be lost.";
+
 /** The first problem with the form, in plain words, or null when it can be sent. `fee` is Circle's estimate (null = unknown). */
-export function checkSend(f: { to: string; amount: string; own: string | null; balance: bigint | null; fee: bigint | null }): string | null {
+export function checkSend(f: { to: string; amount: string; own: string | null; balance: bigint | null; fee: bigint | null; blocked?: readonly string[] }): string | null {
   const to = f.to.trim();
   if (!to) return "Enter the address to send to.";
   if (!isAddress(to)) return "That is not a valid address. It starts with 0x and has 40 letters and numbers after it.";
   if (/^0x0{40}$/i.test(to)) return "That is the zero address. Nobody can use USDC sent there.";
+  if (f.blocked && isBlocked(to, f.blocked)) return OWN_CONTRACT;
   if (f.own && to.toLowerCase() === f.own.toLowerCase()) return "That is this wallet's own address. Enter a different one.";
   if (!f.amount.trim()) return "Enter an amount.";
   const amount = toUnits(f.amount);

@@ -138,7 +138,7 @@ const CONTRACT_MESSAGES: Record<string, string> = {
   CallsClosed:
     "Calls for this market have closed. Your call was not sent.",
   SharesBelowMinimum:
-    "The chance moved past your slippage limit, so your call was not sent. Check the new numbers and try again.",
+    "The odds moved too much before your call landed, so it was cancelled and you kept your money. Check the new numbers and try again.",
   OverWalletLimit:
     "That is more than one wallet may call in this market.",
   OneSidePerWallet:

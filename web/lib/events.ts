@@ -24,6 +24,8 @@ export type EventInfo = {
   resultTime: number;
   deadline: number;
   maxStake: bigint;
+  /** The market's b in the contract's formula (lib/event-odds.ts): how slowly the chance moves */
+  liquidity: bigint;
 };
 
 /** What the page knows about a market beyond its texts, read every few seconds. yes: the YES chance, 0 to 1. */
@@ -96,8 +98,9 @@ export function chances(yes: number): { yes: number; no: number } {
 // ---- the call panel ----
 
 export const MIN_CALL = 500_000n; // 0.50 USDC, fixed in the contract
-export const SLIPPAGES = [1, 2, 5] as const; // percent
-export const DEFAULT_SLIPPAGE = 2;
+/** A call is cancelled when it would get this many percent fewer shares than shown, because others called first. Always the same. */
+export const MOVE_LIMIT = 2;
+export const MOVED_TEXT = "If the odds move too much before your call lands, it is cancelled and you keep your money.";
 const FEE_BPS = 200n;
 
 /** The contract's fee: 2% of the profit, rounded up. */
@@ -105,7 +108,7 @@ export const feeOn = (stake: bigint, shares: bigint) => (shares <= stake ? 0n : 
 /** What a wallet gets if it is right: one USDC per share, minus the fee. */
 export const payoutFor = (stake: bigint, shares: bigint) => shares - feeOn(stake, shares);
 /** The fewest shares to accept: the call is refused below this. */
-export const minSharesFor = (shares: bigint, slippagePercent: number) => (shares * BigInt(10_000 - Math.round(slippagePercent * 100))) / 10_000n;
+export const minSharesFor = (shares: bigint, movePercent: number = MOVE_LIMIT) => (shares * BigInt(10_000 - Math.round(movePercent * 100))) / 10_000n;
 
 const two = (raw: bigint) => (Number(raw) / 1e6).toFixed(2);
 
@@ -127,10 +130,10 @@ export function readAmount(text: string, maxStake: bigint, already: bigint): { r
 export const localDate = (sec: number, timeZone?: string) =>
   new Date(sec * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone });
 
-/** The one short line under the call panel: who decides, and when. `when` is the result time in words. */
-export function whoDecides(e: Pick<EventInfo, "byFeed" | "question" | "source">, when: string): string {
-  if (e.byFeed) return usesTestPrices(e) ? `A test price decides, at ${when}.` : `The Chainlink price decides, at ${when}.`;
-  return `Matchup posts the result from ${sourceName(e.source)} after ${when}. Players then have 24 hours to challenge it.`;
+/** Who decides the result, in one or two short sentences. The time is shown once, at the top of the page, so it is not repeated here. */
+export function whoDecides(e: Pick<EventInfo, "byFeed" | "question" | "source">): string {
+  if (e.byFeed) return usesTestPrices(e) ? "A test price decides, filled in by Matchup by hand." : "The Chainlink price decides.";
+  return `Matchup posts the result from ${sourceName(e.source)}. Players then have 24 hours to challenge it.`;
 }
 
 /** "bls.gov" */

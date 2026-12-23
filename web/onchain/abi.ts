@@ -42,6 +42,13 @@ export const ARENA_ABI = [
     outputs: [{ type: "uint256" }],
     stateMutability: "view",
   },
+  // the same function under the name the October testnet arena knows (arenaNames.ts)
+  {
+    type: "function", name: "nextBettableRound",
+    inputs: [{ name: "marketId", type: "uint256" }],
+    outputs: [{ type: "uint256" }],
+    stateMutability: "view",
+  },
   {
     type: "function", name: "lockTime",
     inputs: [{ name: "marketId", type: "uint256" }, { name: "roundIndex", type: "uint256" }],
@@ -127,6 +134,18 @@ export const ARENA_ABI = [
     outputs: [],
     stateMutability: "nonpayable",
   },
+  // the same, under its old name (arenaNames.ts)
+  {
+    type: "function", name: "placeBet",
+    inputs: [
+      { name: "marketId",   type: "uint256" },
+      { name: "roundIndex", type: "uint256" },
+      { name: "up",         type: "bool" },
+      { name: "amount",     type: "uint256" },
+    ],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
   {
     type: "function", name: "claim",
     inputs: [{ name: "marketId", type: "uint256" }, { name: "roundIndex", type: "uint256" }],
@@ -195,6 +214,12 @@ export const ERC20_ABI = [
   {
     type: "function", name: "approve",
     inputs: [{ name: "spender", type: "address" }, { name: "amount", type: "uint256" }],
+    outputs: [{ type: "bool" }],
+    stateMutability: "nonpayable",
+  },
+  {
+    type: "function", name: "transfer",
+    inputs: [{ name: "to", type: "address" }, { name: "amount", type: "uint256" }],
     outputs: [{ type: "bool" }],
     stateMutability: "nonpayable",
   },

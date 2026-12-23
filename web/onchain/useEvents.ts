@@ -41,9 +41,10 @@ export function useEvents(): { events: EventRow[] | null; failed: boolean } {
         allowFailure: false,
         multicallAddress: MULTICALL3,
       });
-      return all.map(([t], id) => ({
+      return all.map(([t, s], id) => ({
         id, question: t.question, rules: t.rules, source: t.source, topic: TOPICS[t.topic], byFeed: t.settlement === 0,
         lockTime: t.lockTime, resultTime: t.resultTime, deadline: t.deadline, maxStake: t.maxStake,
+        liquidity: s.liquidity, // set once, when the market is created
       }));
     },
   });

@@ -16,6 +16,7 @@ import { usePublicClient } from "wagmi";
 import { MARKETS } from "@/lib/markets";
 
 import { ARENA_ADDRESSES } from "./addresses";
+import { arenaNames } from "./arenaNames";
 import { NETWORK } from "./env";
 import { chainPrice, feedDecimals } from "@/lib/markets";
 
@@ -24,7 +25,7 @@ const CHUNKS = 3;
 
 export const ROUND_SETTLED = toEventSelector("RoundSettled(uint256,uint256,uint8,uint80,uint80,int256,int256,uint8)");
 export const PRICE_RELAYED = toEventSelector("PriceRelayed(uint80,int256,int256,uint256)");
-export const CALL_PLACED = toEventSelector("CallPlaced(uint256,uint256,address,bool,uint256)");
+export const CALL_PLACED = toEventSelector(`${arenaNames(ARENA_ADDRESSES[NETWORK]).callEvent}(uint256,uint256,address,bool,uint256)`);
 export const CLAIMED = toEventSelector("Claimed(uint256,uint256,address,uint256)");
 
 export interface Settlement {

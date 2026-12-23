@@ -17,11 +17,8 @@ import { CallPill } from "./call-pill";
 import { CallSource, GuideRecent } from "./guide-calls";
 import { Tile } from "./tile";
 
-const NONE = (
-  <span className="text-[12px] font-normal text-muted-foreground">
-    No results yet
-  </span>
-);
+const NONE = <span className="text-[12px] font-normal text-muted-foreground">No results yet</span>;
+const LOADING = <span className="text-[12px] font-normal text-muted-foreground">Loading</span>;
 
 const DOT = {
   won: { colour: "oklch(0.8 0.16 155)", label: "won" },
@@ -46,6 +43,7 @@ export function AgentCard({
   on,
   onToggle,
   compact,
+  loading,
   pickWords = null,
 }: {
   agent: Agent;
@@ -53,10 +51,13 @@ export function AgentCard({
   on: boolean;
   onToggle: () => void;
   compact?: boolean;
+  /** The agents' calls are still being read */
+  loading?: boolean;
   /** The market's own names for the sides (Coin vs Coin: "ETH does better" / "BTC does better"); null keeps UP and DOWN */
   pickWords?: { UP: string; DOWN: string } | null;
 }) {
   const call = live?.call ?? null;
+  const none = loading ? LOADING : NONE;
   const last5 = live?.last5;
   const guideBased = !!live?.guideRecent || !!live?.guide;
   // a win rate from guide calls is shown once at least 3 calls have been scored: one or two calls say nothing
@@ -90,7 +91,7 @@ export function AgentCard({
 
       {/* the current call */}
       <div className={compact ? "mt-3" : "mt-4"}>
-        <CallPill call={call} skipped={live?.skipped} words={pickWords} />
+        <CallPill call={call} skipped={live?.skipped} loading={loading} words={pickWords} />
         <CallSource info={live} />
         <AgentReason agent={agent} info={live} />
       </div>
@@ -112,7 +113,7 @@ export function AgentCard({
                 ? `${Math.round((live?.winRate ?? 0) * 100)}%`
                 : <span className="text-[12px] font-normal text-muted-foreground">Building history</span>
               : live?.winRate === undefined
-                ? NONE
+                ? none
                 : `${Math.round(live.winRate * 100)}%`
           }
         />
@@ -120,14 +121,14 @@ export function AgentCard({
           label="Profit · last hour"
           value={
             live?.profit === undefined
-              ? NONE
+              ? none
               : `${live.profit >= 0 ? "+" : "-"}${formatUsd(Math.abs(live.profit))} USDC`
           }
         />}
         <div className={compact ? undefined : "col-span-2"}>
           <p className="text-[11px] text-muted-foreground">{guideBased ? "Last 5 calls on this market" : "Last 5 results"}</p>
           {guideBased ? (
-            live?.guideRecent ? <GuideRecent info={live} className="mt-1.5" /> : <p className="mt-1">{NONE}</p>
+            live?.guideRecent ? <GuideRecent info={live} className="mt-1.5" /> : <p className="mt-1">{none}</p>
           ) : last5 ? (
             <ul
               className="mt-1.5 flex gap-2"
@@ -150,7 +151,7 @@ export function AgentCard({
               ))}
             </ul>
           ) : (
-            <p className="mt-1">{NONE}</p>
+            <p className="mt-1">{none}</p>
           )}
         </div>
       </div>
@@ -183,12 +184,13 @@ export function AgentCard({
  * The four agents as full cards: a leaderboard (one column on a phone, two columns from tablet width up).
  * Each agent's current call, win rate, profit and last five results are read from the chain (its own wallet's calls and
  * the rounds' results); an agent with nothing finished in the last hour shows "No results yet". It will be ranked by profit once there are results; until then the order is fixed.
- * Picking an agent only remembers the choice; the Your call panel shows it as a chip.
+ * Picking an agent only remembers the choice; the call panel shows it as a chip.
  */
 export function AgentLeaderboard({
   backing,
   onBack,
   live = {},
+  loading,
   pickWords = null,
   index,
   className,
@@ -197,6 +199,8 @@ export function AgentLeaderboard({
   onBack: (key: AgentKey | null) => void;
   /** What the contract says about each agent; empty until it is live */
   live?: Partial<Record<AgentKey, AgentLive>>;
+  /** Their calls are still being read: say "Loading", not that there is no pick */
+  loading?: boolean;
   /** The selected market's names for the sides (Coin vs Coin: "ETH does better" / "BTC does better"); null keeps UP and DOWN */
   pickWords?: { UP: string; DOWN: string } | null;
   index: number;
@@ -204,7 +208,7 @@ export function AgentLeaderboard({
 }) {
   return (
     <Tile
-      title="Agent leaderboard"
+      title="The agents"
       index={index}
       className={className}
     >
@@ -214,6 +218,8 @@ export function AgentLeaderboard({
             <AgentCard
               agent={agent}
               live={live[agent.key]}
+              loading={loading}
+              compact
               on={backing === agent.key}
               onToggle={() => onBack(backing === agent.key ? null : agent.key)}
               pickWords={pickWords}

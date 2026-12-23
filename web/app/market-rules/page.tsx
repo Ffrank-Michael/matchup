@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { LegalPage, LegalSection, legalList, linkClass, strong } from "@/components/kairo/legal-page";
+import { MOVE_LIMIT, MOVED_TEXT } from "@/lib/events";
 import { arcTestnet } from "@/onchain/chains";
 import { NETWORK } from "@/onchain/env";
 import { EVENT_ADDRESSES } from "@/onchain/eventAddresses";
@@ -27,7 +28,7 @@ export default function MarketRules() {
         <ul className={legalList}>
           <li>From 0.50 to 2 USDC per wallet in each market, on one side only.</li>
           <li>You see what you pay and what you get if right before you confirm. Later calls by others do not change it.</li>
-          <li>The slippage limit stops your call if someone else moves the chance first.</li>
+          <li>{MOVED_TEXT} Too much means more than {MOVE_LIMIT}%.</li>
           <li>A call is final. You cannot sell it or take it back, and you can lose all of it.</li>
           <li>The fee is 2% of your profit, already taken off in &ldquo;You get if right&rdquo;. No fee if you are wrong or refunded.</li>
           <li>The starting chances are our own estimate, often taken from another market. They are not facts.</li>

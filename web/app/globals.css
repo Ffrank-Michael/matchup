@@ -154,6 +154,11 @@
   html {
     @apply font-sans;
   }
+  /* Dark scrollbars everywhere, also in the wallet window. Not done with "color-scheme", which would change the wallet apps' own windows. */
+  * {
+    scrollbar-color: oklch(0.42 0 0) transparent;
+    scrollbar-width: thin;
+  }
 }
 /* Agent avatars (components/kairo/agent-avatar.tsx): four robot heads, each visor acts out its agent's personality
    in a loop. The default (no animation) is a calm still pose, which is also what reduced-motion users get. */
@@ -392,6 +397,27 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .kairo-blink {
+    animation: none;
+  }
+}
+
+/* The moving strip on the home page (components/kairo/ticker.tsx): both copies slide left by one copy's width, then start again. It
+   stops for a finger, the mouse and the keyboard. */
+@keyframes kairo-ticker {
+  to {
+    transform: translateX(-100%);
+  }
+}
+.kairo-ticker-copy {
+  animation: kairo-ticker 50s linear infinite;
+}
+.kairo-ticker:hover .kairo-ticker-copy,
+.kairo-ticker:focus-within .kairo-ticker-copy,
+.kairo-ticker[data-touched] .kairo-ticker-copy {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kairo-ticker-copy {
     animation: none;
   }
 }

@@ -7,8 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { LIVE_PRICE_NOTE, LIVE_PRICE_SHORT, MONEY_AND_PRICES_NOTE, PERMISSION_NOTE, PERMISSION_USDC } from "./price-rule.ts";
 import {
-  AHEAD_TAG, BACK_HOME, COIN_VS_COIN_HEADING, COIN_VS_COIN_ROUNDS, doesBetter, formatChange, hourChange, lead, leadLine, localClock, pickWords,
-  ONE_HOUR_ROUND, OVER_LAST_HOUR, pickMarketLine, RATIO_TIE_LINE, ratioSidesLine, roundRunsLine, roundWindow, UP_OR_DOWN_HEADING,
+  AHEAD_TAG, BACK_HOME, COIN_VS_COIN_HEADING, doesBetter, formatChange, hourChange, lead, leadLine, localClock, pickWords,
+  OVER_LAST_HOUR, pickMarketLine, RATIO_TIE_LINE, ratioSidesLine, roundWindow, UP_OR_DOWN_HEADING,
 } from "./coin-vs-coin.ts";
 import {
   DETAILS, endedWords, leaderWords, RATIO_LEVEL_END, RATIO_LEVEL_NOW, ratioChartCaption, ratioDetailsLine, ratioLeadLine, ratioMoveLine,
@@ -21,7 +21,9 @@ import { CAPTION, CARD_TITLE, HEADING, SECTION_HEADING, SECTION_NOTE } from "./t
 const has = (src: string, text: string) => assert.ok(src.includes(text), `missing: ${text}`);
 const read = (...p: string[]) => fs.readFileSync(path.resolve(import.meta.dirname, "..", ...p), "utf8");
 const howItWorks = read("app", "how-it-works", "page.tsx");
-const home = read("components", "kairo", "kairo-home.tsx");
+const home = read("components", "kairo", "home-page.tsx");
+const frame = read("components", "kairo", "site-frame.tsx");
+const roundPage = read("components", "kairo", "round-page.tsx");
 
 test("money and prices: the contract holds the money, the fee is the only cut, the runner sends the prices, Chainlink check", () => {
   assert.match(MONEY_AND_PRICES_NOTE, /money sits in the contract, not with Matchup/);
@@ -43,8 +45,8 @@ test("How it works and the home page use the new wording, and the old lines are 
   assert.match(howItWorks, /\{LIVE_PRICE_NOTE\}/);
   assert.doesNotMatch(howItWorks, /can only take its 2% fee/);
   assert.doesNotMatch(howItWorks, /Prices are the last live trade/);
-  assert.match(home, /\{LIVE_PRICE_SHORT\}/);
-  assert.doesNotMatch(home, /Prices: last trade on/);
+  assert.match(frame, /\{LIVE_PRICE_SHORT\}/);
+  assert.doesNotMatch(frame, /Prices: last trade on/);
 });
 
 test("no em dashes in the new wording", () => {
@@ -64,26 +66,25 @@ test("the one-time permission: the agreed wording, from one shared file, on How 
   const makeCall = read("onchain", "useMakeCall.ts");
   assert.match(makeCall, /export const APPROVAL_NOTICE = PERMISSION_NOTE;/);
   assert.match(makeCall, /export const DEFAULT_APPROVAL_USDC = PERMISSION_USDC;/);
-  assert.match(read("components", "kairo", "your-call.tsx"), /\{APPROVAL_NOTICE\}/);
+  assert.match(read("components", "kairo", "round-call.tsx"), /\{APPROVAL_NOTICE\}/);
 });
 
-// The home page has two sections, "Up or Down" and "Coin vs Coin", with the same heading style. A Coin vs Coin market is a
-// head-to-head card (the two coins' last-hour changes, no ratio), and the call panel names the coin that does better.
+// The home page is one list of markets of every type. A Coin vs Coin page shows a head-to-head (the two coins' last-hour changes, no
+// ratio), and the call panel names the two coins.
 // All the words come from lib/coin-vs-coin.ts, the text styles from lib/text-styles.ts.
-const section = read("components", "kairo", "market-section.tsx");
-const card = read("components", "kairo", "market-card.tsx");
-const matchup = read("components", "kairo", "matchup-card.tsx");
-const panel = read("components", "kairo", "your-call.tsx");
+const section = read("components", "kairo", "section.tsx");
+const matchup = read("components", "kairo", "face-off.tsx");
+const panel = read("components", "kairo", "round-call.tsx");
+const shared = read("components", "kairo", "call-panel.tsx");
 const legal = read("components", "kairo", "legal-page.tsx");
 
-test("home page: two sections, Up or Down and Coin vs Coin (with 1 hour rounds), in one big section heading style", () => {
+test("home page: the strip, Markets, Closing soon, the agents and Your calls, in this order, in one heading style", () => {
+  const order = ["<Ticker ", "<Tiles ", "<ClosingSoon ", "<AgentPicks ", "<YourCalls "].map((t) => home.indexOf(t));
+  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), String(order));
+  for (const h of ["Markets", "Closing soon", "What the agents are calling"]) has(home, `heading="${h}"`);
   assert.equal(UP_OR_DOWN_HEADING, "Up or Down");
   assert.equal(COIN_VS_COIN_HEADING, "Coin vs Coin");
-  assert.equal(COIN_VS_COIN_ROUNDS, "1 hour rounds");
-  has(home, 'heading={UP_OR_DOWN_HEADING}');
-  has(home, 'heading={COIN_VS_COIN_HEADING} note={COIN_VS_COIN_ROUNDS}');
   has(section, "className={SECTION_HEADING}");
-  has(section, "className={SECTION_NOTE}");
   // about 22 px on a phone and 26 px on a laptop, medium weight; the note smaller and lighter
   has(SECTION_HEADING, "text-[22px]");
   has(SECTION_HEADING, "lg:text-[26px]");
@@ -91,23 +92,21 @@ test("home page: two sections, Up or Down and Coin vs Coin (with 1 hour rounds),
   has(SECTION_NOTE, "font-normal");
   has(SECTION_NOTE, "text-muted-foreground");
   has(read("components", "kairo", "tile.tsx"), "cn(HEADING"); // Your call, Live calls, Your calls, leaderboard
-  has(read("components", "kairo", "agent-strip.tsx"), "cn(HEADING"); // Who's calling?
   for (const s of [SECTION_HEADING, SECTION_NOTE, HEADING, CARD_TITLE, CAPTION]) assert.doesNotMatch(s, /(^| )(lg:)?p[xl]-/); // no side padding
 });
 
 test("the logo shows its focus ring for the keyboard only, and there is space under the header", () => {
-  has(home, "outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2");
-  assert.doesNotMatch(home, /aria-label="Matchup, home"[\s\S]{0,80}className="[^"]*(^|\s)(focus:|ring-2)/);
-  has(home, "mb-7 flex flex-nowrap items-center justify-between gap-3 lg:mb-9");
+  has(frame, "outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2");
+  assert.doesNotMatch(frame, /aria-label="Matchup, home"[\s\S]{0,80}className="[^"]*(^|\s)(focus:|ring-2)/);
+  has(frame, "mb-5 flex flex-nowrap items-center justify-between gap-3 lg:mb-7");
 });
 
 test("the old names and lines are gone from the site", () => {
-  const files = [home, section, card, matchup, panel, howItWorks, legal, read("lib", "coin-vs-coin.ts")];
+  const files = [home, section, matchup, panel, howItWorks, legal, read("lib", "coin-vs-coin.ts")];
   for (const src of files) {
     for (const old of ["Price markets", "Pick BTC, ETH or SOL", "Tap a market, then make your call", "Back to markets", "Rises when", "1 BTC ="]) {
       assert.ok(!src.includes(old), `still says: ${old}`);
     }
-    assert.doesNotMatch(src, />\s*Markets\s*</); // no "Markets" heading
   }
   assert.ok(!home.includes("MarketsSection") && !home.includes("MarketGroup"));
   has(howItWorks, "{BACK_HOME}");
@@ -126,14 +125,7 @@ test("How it works names the two sections and the Coin vs Coin buttons", () => {
   has(howItWorks, "{doesBetter(LIVE_MATCHUPS[0].a)}");
 });
 
-test("price cards are back to name, price, line and 'last hour'", () => {
-  has(card, "className={CARD_TITLE}");
-  has(card, '"last hour"');
-  has(card, "<Sparkline ");
-  has(card, 'data-testid="hot-flame"');
-});
-
-test("face-off card: two panels with the last-hour change, a vs circle, an Ahead tag, one line; no title, bar, ratio or badge", () => {
+test("face-off: two panels with the last-hour change, a vs circle, an Ahead tag, one line; no bar and no ratio", () => {
   assert.equal(hourChange([[0, 100], [1, 101]]), 1.0000000000000009);
   assert.equal(hourChange([[0, 100]]), null);
   assert.equal(hourChange(null), null);
@@ -147,36 +139,52 @@ test("face-off card: two panels with the last-hour change, a vs circle, an Ahead
   assert.deepEqual(lead("ETH", "BTC", -0.5, 0.1), { leader: "BTC", gap: "0.60%" });
   assert.equal(AHEAD_TAG, "Ahead");
   assert.equal(OVER_LAST_HOUR, "over the last hour");
-  has(home, "pointsA={pointsOf(p.a)}"); // the same last-hour data as the cards' lines
-  has(home, "pointsB={pointsOf(p.b)}");
+  has(roundPage, "pointsA={site.pointsOf(pair.a)}"); // the same last-hour data as the lists
+  has(roundPage, "pointsB={site.pointsOf(pair.b)}");
   has(matchup, "{AHEAD_TAG}");
   has(matchup, "leads by <span className=\"font-semibold text-up\">{gap}</span> {OVER_LAST_HOUR}"); // the gap in lime
   has(matchup, "`Level ${OVER_LAST_HOUR}`");
   has(matchup, '"border-up bg-up/10"'); // the leader's panel: lime outline and faint tint
-  has(matchup, 'behind && "opacity-50"'); // the other one dimmed
+  has(matchup, 'behind && "opacity-60"'); // the other one dimmed
   has(matchup, "text-foreground tabular-nums"); // the numbers stay white
   assert.ok(!/text-(up|down)\b[^"]*tabular/.test(matchup), "numbers never green or red");
-  has(matchup, ">\n              vs\n");
+  has(matchup, ">\n          vs\n");
   has(matchup, '"unavailable"');
   assert.ok(!matchup.includes("lead-bar"), "no bar");
-  assert.ok(!matchup.includes("{market.label}"), "no ETH vs BTC title inside the card");
   assert.ok(!/>\s*last hour\s*</.test(matchup), "'last hour' only in the line under the panels");
-  has(matchup, 'data-testid="hot-flame"'); // the flame stays
-  has(matchup, "shadow-[0_0_28px_-6px_var(--color-up)]"); // the selected glow, as on the coin cards
   assert.ok(!/coin vs coin/i.test(matchup.replace(/^\s*(\/\/|\/?\*).*$/gm, "")), "no COIN VS COIN badge on the card");
   assert.ok(!matchup.includes("formatRatio") && !matchup.includes("formatPrice"), "no ratio number on the card");
-  assert.ok(!panel.includes("ratio-call-badge"), "no badge on the call panel either");
 });
 
-test("call panel: 1 hour round pill, 'ETH does better' / 'BTC does better', what each side means and the tie rule", () => {
-  assert.equal(ONE_HOUR_ROUND, "1 hour round");
+test("Coin vs Coin: the panel names the two coins, and the page says what each side means and the tie rule", () => {
   assert.equal(doesBetter("ETH"), "ETH does better");
   assert.equal(ratioSidesLine("ETH", "BTC"), "ETH does better: ETH gains more, or loses less, than BTC. BTC does better: the other way round.");
   assert.equal(RATIO_TIE_LINE, "If they end equal, everyone is refunded.");
-  has(panel, "{ONE_HOUR_ROUND}");
-  has(panel, 'doesBetter(ratio[s === "UP" ? 0 : 1])');
-  has(panel, "ratioSidesLine(ratio[0], ratio[1])} {RATIO_TIE_LINE}");
-  assert.ok(!panel.includes("line={"), "no sentence under Your call");
+  has(panel, 'const [a, b] = market.pair.split("/");');
+  has(panel, "return { UP: a, DOWN: b };");
+  has(roundPage, "[ratioSidesLine(pair.a, pair.b), RATIO_TIE_LINE,");
+});
+
+test("one call panel for every type: sides, amount, what you pay, what you get if right, one button, in this order", () => {
+  const at = ['aria-label="Your side"', "Amount (USDC)", "What you pay", "{getLabel}", 'data-testid="call-button"', 'data-testid="how-it-pays"'].map((t) => shared.indexOf(t));
+  assert.ok(at.every((x, i) => x > 0 && (i === 0 || x > at[i - 1])), String(at));
+  has(shared, 'getLabel = "What you get if right"');
+  for (const f of ["round-call.tsx", "event-call.tsx", "preview-call.tsx"]) has(read("components", "kairo", f), 'from "./call-panel"');
+  // it only draws: no wallet, no contract
+  assert.doesNotMatch(shared, /onchain|wagmi|useMakeCall/);
+  // each type keeps its own money rule, in one line
+  has(panel, 'howItPays="Winners share the other side\'s money, minus a 2% fee. Nobody on the other side: money back."');
+  has(read("components", "kairo", "event-call.tsx"), 'howItPays="Each right share pays $1, minus 2% of your profit. Matchup\'s own vault takes the other side."');
+});
+
+test("agents: Loading while they load, then No pick yet; an empty round shows the agents' picks and Be the first to call", () => {
+  const pill = read("components", "kairo", "call-pill.tsx");
+  has(pill, '{loading ? "Loading" : skipped ? "No call this round" : "No pick yet"}');
+  const live = read("components", "kairo", "live-calls.tsx");
+  has(live, "Be the first to call");
+  has(live, "The agents' picks");
+  const dir = path.resolve(import.meta.dirname, "..", "components", "kairo");
+  for (const f of fs.readdirSync(dir)) assert.doesNotMatch(fs.readFileSync(path.join(dir, f), "utf8"), /hasn.t called yet/i, f);
 });
 
 test("agents' picks use the market's side names: 'ETH does better' / 'BTC does better' on Coin vs Coin, UP / DOWN elsewhere", () => {
@@ -185,30 +193,27 @@ test("agents' picks use the market's side names: 'ETH does better' / 'BTC does b
   const pill = read("components", "kairo", "call-pill.tsx");
   has(pill, "{words[call]}");
   has(pill, '{call === "UP" ? "▲" : "▼"}'); // price markets keep the arrow and UP / DOWN
-  has(read("components", "kairo", "agent-strip.tsx"), "words={pickWords}");
   has(read("components", "kairo", "agent-leaderboard.tsx"), "words={pickWords}");
-  has(home, "const sideWords = pickWords(market);");
-  assert.equal((home.match(/pickWords=\{sideWords\}/g) ?? []).length, 2); // the strip and the leaderboard
+  has(roundPage, "pickWords={pickWords(market)}");
 });
 
-test("call panel: when the round being called runs, in local time, from the contract's next round, after hydration only", () => {
-  assert.equal(roundRunsLine("4:01 PM", "5:01 PM"), "Round runs 4:01 PM to 5:01 PM, result right after");
+test("one time only: when the result comes, in local time, from the contract's next round, after hydration only", () => {
   // BTC/USD 5m: lock offset 0, 300 s rounds; round 5 starts at 1500 and ends at 1800
   assert.deepEqual(roundWindow({ lockOffset: 0, roundSeconds: 300 }, 5), { start: 1500, end: 1800 });
   // ETH/BTC 1h: offset 50 s, 3600 s rounds
   assert.deepEqual(roundWindow({ lockOffset: 50, roundSeconds: 3600 }, 498902), { start: 1796047250, end: 1796050850 });
   // the same rule as the Live calls list: lock = round * roundSeconds + lockOffset
   has(read("components", "kairo", "live-calls.tsx"), "const lock = roundIndex * market.roundSeconds + market.lockOffset;");
-  has(panel, "hydrated && chain ? roundWindow(market, chain.nextRound) : null");
-  has(panel, "roundRunsLine(localClock(roundTimes.start), localClock(roundTimes.end))");
+  has(roundPage, "{now !== null && openRound !== null ? <span>Result at {localClock(roundWindow(market, openRound).end)}</span> : null}");
+  assert.doesNotMatch(panel, /localClock|toLocale/); // the call panel repeats no time
   assert.match(localClock(0), /\d/);
 });
 
 test("no em dashes in the section and Coin vs Coin wording", () => {
   for (const s of [
-    UP_OR_DOWN_HEADING, COIN_VS_COIN_HEADING, COIN_VS_COIN_ROUNDS, ONE_HOUR_ROUND, BACK_HOME, RATIO_TIE_LINE,
+    UP_OR_DOWN_HEADING, COIN_VS_COIN_HEADING, BACK_HOME, RATIO_TIE_LINE,
     doesBetter("ETH"), ratioSidesLine("ETH", "BTC"), leadLine("ETH", "BTC", 0.42, 0.18), pickMarketLine(["ETH vs BTC"]),
-    AHEAD_TAG, OVER_LAST_HOUR, roundRunsLine("4:01 PM", "5:01 PM"),
+    AHEAD_TAG, OVER_LAST_HOUR,
   ]) assert.doesNotMatch(s, /—/);
 });
 
@@ -219,8 +224,7 @@ test("SOL vs HYPE: listed with HYPE as a leg-only coin, hidden until the deploym
   has(markets, 'export const LEG_COINS = [{ key: "HYPE", pair: "HYPE/USD" }] as const;');
   // the row shows LIVE_MATCHUPS only: the pairs with a market in the deployment file
   has(markets, "export const LIVE_MATCHUPS = MATCHUPS.filter((p) => MARKETS.some((m) => m.key === p.key));");
-  has(home, '{tab === "coin-vs-coin" && LIVE_MATCHUPS.length ? (');
-  has(home, "LIVE_MATCHUPS.map((p, i) => {");
+  has(read("components", "kairo", "type-page.tsx"), "{LIVE_MATCHUPS.map((p) => (");
   // live on mainnet (market 13), not on testnet: the card shows on the mainnet site only
   for (const [f, live] of [["arc-mainnet.json", true], ["arc-testnet.json", false]] as const) {
     const dep = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "..", "..", "deployments", f), "utf8"));
@@ -251,8 +255,6 @@ test("SOL vs HYPE price note: one short line and the How prices work link on the
   has(panel, "{HOW_PRICES_WORK}");
   assert.equal(HOW_PRICES_WORK, "How prices work");
   assert.equal(RATIO_PRICES_ANCHOR, "coin-vs-coin-prices");
-  // the footer line is unchanged
-  has(panel.replace(/\s+/g, " "), `2% fee on the matched money · Money back if no one is on the other side ·{" "} <Link href="/how-it-works" className="font-semibold underline underline-offset-2"> How it works →`);
   // the long sentence is gone from every panel and component, and from the shared words
   const long = /disagree or too few have enough trades|the round is refunded\./;
   const dir = path.resolve(import.meta.dirname, "..", "components", "kairo");
@@ -377,60 +379,14 @@ test("no text says Matchup itself takes the money or has access to it", () => {
   assert.match(wallet, /Remove the Matchup contract&apos;s permission to use my USDC/);
 });
 
-test("Coin vs Coin: SOL vs HYPE shows as a Coming soon card that cannot be used, and only until its market is live", async () => {
-  const { COMING_SOON, comingSoonLabel, comingSoonPairs } = await import("./coin-vs-coin.ts");
-  const { comingSoonCards } = await import("./coming-soon-card.ts");
-  const { MatchupRow } = await import("./matchup-row.ts");
-  const { createElement } = await import("react");
-  const { renderToStaticMarkup } = await import("react-dom/server");
+test("Coin vs Coin: a pair without a market is only named as Coming soon, with nothing to open or to call", async () => {
+  const { COMING_SOON, comingSoonPairs } = await import("./coin-vs-coin.ts");
   assert.equal(COMING_SOON, "Coming soon");
-  assert.equal(comingSoonLabel("SOL", "HYPE"), "SOL vs HYPE, coming soon");
-  for (const t of [COMING_SOON, comingSoonLabel("SOL", "HYPE")]) assert.doesNotMatch(t, /—|\d/, t);
-
-  // the Coin vs Coin row as the home page builds it: the live cards, then a Coming soon card for each pair without a market
-  const row = (liveKeys: string[]) => {
-    const soon = comingSoonPairs(liveKeys);
-    const live = liveKeys.map((k) => createElement("div", { key: k, "data-live": k }, k));
-    return renderToStaticMarkup(createElement(MatchupRow, { pairs: liveKeys.length + soon.length }, [...live, ...comingSoonCards(soon, 3)]));
-  };
-  // no SOL vs HYPE market: ETH vs BTC and the Coming soon card share the row (two halves on a laptop, stacked on a phone)
-  const before = row(["ETHBTC"]);
-  assert.equal(before.match(/data-testid="coming-soon-card"/g)?.length, 1);
-  assert.match(before, /data-columns="2"/);
-  assert.match(before, /class="grid grid-cols-1 /);
-  // a real SOL vs HYPE market: the live card only, never both
-  const after = row(["ETHBTC", "SOLHYPE"]);
-  assert.doesNotMatch(after, /coming-soon/);
-  assert.equal(after.match(/data-live="SOLHYPE"/g)?.length, 1);
-
-  // the card: SOL and HYPE, the label, nothing to click, no hover, no numbers, no chain data
-  const card = renderToStaticMarkup(createElement("div", null, comingSoonCards(comingSoonPairs([]), 0)));
-  for (const t of ['data-testid="soon-panel-SOL"', 'data-testid="soon-panel-HYPE"', ">Coming soon<", 'aria-label="SOL vs HYPE, coming soon"']) has(card, t);
-  assert.doesNotMatch(card, /<button|<a |href=|onclick|hover:|tabindex/i);
-  const text = card.replace(/<[^>]+>/g, " ");
-  assert.doesNotMatch(text, /\d|\$|—/, text);
-  // each panel is the live panel's layout: the coin name once, small (the card title style), then a faded "--.--%" where the
-  // percentage sits, in the same font and size as the real one (components/kairo/matchup-card.tsx)
-  const { SOON_PLACEHOLDER } = await import("./coin-vs-coin.ts");
-  const { CARD_TITLE } = await import("./text-styles.ts");
-  assert.equal(SOON_PLACEHOLDER, "--.--%");
-  assert.equal(text.match(/\bSOL\b/g)?.length, 1, text);
-  assert.equal(text.match(/\bHYPE\b/g)?.length, 1, text);
-  assert.equal(text.match(/--\.--%/g)?.length, 2, text);
-  has(card, `<span class="${CARD_TITLE}">SOL</span>`);
-  const live = read("components", "kairo", "matchup-card.tsx");
-  const numberLine = "mt-2 block truncate font-mono text-[22px] font-semibold leading-none tracking-[-0.04em]";
-  const sizes = "tabular-nums @[360px]:mt-3 @[360px]:text-[30px] @[720px]:text-[36px]";
-  const padding = "px-2.5 py-2.5 transition-[opacity,border-color,background-color] duration-300 @[360px]:px-4 @[360px]:py-3.5";
-  for (const t of [numberLine, sizes, "flex min-w-0 items-center gap-1.5"]) { has(live, t); has(card, t); }
-  has(live, padding); // the live panel's padding ...
-  has(card, "rounded-xl border border-border bg-muted/20 px-2.5 py-2.5 @[360px]:px-4 @[360px]:py-3.5"); // ... and the same here
-  // it imports only React, the words and the text styles: nothing that reads the chain, prices or the clock
-  const imports = read("lib", "coming-soon-card.ts").match(/^import .+$/gm) ?? [];
-  assert.deepEqual(imports.map((l) => /from "([^"]+)"/.exec(l)?.[1]), ["react", "./coin-vs-coin.ts", "./text-styles.ts"]);
-  assert.doesNotMatch(read("lib", "coming-soon-card.ts"), /Date\.now|useState|useEffect/);
-  // the home page puts them after the live cards and counts them in the row
-  has(home, "comingSoonPairs(LIVE_MATCHUPS.map((p) => p.key))");
-  has(home, "<MatchupRow pairs={LIVE_MATCHUPS.length + SOON_MATCHUPS.length}>");
-  has(home, "{comingSoonCards(SOON_MATCHUPS, COINS.length + LIVE_MATCHUPS.length)}");
+  assert.deepEqual(comingSoonPairs(["ETHBTC"]).map((p) => p.key), ["SOLHYPE"]);
+  assert.deepEqual(comingSoonPairs(["ETHBTC", "SOLHYPE"]), []); // once its market is live, only the real one shows
+  const page = read("components", "kairo", "type-page.tsx");
+  const from = page.indexOf('data-testid="coming-soon"');
+  const soon = page.slice(from, page.indexOf("</li>", from));
+  has(soon, "{COMING_SOON}");
+  assert.doesNotMatch(soon, /<Link|<button|href|onClick|\$|%/);
 });
