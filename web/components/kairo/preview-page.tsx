@@ -4,12 +4,12 @@ import Link from "next/link";
 
 import { shortDay } from "@/lib/event-title";
 import { localDate } from "@/lib/events";
-import { typeHref } from "@/lib/market-links";
+import { tabHref } from "@/lib/market-links";
 import { formatUsd } from "@/lib/markets";
 import { usePreviews } from "@/lib/use-previews";
 
 import { MarketLayout } from "./market-layout";
-import { ListNote } from "./market-row";
+import { ListNote } from "./list";
 import { Picture } from "./picture";
 import { PreviewCall } from "./preview-call";
 import { RulesTile } from "./rules-tile";
@@ -24,7 +24,7 @@ export function PreviewPage({ previewKey }: { previewKey: string }) {
     return (
       <main>
         <ListNote>
-          This preview is over. <Link href={typeHref("real-world")} className="font-semibold text-foreground underline underline-offset-2">See what is coming next</Link>
+          This preview is over. <Link href={tabHref("real-world")} className="font-semibold text-foreground underline underline-offset-2">See what is coming next</Link>
         </ListNote>
       </main>
     );

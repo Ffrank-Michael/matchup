@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import * as React from "react";
 
-import { marketHref } from "@/lib/market-links";
-import { COINS, MARKETS, type MarketKey } from "@/lib/markets";
+import { marketHref, tabFromSearch } from "@/lib/market-links";
+import { COINS, MARKETS, type Market, type MarketKey } from "@/lib/markets";
 import { hourPoints, lastPrice, usePriceFeed, type FeedState, type Point } from "@/lib/price-feed";
 import { useNowSeconds } from "@/lib/use-now";
 import {
@@ -18,7 +18,7 @@ import { RoundCardProvider } from "./round-card";
 import { WatchSheet, type Watch } from "./watch-sheet";
 
 /**
- * Everything the market pages share, read once and kept while the visitor moves between them: prices (Bitfinex), rounds, events and
+ * Everything the home page and the market pages share, read once and kept while the visitor moves between them: prices (Bitfinex), rounds, events and
  * this wallet's calls (the contracts). null always means "not read yet".
  */
 type SiteData = {
@@ -39,6 +39,8 @@ type SiteData = {
   eventsFailed: boolean;
   eventPositions: EventPosition[] | null;
   me: `0x${string}` | undefined;
+  /** "Call the next round" in that sheet: the market the call panel should show. n goes up every time. */
+  next: { market: Market; n: number } | null;
   /** Opens the sheet that follows one round */
   openWatch: (marketId: number, roundIndex: number) => void;
 };
@@ -75,9 +77,19 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
   const openWatch = React.useCallback((marketId: number, roundIndex: number) => setWatch({ marketId, roundIndex }), []);
   const closeWatch = React.useCallback(() => setWatch(null), []);
 
+  // the call panel for the next round of a market: here when this tab has it, else on the tab that does
+  const [next, setNext] = React.useState<SiteData["next"]>(null);
+  const callNext = (market: Market) => {
+    const home = tabFromSearch(marketHref(market), MARKETS);
+    const tab = window.location.pathname === "/" ? tabFromSearch(window.location.search, MARKETS) : null;
+    if (tab !== "up-or-down" && tab !== home) return router.push(marketHref(market));
+    setNext((was) => ({ market, n: (was?.n ?? 0) + 1 }));
+    document.getElementById("your-call")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   const chainOf = (id: number) => markets?.find((c) => c.id === id) ?? null;
   const value: SiteData = {
-    now, nowMs, feed, me, events, eventsFailed, eventPositions, roundsByMarket, myRounds, positions, openWatch, chainOf,
+    now, nowMs, feed, me, events, eventsFailed, eventPositions, roundsByMarket, myRounds, positions, next, openWatch, chainOf,
     feedFailed: feed.status === "reconnecting" && COINS.every((c) => feed.candles[c.key] === null),
     priceOf: (key) => lastPrice(feed.candles[key]),
     pointsOf: (key) => (nowMs === null ? null : hourPoints(feed.candles[key], nowMs)),
@@ -99,7 +111,7 @@ export function SiteDataProvider({ children }: { children: React.ReactNode }) {
           candlesFor={(m) => feed.candles[m.key]}
           nowSec={now}
           me={me}
-          onNext={(m) => router.push(marketHref(MARKETS.find((x) => x.id === m.id) ?? m))}
+          onNext={callNext}
         />
         <LivePill positions={positions} roundsByMarket={roundsByMarket} nowSec={now} hidden={watch !== null} onWatch={openWatch} />
       </RoundCardProvider>

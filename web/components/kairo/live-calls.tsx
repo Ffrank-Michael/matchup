@@ -10,7 +10,6 @@ import type { Market } from "@/lib/markets";
 import { whoIs, whoName } from "@/lib/players";
 import { noteOf, useAgentNotes } from "@/lib/use-agent-notes";
 import { refundReasonText } from "@/lib/refund-reason";
-import { marketSlug } from "@/lib/market-links";
 import { shareUrl } from "@/lib/share-link";
 import { usdc, useLiveCalls, useSettlements, settlementKey } from "@/onchain";
 
@@ -78,14 +77,14 @@ export function LiveCalls({
 
   return (
     <Tile
-      title="Rounds and past results"
+      title={`Live calls · ${market.kind === "ratio" ? `${market.label} ${market.name.split(" ")[1] ?? ""}`.trim() : market.name}`}
       index={index}
       className={className}
     >
       {calls === null ? (
         <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-border p-6">
           <span className="font-mono text-[12px] text-muted-foreground">
-            {isLoading || nextRound === null ? "Loading" : "Could not load calls. Trying again."}
+            {isLoading ? "loading…" : "Could not load calls. Trying again."}
           </span>
         </div>
       ) : (
@@ -126,7 +125,7 @@ export function LiveCalls({
                       <ShareButton
                         testId="share-round"
                         label={`Share this ${market.kind === "ratio" ? market.label : market.key} round`}
-                        makeUrl={() => shareUrl(window.location.origin, marketSlug(market), roundIndex)}
+                        makeUrl={() => shareUrl(window.location.origin, market.id, roundIndex)}
                       />
                     ) : null}
                   </div>

@@ -117,7 +117,6 @@ export function YourCalls({
 
   return (
     <Tile
-      id="your-calls"
       title="Your calls"
       index={index}
       className={className}
@@ -139,16 +138,16 @@ export function YourCalls({
         </p>
       ) : events && !rows.length ? null : positions === null ? (
         <p className="rounded-xl border border-dashed border-border px-4 py-2.5 font-mono text-[12px] text-muted-foreground">
-          Loading
+          loading…
         </p>
       ) : rows.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border px-4 py-2.5 text-[13px] text-muted-foreground">
           No calls yet.{" "}
           <a
-            href="#closing-soon"
+            href="#your-call"
             className="font-semibold text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Pick a market to make your first one
+            Make your first call →
           </a>
         </p>
       ) : (

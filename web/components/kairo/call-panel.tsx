@@ -6,19 +6,16 @@ import { cn } from "@/lib/utils";
 
 import { INK, Tile } from "./tile";
 
-// The one call panel of the site. Every type of market uses it, so they all look and work the same: sides, amount, what you pay, what
-// you get if right, one button, one short line on how it pays. Only the names of the sides change (UP and DOWN, ETH and BTC, YES and NO).
-// It only draws: it knows no wallet, no contract and no network. Who uses it: round-call.tsx (Up or Down, Coin vs Coin), event-call.tsx
-// (Real World, Local) and preview-call.tsx ("Opening soon", everything switched off).
+// The green call panel of the Real World and Local markets: sides, amount, what you pay, what you get if right, one button, one short
+// line on how it pays. It only draws: it knows no wallet, no contract and no network. Who uses it: event-call.tsx, and
+// preview-call.tsx ("Opening soon", everything switched off). The coin rounds have their own, your-call.tsx.
 
 export type PanelSide<K extends string> = {
   key: K;
-  /** "UP", "ETH", "YES" */
+  /** "YES" */
   name: string;
-  /** The small line under the name: "Higher than start price", "42% · $1 pays $2.12" */
+  /** The small line under the name: "42% · $1 pays $2.12" */
   line: string;
-  /** "▲" / "▼" for a price going up or down */
-  arrow?: string;
 };
 
 const soft = (percent: number) => `color-mix(in oklch, black ${percent}%, transparent)`;
@@ -50,9 +47,7 @@ export function CallPanel<K extends string>({
   onCall,
   off = false,
   howItPays,
-  before,
   after,
-  notes,
   index = 1,
   className,
 }: {
@@ -80,20 +75,14 @@ export function CallPanel<K extends string>({
   off?: boolean;
   /** One short line: this type of market's own money rule */
   howItPays: React.ReactNode;
-  /** Above the sides: a shared round, the agent being backed */
-  before?: React.ReactNode;
   /** Right under the button: what happened to the call */
   after?: React.ReactNode;
-  /** At the very bottom: notes only some markets have */
-  notes?: React.ReactNode;
   index?: number;
   className?: string;
 }) {
   const inputId = React.useId();
   return (
     <Tile id="your-call" title="Your call" accent index={index} className={cn("scroll-mt-4", className)}>
-      {before ? <div className="mb-4 flex flex-col items-start gap-2">{before}</div> : null}
-
       <div role="group" aria-label="Your side" className="grid grid-cols-2 gap-3">
         {sides.map((s, i) => {
           const on = side === s.key;
@@ -109,7 +98,6 @@ export function CallPanel<K extends string>({
               style={on ? chosen(i === 0 ? "var(--color-up)" : "var(--color-down)") : open}
             >
               <span className="flex items-center gap-1.5 text-[26px] font-bold leading-none tracking-[-0.02em]">
-                {s.arrow ? <span aria-hidden className="text-[16px]">{s.arrow}</span> : null}
                 {s.name}
               </span>
               <span className="text-[12px] font-semibold leading-tight tabular-nums">{s.line}</span>
@@ -188,16 +176,6 @@ export function CallPanel<K extends string>({
       <p data-testid="how-it-pays" className="mt-3 text-center text-[12px] font-medium leading-snug">
         {howItPays}
       </p>
-      {notes}
     </Tile>
-  );
-}
-
-/** A soft box on the green panel, for a note above or under the sides. */
-export function PanelNote({ children, testId, role }: { children: React.ReactNode; testId?: string; role?: string }) {
-  return (
-    <div data-testid={testId} role={role} className="w-full rounded-2xl px-3 py-2 text-[12px] font-semibold leading-snug" style={{ background: soft(12) }}>
-      {children}
-    </div>
   );
 }

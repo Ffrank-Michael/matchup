@@ -5,7 +5,7 @@ import { shortTitle } from "@/lib/event-title";
 import { eventHref } from "@/lib/market-links";
 import { EVENT_CONTRACT, type EventRow } from "@/onchain";
 
-import { ListNote, RowList } from "./market-row";
+import { ListNote, RowList } from "./list";
 import { Picture } from "./picture";
 import { INK } from "./tile";
 

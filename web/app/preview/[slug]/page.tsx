@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { ListNote } from "@/components/kairo/market-row";
+import { ListNote } from "@/components/kairo/list";
 import { PreviewPage } from "@/components/kairo/preview-page";
 import { SiteFrame } from "@/components/kairo/site-frame";
 import { isPreviewKey, PREVIEW_KEYS } from "@/lib/previews";

@@ -17,7 +17,12 @@ import { CallPill } from "./call-pill";
 import { CallSource, GuideRecent } from "./guide-calls";
 import { Tile } from "./tile";
 
-const NONE = <span className="text-[12px] font-normal text-muted-foreground">No results yet</span>;
+const NONE = (
+  <span className="text-[12px] font-normal text-muted-foreground">
+    No results yet
+  </span>
+);
+
 const LOADING = <span className="text-[12px] font-normal text-muted-foreground">Loading</span>;
 
 const DOT = {
@@ -184,7 +189,7 @@ export function AgentCard({
  * The four agents as full cards: a leaderboard (one column on a phone, two columns from tablet width up).
  * Each agent's current call, win rate, profit and last five results are read from the chain (its own wallet's calls and
  * the rounds' results); an agent with nothing finished in the last hour shows "No results yet". It will be ranked by profit once there are results; until then the order is fixed.
- * Picking an agent only remembers the choice; the call panel shows it as a chip.
+ * Picking an agent only remembers the choice; the Your call panel shows it as a chip.
  */
 export function AgentLeaderboard({
   backing,
@@ -199,7 +204,6 @@ export function AgentLeaderboard({
   onBack: (key: AgentKey | null) => void;
   /** What the contract says about each agent; empty until it is live */
   live?: Partial<Record<AgentKey, AgentLive>>;
-  /** Their calls are still being read: say "Loading", not that there is no pick */
   loading?: boolean;
   /** The selected market's names for the sides (Coin vs Coin: "ETH does better" / "BTC does better"); null keeps UP and DOWN */
   pickWords?: { UP: string; DOWN: string } | null;
@@ -208,7 +212,7 @@ export function AgentLeaderboard({
 }) {
   return (
     <Tile
-      title="The agents"
+      title="Agent leaderboard"
       index={index}
       className={className}
     >
@@ -219,7 +223,6 @@ export function AgentLeaderboard({
               agent={agent}
               live={live[agent.key]}
               loading={loading}
-              compact
               on={backing === agent.key}
               onToggle={() => onBack(backing === agent.key ? null : agent.key)}
               pickWords={pickWords}

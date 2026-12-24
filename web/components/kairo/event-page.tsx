@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { timeLeft, timeLeftWords } from "@/lib/closing-soon";
+import { timeLeft, timeLeftWords } from "@/lib/time-left";
 import { artOf, countryOf, localDate, PHASE_TEXT, phaseOf, placesOf, safeLink, sourceName, usesTestPrices, whoDecides } from "@/lib/events";
 import { shortTitle } from "@/lib/event-title";
 import { sideFromSearch } from "@/lib/market-links";
@@ -12,7 +12,7 @@ import { EVENT_CONTRACT } from "@/onchain";
 
 import { EventCall } from "./event-call";
 import { BigTime, MarketLayout } from "./market-layout";
-import { ListNote } from "./market-row";
+import { ListNote } from "./list";
 import { PastEvents } from "./past-events";
 import { Picture } from "./picture";
 import { RulesTile } from "./rules-tile";

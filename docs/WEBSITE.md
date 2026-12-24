@@ -96,3 +96,10 @@ Files: `market-card.tsx`, `chart-sheet.tsx`, `price-chart.tsx`, `agent-strip.tsx
 - "How it works" page (`web/app/how-it-works/page.tsx`), linked from the top bar. The six steps are the owner's text with these accuracy changes: rounds are 5 or 10 minutes; the call is on the next round; the start price is the first live trade after calling closes; the money sits in the contract, not with Matchup (Matchup can only take its 2% fee).
 - Laptop (changed 2026-10-26, back to the phone strip): the four agents are the same row of robot heads as on the phone, with the selected agent's details underneath, beside Your call; the space under them is kept for history later. Your call and the agent tile are only as tall as their content. The full agent cards are the leaderboard at the bottom on both. The step 3 text on How it works and the start price note in Your call were replaced with the owner's wording.
 - The faucet link shows only when `NEXT_PUBLIC_NETWORK` is not `mainnet`.
+
+## Tabs and the big market (24 December 2026)
+
+- Four tabs under the header, kept in the address: `/` (Up or Down, the home page), `/?tab=coin-vs-coin`, `/?tab=real-world`, `/?tab=local`.
+- Home: one big Real World or Local market (four take turns, 6 seconds each), then the page as described above, unchanged.
+- One Real World or Local market has its own page: `/market/event-5`, or `/preview/bitcoin` where it is not open yet (mainnet).
+- Files: `kairo-home.tsx`, `home-tabs.tsx`, `big-market.tsx`, `events-view.tsx`, `lib/market-links.ts`, `lib/big-markets.ts`.

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
-import { oldLinkRedirects } from "./lib/market-links";
+import { oldPageRedirects } from "./lib/market-links";
 import { MARKETS } from "./lib/markets";
 import { securityHeaders } from "./lib/security-headers";
 
@@ -32,9 +32,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") }];
   },
-  // Old links keep working: /?tab=real-world and shared rounds like /?market=3&round=42 (lib/market-links.ts)
+  // The addresses of pages that are now tabs, like /market/btc-5m (lib/market-links.ts)
   async redirects() {
-    return oldLinkRedirects(MARKETS);
+    return oldPageRedirects(MARKETS);
   },
   turbopack: {
     // The web folder lives inside the contracts project, which has its own package-lock.json: pin the root here.

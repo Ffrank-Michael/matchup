@@ -9,10 +9,10 @@ export type AgentNote = { r: number; a: AgentKey; s: "called" | "skipped"; c: "U
 
 export const AI_NOTE_LABEL = "AI agent note";
 
-/** One market's notes for some rounds, as a query: the home page reads several markets at once (lib/use-market-agents.ts). */
-export function agentNotesQuery(marketId: number, rounds: ReadonlyArray<number>) {
+/** The notes of the given rounds of one market, keyed "round:agent". Read from the site's own route every few seconds. */
+export function useAgentNotes(marketId: number, rounds: ReadonlyArray<number>): Map<string, AgentNote> {
   const list = [...new Set(rounds.filter((r) => Number.isInteger(r) && r >= 0))].sort((a, b) => a - b).slice(-8);
-  return {
+  const { data } = useQuery({
     queryKey: ["agentNotes", marketId, list.join(",")],
     enabled: list.length > 0,
     refetchInterval: 8_000,
@@ -23,12 +23,7 @@ export function agentNotesQuery(marketId: number, rounds: ReadonlyArray<number>)
       const body = (await res.json()) as { notes?: AgentNote[] };
       return Array.isArray(body.notes) ? body.notes : [];
     },
-  };
-}
-
-/** The notes of the given rounds of one market, keyed "round:agent". Read from the site's own route every few seconds. */
-export function useAgentNotes(marketId: number, rounds: ReadonlyArray<number>): Map<string, AgentNote> {
-  const { data } = useQuery(agentNotesQuery(marketId, rounds));
+  });
   return new Map((data ?? []).map((n) => [`${n.r}:${n.a}`, n]));
 }
 

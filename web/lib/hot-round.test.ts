@@ -34,14 +34,14 @@ test("not hot before the clock or the round is known", () => {
   assert.equal(isHot(null, 900), false);
 });
 
-test("every coin row in a list says who is waiting for the other side", () => {
-  const rows = fs.readFileSync(path.resolve(import.meta.dirname, "..", "components", "kairo", "market-rows.ts"), "utf8");
-  assert.match(rows, /note: waitingLine\(waitingSide\(round, nowSec\), names\)/);
-  const row = fs.readFileSync(path.resolve(import.meta.dirname, "..", "components", "kairo", "market-row.tsx"), "utf8");
-  assert.match(row, /\{row\.note\}/);
+test("the round card shows the flame from waitingSide, for the round that takes calls now", () => {
+  const card = fs.readFileSync(path.resolve(import.meta.dirname, "..", "components", "kairo", "market-card.tsx"), "utf8");
+  assert.match(card, /data-testid="hot-flame"/);
+  const home = fs.readFileSync(path.resolve(import.meta.dirname, "..", "components", "kairo", "kairo-home.tsx"), "utf8");
+  assert.match(home, /waitingSide\(/);
 });
 
-// ── the waiting line ──
+// ── the waiting line under the flame ──
 
 test("the waiting line names the side, the amount and the side that is needed", () => {
   assert.equal(waitingLine(waitingSide(round("open", 2_000_000n, 0n), 900)), "UP 2 USDC waiting. Needs DOWN.");
@@ -80,3 +80,8 @@ test("plain words: no em dashes, no bet, wager or odds", () => {
   }
 });
 
+test("the round card shows the waiting line under the flame", () => {
+  const card = fs.readFileSync(path.resolve(import.meta.dirname, "..", "components", "kairo", "market-card.tsx"), "utf8");
+  assert.match(card, /data-testid="hot-line"/);
+  assert.match(card, /waitingLine\(waiting, market\.sides\)/);
+});

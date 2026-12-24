@@ -3,16 +3,18 @@ import type * as React from "react";
 
 import { LIVE_PRICE_SHORT } from "@/lib/price-rule";
 
+import { FeedNote } from "./feed-note";
+
 const link = "underline underline-offset-2 hover:text-foreground";
 
 /**
- * The frame of the home page, the lists and every market page: the logo, "How it works" and the footer. `wallet` is the part on the
+ * The frame of the home page and every market page: the logo, "How it works" and the footer. `wallet` is the part on the
  * right (the wallet button). The preview pages leave it out, so nothing on them can ask a wallet for anything.
  */
 export function SiteFrame({ wallet, children }: { wallet?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col px-4 py-4 sm:px-8 sm:py-6">
-      <header className="relative z-20 mb-5 flex flex-nowrap items-center justify-between gap-3 lg:mb-7">
+    <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col px-4 py-4 sm:px-8 sm:py-8">
+      <header className="kairo-rise relative z-20 mb-7 flex flex-nowrap items-center justify-between gap-3 lg:mb-9">
         <Link
           href="/"
           aria-label="Matchup, home"
@@ -24,7 +26,7 @@ export function SiteFrame({ wallet, children }: { wallet?: React.ReactNode; chil
         <div className="flex shrink-0 items-center gap-2">
           <Link
             href="/how-it-works"
-            className={`rounded-md px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${wallet ? "hidden sm:block" : ""}`}
+            className={`px-3 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${wallet ? "hidden sm:block" : ""}`}
           >
             How it works
           </Link>
@@ -34,12 +36,13 @@ export function SiteFrame({ wallet, children }: { wallet?: React.ReactNode; chil
 
       {children}
 
-      <footer className="mt-8 px-1 text-[11px] text-muted-foreground">
+      <footer className="mt-4 px-1 text-[11px] text-muted-foreground">
         {LIVE_PRICE_SHORT}{" "}
         <Link href="/how-it-works" className={link}>
           How it works
         </Link>
-        . Charts by{" "}
+        . <FeedNote />
+        Charts by{" "}
         <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noreferrer" className={link}>
           TradingView Lightweight Charts™
         </a>

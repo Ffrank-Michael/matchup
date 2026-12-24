@@ -8,7 +8,7 @@ import { formatUsd } from "@/lib/markets";
 import { usePreviews } from "@/lib/use-previews";
 import { cn } from "@/lib/utils";
 
-import { ListNote } from "./market-row";
+import { ListNote } from "./list";
 import { Picture } from "./picture";
 
 /** The "Opening soon" cards: links to a page about each market, nothing else. */

@@ -1,5 +1,5 @@
-import { HomePage } from "@/components/kairo/home-page";
+import { KairoHome } from "@/components/kairo/kairo-home";
 
 export default function Home() {
-  return <HomePage />;
+  return <KairoHome />;
 }

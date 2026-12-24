@@ -108,7 +108,7 @@ test("every topic has a picture stored in the project", () => {
 });
 
 test("wording: never the b-word, no em dashes", () => {
-  const files = ["call-panel", "event-call", "round-call", "preview-call", "event-page", "round-page", "preview-page", "preview-cards", "type-page", "home-page", "market-row", "market-layout", "past-events", "event-calls", "wallet-send", "demo-banner", "site-frame", "ticker"].map((f) => `components/kairo/${f}.tsx`);
+  const files = ["call-panel", "event-call", "preview-call", "event-page", "preview-page", "preview-cards", "big-market", "events-view", "home-tabs", "kairo-home", "market-row", "market-layout", "past-events", "event-calls", "wallet-send", "demo-banner", "site-frame"].map((f) => `components/kairo/${f}.tsx`);
   for (const f of [...files, "lib/events.ts", "lib/previews.ts", "lib/market-links.ts", "lib/event-title.ts", "lib/wallet-send.ts", "app/market-rules/page.tsx", "onchain/useEventSend.ts", "onchain/useSendUsdc.ts"]) {
     const src = fs.readFileSync(path.join(web, f), "utf8");
     assert.doesNotMatch(src, /\bbet(s|ting)?\b/i, f);

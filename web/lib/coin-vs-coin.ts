@@ -89,6 +89,9 @@ export function pickMarketLine(pairs: readonly string[]): string {
   return pairs.length ? `${upOrDown} ${COIN_VS_COIN_HEADING}: ${pairs.join(" or ")}, in ${COIN_VS_COIN_ROUNDS}.` : upOrDown;
 }
 
+/** The call panel's only time frame for a Coin vs Coin market, in place of the time frame buttons. */
+export const ONE_HOUR_ROUND = "1 hour round";
+
 /** A button on the call panel: "ETH does better". */
 export const doesBetter = (coin: string) => `${coin} does better`;
 
@@ -145,6 +148,12 @@ export function leadLine(a: string, b: string, changeA: number, changeB: number)
 }
 
 /**
+ * The call panel's line under the countdown: when the round being called runs, in the visitor's own clock, e.g.
+ * "Round runs 4:01 PM to 5:01 PM, result right after". `start` and `end` are already written as local times.
+ */
+export const roundRunsLine = (start: string, end: string) => `Round runs ${start} to ${end}, result right after`;
+
+/**
  * The start and end (unix seconds) of round `round` of a market: it starts at its lock, lockOffset + round * roundSeconds
  * (docs/RULES.md rule 2, the same rule as the contract and the Live calls list), and ends one round length later.
  */
@@ -154,7 +163,7 @@ export function roundWindow(market: { lockOffset: number; roundSeconds: number }
 }
 
 /** A unix time as the visitor's local clock time ("4:01 PM" or "16:01", as their device writes times). */
-export const localClock = (unixSec: number) => new Date(unixSec * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+export const localClock = (unixSec: number) => new Date(unixSec * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 // ---- a Coin vs Coin round in words (the Watch panel, Your calls, round history, Live calls, the round card) ----
 // Up or Down markets keep their own words ("▲ UP", "DOWN won", "The price is above the start price"); every helper below returns
@@ -245,3 +254,7 @@ export const COMING_SOON = "Coming soon";
 export const COMING_SOON_PAIRS = [{ key: "SOLHYPE", a: "SOL", b: "HYPE" }] as const;
 /** The Coming soon pairs to show, given the keys of the live pairs ("ETHBTC"): a pair with a live market is never shown twice. */
 export const comingSoonPairs = (liveKeys: readonly string[]) => COMING_SOON_PAIRS.filter((p) => !liveKeys.includes(p.key));
+/** What a screen reader hears for the card: "SOL vs HYPE, coming soon". */
+export const comingSoonLabel = (a: string, b: string) => `${a} vs ${b}, ${COMING_SOON.toLowerCase()}`;
+/** The faded stand-in for the percentage on a Coming soon panel: not a number. */
+export const SOON_PLACEHOLDER = "--.--%";

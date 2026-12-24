@@ -1,4 +1,4 @@
-// "Closing soon" on the home page: every type of market in one list, the one that closes first on top. No React and no network.
+// How long is left until calls close, for the Real World and Local markets. No React and no network.
 
 /** "04:31", "5h 12m" or "5d 3h": how long is left. */
 export function timeLeft(seconds: number): string {
@@ -17,20 +17,4 @@ export function timeLeftWords(seconds: number): string {
   if (s < 3600) return n(Math.floor(s / 60), "minute");
   if (s < 86_400) return n(Math.floor(s / 3600), "hour");
   return n(Math.floor(s / 86_400), "day");
-}
-
-type Closing = { key: string; subject: string; closesAt: number };
-
-/**
- * Soonest first, without closed ones, and each subject once: Bitcoin has four round lengths, and only the round that closes next is
- * listed (the others are one tap away on its page). On a tie the order given wins, so rows do not jump about.
- */
-export function closingSoon<T extends Closing>(rows: readonly T[], nowSec: number): T[] {
-  const seen = new Set<string>();
-  return rows
-    .map((row, i) => ({ row, i }))
-    .filter(({ row }) => row.closesAt > nowSec)
-    .sort((a, b) => a.row.closesAt - b.row.closesAt || a.i - b.i)
-    .filter(({ row }) => !seen.has(row.subject) && seen.add(row.subject))
-    .map(({ row }) => row);
 }
