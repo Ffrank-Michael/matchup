@@ -8,7 +8,7 @@ import { listedPreview, nextTuesday, previewByKey, previewsNow, targetFor } from
 
 const web = path.resolve(import.meta.dirname, "..");
 const sec = (iso: string) => Date.parse(iso) / 1000;
-const PRICES = { BTC: 47_212, ETH: 1_510.2, SOL: 71.3, HYPE: 68.12, XRP: 0.7747, PAXG: 3_594.5 };
+const PRICES = { BTC: 47_212, ETH: 1_510.2, SOL: 71.3, HYPE: 68.12, XRP: 0.7747, PAXG: 3_594.5, USDC_SUPPLY: 68_698_532_997 };
 const DAY = 86_400;
 
 test("only markets that can still open, soonest first; the coins, gold and weekly ones never run out", () => {
@@ -22,7 +22,7 @@ test("only markets that can still open, soonest first; the coins, gold and weekl
     assert.deepEqual(world, [...world].sort((a, b) => a - b), when);
     assert.equal(new Set(list.map((p) => p.key)).size, list.length, when);
   }
-  assert.equal(previewsNow(sec("2026-12-24T12:00:00Z"), {}).length, MARKET_LIST.filter((m) => sec(m.closes) > sec("2026-12-24T12:00:00Z")).length + WEEKLY.length);
+  assert.equal(previewsNow(sec("2026-12-24T12:00:00Z"), {}).length, MARKET_LIST.filter((m) => sec(m.closes) > sec("2026-12-24T12:00:00Z")).length + WEEKLY.length - 1); // USDC needs its supply
 });
 
 test("targets come from the live price; without one the coin is left out, not guessed", () => {
@@ -36,6 +36,17 @@ test("targets come from the live price; without one the coin is left out, not gu
   assert.equal(targetFor(0.004, 0.01), 0.01);
   assert.match(previewByKey("gold", now, PRICES)!.rule, /PAXG is a token backed by gold/);
   for (const c of COINS) assert.ok(title(c.key)!.length <= 56, c.key);
+});
+
+test("the USDC market asks for the supply minus $500 million, at the end of the week, and moves on with it", () => {
+  const ask = (iso: string, supply?: number) => previewByKey("usdc-supply", sec(iso), { USDC_SUPPLY: supply });
+  const p = ask("2026-12-24T12:00:00Z", 68_698_532_997)!;
+  assert.equal(p.title(""), "USDC supply at $68.2 billion or more on 4 Jan?");
+  assert.match(p.question, /\$68\.2 billion or more at 00:00 UTC on Monday 4 January 2027\?$/);
+  assert.match(p.rule, /\$68\.2 billion or more is YES, less is NO/);
+  assert.equal(ask("2026-12-28T12:00:00Z", 70_500_000_000)!.title(""), "USDC supply at $70.0 billion or more on 11 Jan?");
+  for (const m of [p.title(""), p.question, p.rule]) assert.doesNotMatch(m, /\b(fall|falls|rise|grow|lower|higher)\b/i);
+  assert.equal(ask("2026-12-24T12:00:00Z"), null); // no supply, no guessed target
 });
 
 test("the coins' day is a Tuesday, never closer than two days", () => {

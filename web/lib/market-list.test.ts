@@ -9,9 +9,10 @@ import { COINS, COINS_CHECKED, HOME_FIRST, MARKET_LIST, WEEKLY, type Listed } fr
 import { groupOf, isPreviewKey, nextWeek, previewsNow, PLACES, PREVIEW_KEYS, WORLD_TOPICS } from "./previews.ts";
 
 const ART = path.resolve(import.meta.dirname, "..", "public", "art");
+const USDC = 68_698_532_997; // Circle's number on 24 December 2026
 const NOW = Date.now() / 1000;
 const get = (key: string) => MARKET_LIST.find((m) => m.key === key)!;
-const EVERY: readonly Listed[] = [...MARKET_LIST, ...WEEKLY.map((w) => w.make(nextWeek(NOW)))];
+const EVERY: readonly Listed[] = [...MARKET_LIST, ...WEEKLY.map((w) => w.make(nextWeek(NOW), USDC))];
 const THEN = at("2026-12-24T12:00Z"); // the day the first list was made, for the tests that change a market
 
 test("every market is complete", () => {
@@ -24,8 +25,8 @@ test("the weekly markets move on by themselves: always a full week from Monday t
     const w = nextWeek(now);
     assert.equal(new Date(w.start).getUTCDay(), 1, w.start);
     assert.ok(at(w.start) - now >= 86_400 && at(w.start) - now <= 8 * 86_400 && at(w.closes) > now, w.start);
-    assert.deepEqual(WEEKLY.flatMap((x) => problemsIn(x.make(w), now)), [], w.start);
-    for (const x of WEEKLY) assert.ok(Buffer.byteLength(fullRule(x.make(w))) <= TEXT_MAX, x.key);
+    assert.deepEqual(WEEKLY.flatMap((x) => problemsIn(x.make(w, USDC), now)), [], w.start);
+    for (const x of WEEKLY) assert.ok(Buffer.byteLength(fullRule(x.make(w, USDC))) <= TEXT_MAX, x.key);
   }
   const w = nextWeek(THEN);
   assert.deepEqual([w.from, w.to, w.friday, w.closes, w.end], ["28 Dec", "3 Jan", "1 Jan", "2026-12-27T22:00Z", "2027-01-04T00:00Z"]);

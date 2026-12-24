@@ -8,7 +8,7 @@ try {
   const { at, expiredWarnings, lowWarnings, marketsLeft, problemsIn } = await import("../lib/market-check.ts");
   const now = Date.now() / 1000;
   const left = marketsLeft(now);
-  const weekly = WEEKLY.map((w) => w.make(nextWeek(now)));
+  const weekly = WEEKLY.map((w) => w.make(nextWeek(now), null));
   const rolling = COINS.length + WEEKLY.length;
   console.log(`Markets that can still open: ${left["real-world"] + rolling} Real World (${rolling} of them coins, gold and weekly ones, which never end), ${left.local} Local.`);
   for (const w of [...lowWarnings(now, rolling), ...expiredWarnings(now), ...[...MARKET_LIST, ...weekly].flatMap((m) => problemsIn(m, now))]) console.log(`WARNING: ${w}`);

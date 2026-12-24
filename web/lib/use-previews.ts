@@ -9,7 +9,7 @@ import { useNowSeconds } from "@/lib/use-now";
 
 // The first price of a visit makes that coin's target, so a question does not change while someone reads it, and its card and its page
 // always say the same.
-const first: Partial<Record<CoinKey, number>> = {};
+const first: Partial<Record<CoinKey | "USDC_SUPPLY", number>> = {};
 
 // Chainlink's prices, read once per visit. A small store of its own, because the preview pages have no wallet code around them.
 type Read = { state: "waiting" | "done" | "failed"; prices: Prices };
@@ -47,6 +47,7 @@ export function usePreviews(): { previews: Preview[] | null; byKey: (key: string
   const live = (coin: CoinKey) => (coin === "BTC" || coin === "ETH" || coin === "SOL" ? lastPrice(feed.candles[coin]) : null);
   const prices: Prices = {};
   for (const { coin } of COINS) prices[coin] = first[coin] ??= chainlink.prices[coin] ?? (chainlink.state === "failed" ? (live(coin) ?? undefined) : undefined);
+  prices.USDC_SUPPLY = first.USDC_SUPPLY ??= chainlink.prices.USDC_SUPPLY ?? undefined;
   const ready = chainlink.state !== "waiting";
   return {
     previews: now === null || !ready ? null : previewsNow(now, prices),

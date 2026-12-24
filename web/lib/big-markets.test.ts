@@ -10,7 +10,7 @@ import { timeLeft, timeLeftWords } from "./time-left.ts";
 
 const src = fs.readFileSync(path.resolve(import.meta.dirname, "..", "components", "kairo", "big-market.tsx"), "utf8");
 type M = { key: string; topic: string; kind: string; local: boolean };
-const PRICES = { BTC: 47_000, ETH: 1_500, SOL: 59, HYPE: 68, XRP: 0.77, PAXG: 3_600 };
+const PRICES = { BTC: 47_000, ETH: 1_500, SOL: 59, HYPE: 68, XRP: 0.77, PAXG: 3_600, USDC_SUPPLY: 68.7e9 };
 const onDay = (iso: string): M[] => previewsNow(Date.parse(iso) / 1000, PRICES).map((p) => ({ key: p.key, topic: p.topic, kind: kindOf(p), local: p.where === "local" }));
 const keys = (turns: M[][]) => turns.map((t) => t.map((c) => c.key));
 /** Never two Local side by side, never the same topic side by side or the same kind in the next turn, also when it starts again */

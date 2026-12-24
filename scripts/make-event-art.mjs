@@ -82,9 +82,9 @@ ${coin(346, 132, 78, G, `<path d="M306 152l24-26 20 16 36-42" fill="none" stroke
   // blocks stacked under a line to reach
   'arc-total': frame('at', `<path d="M54 74h372" stroke="#f4f5ef" stroke-opacity=".75" stroke-width="5" stroke-linecap="round" stroke-dasharray="4 14"/>${[[118, 4, P, .55], [178, 5, P, .8], [238, 6, G, .85]].map(([x, n, c, o]) => rep(n, (i) => `<rect x="${x}" y="${210 - i * 25}" width="52" height="20" rx="6" fill="${c}" opacity="${o}"/>`)).join('')}
 <path d="M334 224v-104M312 142l22-22 22 22" fill="none" stroke="${G}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`),
-  // a coin beside a stack that gets lower
-  'usdc-supply': frame('us', `${grid}${[[278, 4], [326, 2]].map(([x, n], k) => rep(n, (i) => `<rect x="${x}" y="${192 - i * 22}" width="42" height="17" rx="6" fill="${P}" opacity="${.85 - k * .25}"/>`)).join('')}
-<path d="M296 58l50 46M346 74v30h-30" fill="none" stroke="${P}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>${coin(190, 135, 70, G, `<text x="190" y="149" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="38" fill="${INK}">USDC</text>`)}`),
+  // a coin beside two equal stacks and a line to compare them with
+  'usdc-supply': frame('us', `${grid}${[[278, P], [326, G]].map(([x, c]) => rep(5, (i) => `<rect x="${x}" y="${192 - i * 22}" width="42" height="17" rx="6" fill="${c}" opacity=".85"/>`)).join('')}
+<path d="M274 88h98" stroke="#f4f5ef" stroke-opacity=".8" stroke-width="5" stroke-linecap="round" stroke-dasharray="4 11"/>${coin(190, 135, 70, G, `<text x="190" y="149" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="38" fill="${INK}">USDC</text>`)}`),
   // a share price climbing over bars
   shares: frame('sh', `${grid}<g>${[[96, 58], [146, 86], [196, 72], [246, 112], [296, 130], [346, 158]].map(([x, h], i) => `<rect x="${x}" y="${232 - h}" width="34" height="${h}" rx="8" fill="${P}" opacity="${.35 + i * .1}"/>`).join('')}</g>
 <path d="M92 156l56-34 50 16 54-46 50 6 70-54" fill="none" stroke="${G}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M340 38h38v38" fill="none" stroke="${G}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`),

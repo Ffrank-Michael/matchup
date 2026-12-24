@@ -20,6 +20,17 @@ const DECIMALS = 8; // every one of these feeds (checked on Arc, 24 December 202
 const KEEP_MS = 5 * 60_000;
 const OLDEST_SEC = 25 * 3600; // Chainlink writes at least once a day
 
+/** Circle's own number of USDC in circulation, for the target of the weekly USDC market. Circle allows one read a minute, so the answer
+ * is kept for an hour. https://developers.circle.com/api-reference/circle-mint/general/list-stablecoins */
+const CIRCLE = "https://api.circle.com/v1/stablecoins";
+async function readUsdcSupply(): Promise<number | null> {
+  const res = await fetch(CIRCLE, { signal: AbortSignal.timeout(5000), next: { revalidate: 3600 } });
+  if (!res.ok) return null;
+  const { data } = (await res.json()) as { data?: { symbol?: string; totalAmount?: string }[] };
+  const supply = Number(data?.find((d) => d.symbol === "USDC")?.totalAmount);
+  return supply > 1e9 && supply < 1e13 ? supply : null;
+}
+
 let kept: { at: number; prices: Record<string, number> } | null = null;
 
 async function readFeeds(): Promise<Record<string, number>> {
@@ -48,8 +59,9 @@ export async function GET(request: Request) {
   if (refused) return refused;
   if (EVENT_ADDRESSES[NETWORK]) return Response.json({ error: "not used here" }, { status: 404 }); // real markets, no previews
   if (!kept || Date.now() - kept.at > KEEP_MS) {
-    const prices = await readFeeds().catch(() => ({}));
-    if (Object.keys(prices).length) kept = { at: Date.now(), prices };
+    const [prices, read] = await Promise.all([readFeeds().catch(() => ({})), readUsdcSupply().catch(() => null)]);
+    const supply = read ?? kept?.prices.USDC_SUPPLY;
+    if (Object.keys(prices).length) kept = { at: Date.now(), prices: supply ? { ...prices, USDC_SUPPLY: supply } : prices };
     else if (!kept || Date.now() - kept.at > 60 * 60_000) return Response.json({ error: "no prices right now" }, { status: 502 });
   }
   return Response.json(kept.prices, { headers: { "cache-control": "no-store" } });

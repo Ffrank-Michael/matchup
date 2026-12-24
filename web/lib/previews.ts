@@ -62,6 +62,7 @@ export function nextWeek(nowSec: number): Week {
   const read = start + 8.5 * DAY;
   return {
     from: short(start), to: short(sunday), friday: short(friday), fromLong: longDay(start), toLong: longDay(sunday), fridayLong: longDay(friday),
+    endDay: short(start + 7 * DAY), endDayLong: longDay(start + 7 * DAY),
     closes: iso(start - 2 * 3600), start: iso(start), end: iso(start + 7 * DAY), read: iso(read), deadline: iso(read + 14 * DAY),
   };
 }
@@ -71,7 +72,8 @@ const longDay = (sec: number) => utc(sec).toLocaleDateString("en-GB", { day: "nu
 export const targetFor = (price: number, step: number) => Number((Math.max(1, Math.round(price / step)) * step).toFixed(2));
 const dollars = (n: number, step: number) => `$${step < 1 ? n.toFixed(2) : n.toLocaleString("en-US")}`;
 
-export type Prices = Partial<Record<CoinKey, number | null>>;
+/** The live numbers the targets are made from: a price per coin, and the USDC supply in dollars */
+export type Prices = Partial<Record<CoinKey | "USDC_SUPPLY", number | null>>;
 /** The groups a card belongs to: Real World by topic, Local by country */
 export const groupOf = (p: Pick<Preview, "where" | "country" | "topic">): string => (p.where === "local" ? p.country! : p.topic);
 
@@ -116,8 +118,11 @@ export const isCoinKey = (key: string) => COINS.some((c) => c.key === key);
 /** Every market that can still open: Real World by result time, Local by closing time, soonest first. `prices` are the live prices the coin targets are made from. */
 export function previewsNow(nowSec: number, prices: Prices): Preview[] {
   const week = nextWeek(nowSec);
+  const usdc = prices.USDC_SUPPLY || null;
+  // like a coin without a price: no supply yet, no guessed target
+  const weekly = WEEKLY.filter((w) => w.key !== "usdc-supply" || usdc).map((w) => fromList(w.make(week, usdc)));
   const when = (p: Preview) => (p.where === "local" ? p.closes : p.resultTime);
-  return [...COINS.map((c) => coinPreview(c, nowSec, prices)), ...WEEKLY.map((w) => fromList(w.make(week))), ...DATED]
+  return [...COINS.map((c) => coinPreview(c, nowSec, prices)), ...weekly, ...DATED]
     .filter((p): p is Preview => p !== null && p.closes > nowSec)
     .sort((a, b) => when(a) - when(b));
 }

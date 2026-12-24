@@ -329,17 +329,21 @@ export const MARKET_LIST: readonly Listed[] = [
 ];
 
 /** One full week, Monday 00:00 UTC to the next Monday 00:00 UTC. Days as people write them: "28 Dec", "28 December 2026". */
-export type Week = { from: string; to: string; friday: string; fromLong: string; toLong: string; fridayLong: string; closes: string; start: string; end: string; read: string; deadline: string };
+export type Week = { from: string; to: string; friday: string; fromLong: string; toLong: string; fridayLong: string; endDay: string; endDayLong: string; closes: string; start: string; end: string; read: string; deadline: string };
 type Shared = "where" | "country" | "topic" | "closes" | "known" | "result" | "deadline";
 const LLAMA = "DefiLlama's terms ask for its permission before a business uses its data by program.";
 const llama = (path: string): Link => ({ name: "defillama.com", url: `https://defillama.com/${path}` });
 const LATE = "If a page is down or a day is still missing, the first reading with all days counts.";
 const SAME = "If both numbers are exactly the same, there is no result and everyone gets their stake back.";
 
+/** "$68.2 billion": the supply minus $500 million, rounded to $0.1 billion */
+const usdcTarget = (supply: number | null) => `$${supply === null ? "X" : ((supply - 500e6) / 1e9).toFixed(1)} billion`;
+
 /** Crypto markets about the next full week: they move on to the week after by themselves. Calls close two hours before the week starts. */
-const weekly = (key: string, make: (w: Week) => Omit<Listed, Shared | "key"> & { result?: string }) => ({
+const weekly = (key: string, make: (w: Week, usdcSupply: number | null) => Omit<Listed, Shared | "key"> & { result?: string }) => ({
   key,
-  make: (w: Week): Listed => ({ key, where: "real-world", country: null, topic: "Crypto", closes: w.closes, known: w.start, result: w.read, deadline: w.deadline, ...make(w) }),
+  /** `usdcSupply`: today's supply in dollars, only for the USDC market; without it the target reads "$X" */
+  make: (w: Week, usdcSupply: number | null): Listed => ({ key, where: "real-world", country: null, topic: "Crypto", closes: w.closes, known: w.start, result: w.read, deadline: w.deadline, ...make(w, usdcSupply) }),
 });
 export const WEEKLY = [
   weekly("eth-or-sol", (w) => ({
@@ -363,15 +367,15 @@ export const WEEKLY = [
     settles: "needs me", why: `${LLAMA} No free second source has the whole week.`,
     lastChecked: "2026-12-24", checked: "last 7 days Solana $6.35 billion, Base $6.82 billion",
   })),
-  weekly("usdc-supply", (w) => ({
+  weekly("usdc-supply", (w, usdc) => ({
     picture: "usdc-supply",
-    title: `USDC supply falls by $500M or more, ${w.from} to ${w.to}?`,
-    question: `Will the USDC supply fall by $500 million or more from Monday ${w.fromLong}, 00:00 UTC, to the end of Sunday ${w.toLong} (UTC)?`,
-    rule: `The amount in circulation on DefiLlama's page for USDC, at the start and at the end. $500.00 million or more lower at the end is YES. A smaller fall, no change or a rise is NO. ${COPY}`,
-    tie: "A fall of exactly $500.00 million is YES.", trouble: LATE, short: "Result from DefiLlama", source: llama("stablecoin/usd-coin"), alsoRead: null,
+    title: `USDC supply at ${usdcTarget(usdc)} or more on ${w.endDay}?`,
+    question: `Will the USDC supply be ${usdcTarget(usdc)} or more at 00:00 UTC on Monday ${w.endDayLong}?`,
+    rule: `The amount in circulation on DefiLlama's page for USDC at that time. ${usdcTarget(usdc)} or more is YES, less is NO. The target is the supply before the week starts, minus $500 million, rounded to $0.1 billion. ${COPY}`,
+    tie: "Exactly the target is YES.", trouble: LATE, short: "Result from DefiLlama", source: llama("stablecoin/usd-coin"), alsoRead: null,
     settles: "needs me", why: `${LLAMA} CoinGecko is the second source to compare.`,
-    // the middle of the 8 weeks to 21 December is a fall of about $470 million, so the question asks about a fall and not a rise
-    lastChecked: "2026-12-24", checked: "it fell by $500 million or more in 4 of the last 8 weeks, the same 4 at DefiLlama and CoinGecko",
+    // the middle of the 8 weeks to 21 December is a fall of about $470 million: that is why the target is $500 million lower
+    lastChecked: "2026-12-24", checked: "it would have been YES in 4 of the last 8 weeks and NO in 4, the same ones at DefiLlama and CoinGecko",
   })),
   weekly("bitcoin-etf-flows", (w) => ({
     picture: "etf-flows",
