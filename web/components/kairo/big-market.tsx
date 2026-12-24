@@ -3,12 +3,13 @@
 import Link from "next/link";
 import * as React from "react";
 
-import { oneByOne, TURN_MS, turnsOf } from "@/lib/big-markets";
+import { homeTurns, TURN_MS } from "@/lib/big-markets";
 import { sideOdds, liquidityOf } from "@/lib/event-odds";
 import { shortDay, shortTitle } from "@/lib/event-title";
 import { artOf, phaseOf, placesOf, sourceName, usesTestPrices } from "@/lib/events";
 import { eventHref, previewHref } from "@/lib/market-links";
-import { groupOf, homeOrder, type Versus } from "@/lib/previews";
+import { HOME_FIRST } from "@/lib/market-list";
+import { kindOf, type Versus } from "@/lib/previews";
 import { usePreviews } from "@/lib/use-previews";
 import { cn } from "@/lib/utils";
 import { EVENT_CONTRACT } from "@/onchain";
@@ -16,52 +17,51 @@ import { EVENT_CONTRACT } from "@/onchain";
 import { Picture } from "./picture";
 import { useSite } from "./site-data";
 
-type Card = { key: string; group: string; href: string; art: string | null; versus: Versus | null; type: string; question: string; settled: string; state: string };
-type Sides = { world: Card[]; local: Card[] };
+type Card = { key: string; topic: string; kind: string; local: boolean; href: string; art: string | null; versus: Versus | null; type: string; question: string; settled: string; state: string };
 
-/** The two cards at the top of the home page: Real World on the left, Local on the right. Where they are not open yet, their previews. */
+/** The two cards at the top of the home page: any Real World or Local market. Where they are not open yet, their previews. */
 export const BigMarket = () => (EVENT_CONTRACT ? <OpenMarkets /> : <PreviewMarkets />);
 
 function PreviewMarkets() {
   const { previews } = usePreviews();
-  const of = (where: "real-world" | "local") =>
-    homeOrder(previews ?? []).filter((p) => p.where === where).map((p): Card => ({
-      key: p.key,
-      group: groupOf(p),
-      href: previewHref(p.key),
-      art: p.art,
-      versus: p.versus,
-      type: where === "local" ? `Local · ${p.country}` : `Real World · ${p.topic}`,
-      question: p.title(shortDay(p.resultTime)),
-      settled: p.short,
-      state: "Opening soon",
-    }));
-  return <Turns sides={previews && { world: of("real-world"), local: of("local") }} />;
+  const cards = previews?.map((p): Card => ({
+    key: p.key,
+    topic: p.topic,
+    kind: kindOf(p),
+    local: p.where === "local",
+    href: previewHref(p.key),
+    art: p.art,
+    versus: p.versus,
+    type: p.where === "local" ? `Local · ${p.country}` : `Real World · ${p.topic}`,
+    question: p.title(shortDay(p.resultTime)),
+    settled: p.short,
+    state: "Opening soon",
+  }));
+  return <Turns cards={cards ?? null} />;
 }
 
 function OpenMarkets() {
   const { events, eventsFailed, now } = useSite();
-  if (!events || now === null) return <Turns sides={null} failed={eventsFailed} />;
+  if (!events || now === null) return <Turns cards={null} failed={eventsFailed} />;
   const open = events.filter((e) => phaseOf(e.status, e.lockTime, now) === "open").sort((a, b) => a.lockTime - b.lockTime);
-  const of = (local: boolean) =>
-    open.flatMap((e): Card[] => {
-      const { world, country } = placesOf(e, EVENT_CONTRACT);
-      // a country's own market is only on the right here, so the same one is never on both sides
-      if (local ? country === null : !world || country !== null) return [];
-      const odds = sideOdds(liquidityOf(e.liquidity), e.yes);
-      return [{
-        key: `event-${e.id}`,
-        group: country ?? e.topic,
-        href: eventHref(e.id),
-        art: artOf(e, country),
-        versus: null,
-        type: country ? `Local · ${country}` : `Real World · ${e.topic}`,
-        question: shortTitle(e),
-        settled: e.byFeed ? (usesTestPrices(e) ? "Settled by a test price" : "Settled by Chainlink") : `Result from ${sourceName(e.source)}`,
-        state: `YES ${odds.yes.split(" ")[0]} · NO ${odds.no.split(" ")[0]}`,
-      }];
-    });
-  return <Turns sides={{ world: of(false), local: of(true) }} />;
+  const cards = open.map((e): Card => {
+    const { country } = placesOf(e, EVENT_CONTRACT);
+    const odds = sideOdds(liquidityOf(e.liquidity), e.yes);
+    return {
+      key: `event-${e.id}`,
+      topic: e.topic,
+      kind: e.topic,
+      local: country !== null,
+      href: eventHref(e.id),
+      art: artOf(e, country),
+      versus: null,
+      type: country ? `Local · ${country}` : `Real World · ${e.topic}`,
+      question: shortTitle(e),
+      settled: e.byFeed ? (usesTestPrices(e) ? "Settled by a test price" : "Settled by Chainlink") : `Result from ${sourceName(e.source)}`,
+      state: `YES ${odds.yes.split(" ")[0]} · NO ${odds.no.split(" ")[0]}`,
+    };
+  });
+  return <Turns cards={cards} />;
 }
 
 /** Does the browser match this media query? `server`: the answer before the page runs in a browser. */
@@ -79,15 +79,15 @@ function useMedia(query: string, server: boolean) {
  * nothing under it ever moves. It changes by itself every 6 seconds, but not while someone points at it, touches it or uses the
  * keyboard in it, and never for people who ask for less motion.
  */
-function Turns({ sides, failed = false }: { sides: Sides | null; failed?: boolean }) {
+function Turns({ cards, failed = false }: { cards: Card[] | null; failed?: boolean }) {
   const [turn, setTurn] = React.useState(0);
   const [pointed, setPointed] = React.useState(false);
   const [focused, setFocused] = React.useState(false);
   const lessMotion = useMedia("(prefers-reduced-motion: reduce)", true);
   const wide = useMedia("(min-width: 768px)", true);
-  const { world, local } = turnsOf(sides?.world ?? [], sides?.local ?? []);
-  const single = oneByOne(world, local);
-  const count = wide ? Math.max(world.length, local.length) : single.length;
+  const pairs = homeTurns(cards ?? [], HOME_FIRST);
+  const turns = wide ? pairs : pairs.flat().map((c) => [c]); // on a phone the same order, one at a time
+  const count = turns.length;
   const stopped = pointed || focused || lessMotion || count < 2;
   const at = count ? turn % count : 0;
 
@@ -97,7 +97,7 @@ function Turns({ sides, failed = false }: { sides: Sides | null; failed?: boolea
     return () => window.clearTimeout(t);
   }, [stopped, at, count]);
 
-  const shown = (wide ? [world[at], local[at]] : [single[at]]).filter((c): c is Card => c !== undefined);
+  const shown = turns[at] ?? [];
   const step = (by: number) => setTurn((at + by + count) % count);
   const arrow =
     "grid size-9 place-items-center rounded-full border border-border bg-card text-[15px] leading-none transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -124,7 +124,7 @@ function Turns({ sides, failed = false }: { sides: Sides | null; failed?: boolea
         </div>
       ) : (
         <p role="status" className="grid min-h-0 flex-1 place-items-center rounded-[26px] border border-border bg-card px-5 text-center text-[14px] text-muted-foreground">
-          {sides ? "No Real World or Local market is open right now." : failed ? "Could not read the markets from Arc. Trying again." : "Loading"}
+          {cards ? "No Real World or Local market is open right now." : failed ? "Could not read the markets from Arc. Trying again." : "Loading"}
         </p>
       )}
       <div className="flex h-9 shrink-0 items-center justify-end gap-2">

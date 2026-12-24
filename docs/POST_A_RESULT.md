@@ -73,6 +73,7 @@ the desk already uses. A message never holds a key and a reply can never post a 
    the US film chart and the Bank of England. Until then these need you too.
 3. A `--post` command for any market, showing the rule and asking twice.
 4. A dated copy of the source at the result time, both sides in the same minute.
-5. Deadlines of at least 7 days, the two names of a "this or that" market, and the United Kingdom, in the markets it makes.
-6. A setting for your phone wallet as the resolver of "needs me" markets.
-7. Coin markets for HYPE, XRP and PAXG, on Chainlink's own feeds.
+5. A reader for "ETH or SOL": Chainlink's prices on Arc and on Ethereum at the start and the end of the week.
+6. Deadlines of at least 7 days, the two names of a "this or that" market, and the United Kingdom, in the markets it makes.
+7. A setting for your phone wallet as the resolver of "needs me" markets.
+8. Coin markets for HYPE, XRP and PAXG, on Chainlink's own feeds.

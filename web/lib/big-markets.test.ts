@@ -3,62 +3,62 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { oneByOne, spread, TURN_MS, turnsOf } from "./big-markets.ts";
-import { groupOf, homeOrder, previewsNow } from "./previews.ts";
+import { homeTurns, TURN_MS } from "./big-markets.ts";
+import { HOME_FIRST } from "./market-list.ts";
+import { kindOf, previewsNow } from "./previews.ts";
 import { timeLeft, timeLeftWords } from "./time-left.ts";
 
 const src = fs.readFileSync(path.resolve(import.meta.dirname, "..", "components", "kairo", "big-market.tsx"), "utf8");
-type M = { key: string; group: string };
-const make = (sizes: number[]): M[] => sizes.flatMap((n, g) => Array.from({ length: n }, (_, i) => ({ key: `${g}-${i}`, group: `g${g}` })));
-/** Never the same topic twice in a row, also when it starts again */
-const noRepeat = (list: M[], what: string) => list.forEach((x, i) => assert.notEqual(x.group, list[(i + 1) % list.length].group, `${what}: place ${i + 1}`));
+type M = { key: string; topic: string; kind: string; local: boolean };
+const PRICES = { BTC: 47_000, ETH: 1_500, SOL: 59, HYPE: 68, XRP: 0.77, PAXG: 3_600 };
+const onDay = (iso: string): M[] => previewsNow(Date.parse(iso) / 1000, PRICES).map((p) => ({ key: p.key, topic: p.topic, kind: kindOf(p), local: p.where === "local" }));
+const keys = (turns: M[][]) => turns.map((t) => t.map((c) => c.key));
+/** Never two Local side by side, never the same topic side by side or the same kind in the next turn, also when it starts again */
+function check(turns: M[][], all: M[], what: string) {
+  assert.deepEqual(new Set(turns.flat().map((c) => c.key)), new Set(all.map((c) => c.key)), `${what}: every market gets its turn`);
+  turns.forEach((t, i) => {
+    assert.equal(t.length, 2, what);
+    assert.ok(!(t[0].local && t[1].local), `${what}: two Local in turn ${i + 1}`);
+    assert.notEqual(t[0].topic, t[1].topic, `${what}: turn ${i + 1}`);
+    for (const next of turns[(i + 1) % turns.length]) assert.ok(!t.some((c) => c.kind === next.kind), `${what}: ${next.kind} in turns ${i + 1} and ${i + 2}`);
+  });
+}
 
-test("every market gets its turn, both cards have the same number of turns, and no topic comes twice in a row", () => {
-  for (let a = 1; a <= 9; a++) for (let b = 1; b <= 5; b++) for (let c = 0; c <= 3; c++) for (const local of [[1, 1], [3, 1], [5, 4, 2], [2, 2, 1]]) {
-    const world = make([a, b, c].filter(Boolean)), loc = make(local);
-    const t = turnsOf(world, loc);
-    const what = `${[a, b, c]} | ${local}`;
-    assert.equal(t.world.length, t.count, what);
-    assert.equal(t.local.length, t.count, what);
-    for (const [turns, all] of [[t.world, world], [t.local, loc]] as const) {
-      assert.deepEqual(new Set(turns.map((x) => x.key)), new Set(all.map((x) => x.key)), what);
-      noRepeat(turns, what);
+test("the first turns are the chosen ones", () => {
+  assert.deepEqual(keys(homeTurns(onDay("2026-12-24T10:00:00Z"), HOME_FIRST)).slice(0, 4), [
+    ["bitcoin", "google-or-openai"],
+    ["man-united-bottom-three", "solana-or-base"],
+    ["wizkid-or-davido", "eth-or-sol"],
+    ["odyssey-best-picture", "tinubu-or-obi-lagos"],
+  ]);
+});
+
+test("every market gets its turn, no topic comes twice, and about one card in six is Local, on every day until the first list runs out", () => {
+  for (let now = Date.parse("2026-12-24T10:00:00Z"); now < Date.parse("2027-01-30T00:00:00Z"); now += 43_201_000) {
+    const day = new Date(now).toISOString();
+    const all = onDay(day);
+    const turns = homeTurns(all, HOME_FIRST);
+    check(turns, all, day);
+    if (now < Date.parse("2027-01-14T00:00:00Z")) {
+      const cards = turns.flat();
+      const share = cards.filter((c) => c.local).length / cards.length;
+      assert.ok(share > 0.12 && share < 0.2, `${day}: ${share}`);
     }
   }
 });
 
-test("nothing there, one side only, or one topic only still works", () => {
-  assert.deepEqual(turnsOf([], []), { world: [], local: [], count: 0 });
-  assert.equal(turnsOf(make([1, 1]), []).local.length, 0);
-  assert.equal(turnsOf(make([3]), make([1])).count, 3);
-  assert.deepEqual(spread([], 4), []);
-  assert.deepEqual(oneByOne(["w1", "w2"], ["l1", "l2"]), ["w1", "l1", "w2", "l2"]); // phone: Real World, Local, Real World ...
-  assert.deepEqual(oneByOne(["w1", "w2"], []), ["w1", "w2"]);
-});
-
-test("the real list keeps to it on every day until it is empty", () => {
-  const prices = { BTC: 47_000, ETH: 1_500, SOL: 59, HYPE: 68, XRP: 0.77, PAXG: 3_600 };
-  for (let now = Date.parse("2026-12-24T10:00:00Z") / 1000; now < Date.parse("2027-04-20T00:00:00Z") / 1000; now += 43_201) {
-    const all = homeOrder(previewsNow(now, prices)).map((p) => ({ key: p.key, group: groupOf(p), where: p.where }));
-    const t = turnsOf(all.filter((p) => p.where === "real-world"), all.filter((p) => p.where === "local"));
-    const day = new Date(now * 1000).toISOString();
-    assert.equal(new Set([...t.world, ...t.local].map((x) => x.key)).size, all.length, day);
-    noRepeat(t.world, day);
-    if (new Set(t.local.map((x) => x.group)).size > 1) noRepeat(t.local, day);
+test("a list that has run out, one side only or one topic only still works", () => {
+  for (let now = Date.parse("2027-01-30T00:00:00Z"); now < Date.parse("2027-04-01T00:00:00Z"); now += 43_201_000) {
+    const all = onDay(new Date(now).toISOString());
+    const turns = homeTurns(all, HOME_FIRST);
+    assert.equal(new Set(turns.flat().map((c) => c.key)).size, all.length);
+    assert.ok(turns.every((t) => t.length === 2 && t[0].key !== t[1].key && !(t[0].local && t[1].local)));
   }
-});
-
-test("the home page starts with the chosen markets, and rates and US unemployment come last", () => {
-  const prices = { BTC: 47_000, ETH: 1_500, SOL: 59, HYPE: 68, XRP: 0.77, PAXG: 3_600 };
-  const all = homeOrder(previewsNow(Date.parse("2026-12-24T10:00:00Z") / 1000, prices)).map((p) => ({ key: p.key, group: groupOf(p), where: p.where }));
-  const t = turnsOf(all.filter((p) => p.where === "real-world"), all.filter((p) => p.where === "local"));
-  assert.deepEqual(t.world.slice(0, 5).map((x) => x.key), ["wizkid-or-davido", "man-united-bottom-three", "google-or-openai", "bitcoin", "arsenal-or-man-city"]);
-  const local = t.local.slice(0, 11).map((x) => x.key);
-  assert.equal(new Set(local).size, 11); // all of them before any comes back
-  assert.equal(local[0], "nigeria-election");
-  assert.deepEqual(new Set(local.slice(-4)), new Set(["nigeria-rate", "fed-rate", "bank-of-england", "us-jobs"]));
-  noRepeat(t.world, "world");
-  noRepeat(t.local, "local");
+  const one = (key: string, topic: string, local = false): M => ({ key, topic, kind: topic, local });
+  assert.deepEqual(homeTurns([]), []);
+  assert.deepEqual(keys(homeTurns([one("a", "AI")])), [["a"]]);
+  assert.deepEqual(keys(homeTurns([one("a", "AI"), one("b", "AI")])), [["a", "b"]]);
+  assert.ok(homeTurns([one("a", "AI", true), one("b", "Film", true)]).every((t) => t.length === 1)); // only Local left: one at a time
 });
 
 test("it waits 6 seconds, stops for a pointer, a finger and the keyboard, and stands still for less motion", () => {

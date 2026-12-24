@@ -2,16 +2,16 @@
 // docs/ADD_A_MARKET.md says what each line means and which checks run. `npm test` fails when something is missing, and warns when a date
 // has passed.
 //
-// All times are UTC. A market leaves the site by itself when its calls would close. Coins and gold are at the bottom (COINS): their
-// target comes from the live Chainlink price and their day is always the next Tuesday, so they never run out.
+// All times are UTC. A market leaves the site by itself when its calls would close. Two kinds never run out and are at the bottom:
+// WEEKLY always asks about the next full week, and COINS (coins and gold) about the next Tuesday, with a target from the live Chainlink price.
 // Plain facts only: nothing here may name odds, players or money, or say that a person, club or company supports Matchup.
 
-export type Topic = "AI" | "Music" | "Football" | "Film" | "Internet" | "Economy" | "Election";
+export type Topic = "AI" | "Music" | "Football" | "Film" | "Internet" | "Economy" | "Election" | "Crypto";
 export type Place = "Nigeria" | "United States" | "United Kingdom";
 export type Art =
-  | "ai" | "bitcoin" | "economy" | "ethereum" | "film" | "football" | "gold" | "hyperliquid" | "internet" | "music" | "news" | "nigeria" | "shares" | "solana" | "united-kingdom" | "united-states" | "xrp";
+  | "ai" | "arc-total" | "bitcoin" | "dominance" | "economy" | "ethereum" | "etf-flows" | "fear-greed" | "film" | "football" | "gold" | "hyperliquid" | "internet" | "music" | "news" | "nigeria" | "shares" | "solana" | "united-kingdom" | "united-states" | "xrp";
 /** A small drawing in the middle of a "this or that" picture */
-export type Icon = "ballot" | "chip" | "disc" | "football" | "microphone";
+export type Icon = "ballot" | "chart" | "chip" | "coins" | "disc" | "football" | "microphone" | "swap";
 type Link = { name: string; url: string };
 
 export type Listed = {
@@ -75,9 +75,8 @@ const aiRace = (key: string, a: string, b: string): Listed => ({
 });
 
 /** Two artists, who has more monthly listeners */
-const listeners = (key: string, a: string, b: string, idA: string, idB: string): Listed => ({
-  key, where: "real-world", country: null, topic: "Music", picture: { names: [a, b], icon: "microphone" },
-  title: `More Spotify listeners on 31 Jan: ${a} or ${b}?`,
+const listeners = (key: string, a: string, b: string, idA: string, idB: string, title = `More Spotify listeners on 31 Jan: ${a} or ${b}?`): Listed => ({
+  key, where: "real-world", country: null, topic: "Music", picture: { names: [a, b], icon: "microphone" }, title,
   question: `Who will have more monthly listeners on Spotify on 31 January 2027 at 17:00 UTC: ${a} or ${b}?`,
   rule: `The "monthly listeners" number on each artist's own Spotify page. ${a} is YES, ${b} is NO. Both pages are read and saved with the date and time in the same minute.`,
   tie: "If the two numbers are exactly the same, there is no result and everyone gets their stake back.",
@@ -134,6 +133,10 @@ export const MARKET_LIST: readonly Listed[] = [
   // ---------------------------------------------------------------- Real World: Music
   listeners("wizkid-or-davido", "Wizkid", "Davido", "3tVQdUvClmAT7URs9V3rsp", "0Y3agQaa6g2r0YmHPOO9rh"),
   listeners("burna-boy-or-rema", "Burna Boy", "Rema", "3wcj11K77LjEY1PkEazffa", "46pWGuE3dSwY3bMMXGBvVS"),
+  // 24 Dec 2026: Drake 96.4 million, Lady Gaga 94.2. Sia, Mariah Carey and Ed Sheeran were between them, lifted by Christmas songs
+  listeners("drake-or-lady-gaga", "Drake", "Lady Gaga", "3TVXtAsR1Inumwj472S9r4", "1HY2Jd0NmPuamShAr6KMms"),
+  // 24 Dec 2026: Bruno Mars 122.2 million, The Weeknd 120.9
+  listeners("bruno-mars-or-the-weeknd", "Bruno Mars", "The Weeknd", "0du5cEVh5yTK9QJze8zA0C", "1Xyo4u8uXC1ZmMpatF05PJ", "Bruno Mars or The Weeknd: more listeners on 31 Jan?"),
   grammy("tems-grammy", "Tems", "Best African Music Performance", "\"Big Daddy\"", "Tems wins the African Music Performance Grammy?"),
   grammy("davido-grammy", "Davido", "Best Global Music Album", "\"Oriadé\"", "Davido wins the Global Music Album Grammy?"),
   // ---------------------------------------------------------------- Real World: Football
@@ -194,6 +197,41 @@ export const MARKET_LIST: readonly Listed[] = [
     settles: "needs me", why: "Only one public counter exists, so there is no second source to compare.",
     checked: "24 Dec 2026: the counter works and showed 318 posts for its running week",
   },
+  // ---------------------------------------------------------------- Real World: Crypto on a set day (the weekly ones are in WEEKLY)
+  {
+    key: "fear-and-greed", where: "real-world", country: null, topic: "Crypto", picture: "fear-greed",
+    title: "Crypto Fear and Greed above 20 on 15 Jan?",
+    question: "Will the Crypto Fear and Greed Index be above 20 on 15 January 2027?",
+    rule: `The number from 0 (fear) to 100 (greed) that alternative.me publishes for 15 January 2027. 21 or higher is YES, 20 or lower is NO. ${COPY}`,
+    tie: "Exactly 20 is NO.",
+    trouble: "If the page is down, the number it shows later for that day counts. If no number is ever published for that day, there is no result.",
+    short: "Result from alternative.me", source: { name: "alternative.me", url: "https://alternative.me/crypto/fear-and-greed-index/" }, alsoRead: null,
+    closes: "2027-01-14T00:00Z", known: "2027-01-15T00:00Z", result: "2027-01-15T12:00Z", deadline: "2027-01-29T12:00Z",
+    settles: "needs me", why: "A program may read it, but the index has one publisher, so no second source can confirm it.",
+    checked: "24 Dec 2026: 13 today, between 5 and 19 for 40 days. The site allows use, also commercial, when it is named beside the number",
+  },
+  {
+    key: "bitcoin-dominance", where: "real-world", country: null, topic: "Crypto", picture: "dominance",
+    title: "Bitcoin dominance at 53% or higher on 22 Jan?",
+    question: "Will Bitcoin's share of the whole crypto market be 53% or higher on CoinGecko on 22 January 2027 at 17:00 UTC?",
+    rule: `The "Bitcoin dominance" written on CoinGecko's Global Charts page, with two decimals and not rounded. 53.00% or higher is YES, lower is NO. Other sites count other coins and do not matter. ${COPY}`,
+    tie: "Exactly 53.00% is YES.",
+    trouble: DOWN, short: "Result from CoinGecko", source: { name: "coingecko.com", url: "https://www.coingecko.com/en/global-charts" }, alsoRead: null,
+    closes: "2027-01-21T17:00Z", known: "2027-01-22T17:00Z", result: "2027-01-22T17:00Z", deadline: "2027-02-05T17:00Z",
+    settles: "needs me", why: "Every site counts it differently, so no second source can confirm it, and CoinGecko's data for programs shows another number than its page.",
+    checked: "24 Dec 2026: the page shows 52.71% (CoinGecko's API 53.92%, CoinMarketCap 54.99%)",
+  },
+  {
+    key: "arc-defi-total", where: "real-world", country: null, topic: "Crypto", picture: "arc-total",
+    title: "Arc's DeFi total at $600 million or higher on 29 Jan?",
+    question: "Will the total value locked in DeFi on Arc be $600 million or higher on 29 January 2027 at 17:00 UTC?",
+    rule: `"Total Value Locked in DeFi" on DefiLlama's page for Arc, with its normal settings. $600.00 million or higher is YES, lower is NO. ${COPY}`,
+    tie: "Exactly $600.00 million is YES.",
+    trouble: DOWN, short: "Result from DefiLlama", source: { name: "defillama.com", url: "https://defillama.com/chain/arc" }, alsoRead: null,
+    closes: "2027-01-28T17:00Z", known: "2027-01-29T17:00Z", result: "2027-01-29T17:00Z", deadline: "2027-02-12T17:00Z",
+    settles: "needs me", why: "DefiLlama's terms ask for its permission before a business uses its data by program, and no second source has this total.",
+    checked: "24 Dec 2026: $576.66 million, between 528 and 643 in the last 35 days",
+  },
 
   // ---------------------------------------------------------------- Local: Nigeria
   {
@@ -209,52 +247,16 @@ export const MARKET_LIST: readonly Listed[] = [
     checked: "24 Dec 2026: voting day and INEC's final list of candidates, inecnigeria.org",
   },
   {
-    key: "tinubu-16-states", where: "local", country: "Nigeria", topic: "Election", picture: "nigeria",
-    title: "Tinubu wins 16 states or more on 16 Jan?",
-    question: "Will Bola Tinubu get the most votes in 16 or more of Nigeria's 36 states in the presidential election of 16 January 2027?",
-    rule: "The state results INEC declares for the first round. A state counts when Bola Tinubu has more votes there than every other candidate. Abuja (FCT) is not a state and does not count. 16 or more is YES, 15 or fewer is NO.",
-    tie: "A state where he shares first place does not count.",
-    trouble: "If INEC has not declared all 36 states before the deadline, there is no result and everyone gets their stake back, unless the missing states can no longer change the answer.",
+    key: "tinubu-or-obi-lagos", where: "local", country: "Nigeria", topic: "Election", picture: { names: ["Tinubu", "Obi"], icon: "ballot" },
+    title: "Who gets more votes in Lagos: Tinubu or Obi?",
+    question: "Who will get more votes in Lagos State in Nigeria's presidential election of 16 January 2027: Bola Tinubu or Peter Obi?",
+    rule: "The Lagos State result of the first round, as declared by Nigeria's Independent National Electoral Commission (INEC). Bola Tinubu is YES, Peter Obi is NO. Only these two count, also when another candidate has more votes. Court cases after that change nothing.",
+    tie: "If both have exactly the same number of votes, there is no result and everyone gets their stake back.",
+    trouble: "If INEC declares no Lagos result before the deadline, or one of the two is no longer a candidate on voting day, there is no result and everyone gets their stake back.",
     short: "Result from INEC", source: INEC, alsoRead: null,
     closes: "2027-01-15T22:00Z", known: "2027-01-16T07:30Z", result: "2027-01-17T23:00Z", deadline: "2027-02-15T23:00Z",
-    settles: "needs me", why: "The state results have to be counted by hand from INEC's announcement.",
-    checked: "24 Dec 2026: voting day and INEC's final list of candidates, inecnigeria.org",
-  },
-  {
-    key: "lagos-governor", where: "local", country: "Nigeria", topic: "Election", picture: "nigeria",
-    title: "Obafemi Hamzat wins the Lagos governor election?",
-    question: "Will INEC declare Obafemi Hamzat the winner of the 2027 Lagos State governor election?",
-    rule: "Only the official declaration of Nigeria's Independent National Electoral Commission (INEC) counts. YES if INEC declares Obafemi Hamzat elected, NO if it declares another person. Court cases after that change nothing.",
-    tie: "A second vote counts if INEC declares its winner before the deadline.",
-    trouble: "If the vote is postponed and nobody is declared before the deadline, there is no result and everyone gets their stake back.",
-    short: "Result from INEC", source: INEC, alsoRead: null,
-    closes: "2027-02-05T22:00Z", known: "2027-02-06T07:30Z", result: "2027-02-07T23:00Z", deadline: "2027-03-06T23:00Z",
-    settles: "needs me", why: "INEC announces the winner in words, and there is no second official source.",
-    checked: "24 Dec 2026: voting day (6 February) and INEC's final list for Lagos, inecnigeria.org",
-  },
-  {
-    key: "headies-album", where: "local", country: "Nigeria", topic: "Music", picture: "music",
-    title: "Wizkid wins Album of the Year at the Headies?",
-    question: "Will Wizkid win Album of the Year at the 18th Headies Awards for \"Morayo\"?",
-    rule: "YES if the Headies names Wizkid as a winner of Album of the Year at its Toronto finale of 10 and 11 April 2027, also when the award is shared. Any other outcome is NO.",
-    tie: "A shared award counts as a win.",
-    trouble: "If the finale is moved, the new date counts as long as it is before the deadline. If it is moved past the deadline, there is no result and everyone gets their stake back.",
-    short: "Result from theheadies.com", source: { name: "theheadies.com", url: "https://theheadies.com/18th-headies-nominees/" }, alsoRead: null,
-    closes: "2027-04-09T22:00Z", known: "2027-04-10T12:00Z", result: "2027-04-12T12:00Z", deadline: "2027-05-10T12:00Z",
-    settles: "needs me", why: "The winner appears on one official page, often as a picture.",
-    checked: "24 Dec 2026: nominees and the new date on theheadies.com. The finale has been moved once already",
-  },
-  {
-    key: "nigeria-rate", where: "local", country: "Nigeria", topic: "Economy", picture: "economy",
-    title: "Nigeria's central bank lowers its rate on 23 Feb?",
-    question: "Will the Central Bank of Nigeria lower its main interest rate at its meeting of 22 and 23 February 2027?",
-    rule: "The Monetary Policy Rate in the communique of the Central Bank of Nigeria. Lower than after the meeting of November 2026 is YES. The same or higher is NO. Other measures do not count.",
-    tie: null,
-    trouble: `If the meeting is moved, the moved meeting counts. ${DOWN}`,
-    short: "Result from cbn.gov.ng", source: { name: "cbn.gov.ng", url: "https://www.cbn.gov.ng/MonetaryPolicy/decisions.html" }, alsoRead: null,
-    closes: "2027-02-21T22:00Z", known: "2027-02-23T09:00Z", result: "2027-02-23T14:00Z", deadline: "2027-03-16T14:00Z",
-    settles: "needs me", why: "The decision comes as a PDF, and there is no second source.",
-    checked: "23 Dec 2026: meeting days in the bank's November communique, cbn.gov.ng",
+    settles: "needs me", why: "INEC announces the state result in words, and there is no second official source.",
+    checked: "24 Dec 2026: both are on INEC's final list of 31 October 2026 (Tinubu for APC, Obi for NDC), inecnigeria.org",
   },
   // ---------------------------------------------------------------- Local: United States
   {
@@ -278,18 +280,6 @@ export const MARKET_LIST: readonly Listed[] = [
     trouble: `If the release is late, the first one published counts. ${DOWN}`,
     short: "Result from bls.gov", source: { name: "bls.gov", url: "https://www.bls.gov/news.release/cpi.htm" }, alsoRead: null,
     closes: "2027-01-12T13:30Z", known: "2027-01-13T13:30Z", result: "2027-01-13T13:30Z", deadline: "2027-02-10T13:30Z",
-    settles: "automatic", why: "BLS and FRED. The desk can already read this one.",
-    checked: "23 Dec 2026: release day on bls.gov",
-  },
-  {
-    key: "us-jobs", where: "local", country: "United States", topic: "Economy", picture: "united-states",
-    title: "US unemployment exactly 4.0% for December?",
-    question: "Will the US unemployment rate for December 2026 be exactly 4.0%?",
-    rule: "The rate printed in the first Employment Situation news release of the US Bureau of Labor Statistics for that month. 4.0% is YES, any other number is NO. Later corrections do not count.",
-    tie: null,
-    trouble: `If the release is late, the first one published counts. ${DOWN}`,
-    short: "Result from bls.gov", source: { name: "bls.gov", url: "https://www.bls.gov/news.release/empsit.htm" }, alsoRead: null,
-    closes: "2027-01-07T13:30Z", known: "2027-01-08T13:30Z", result: "2027-01-08T13:30Z", deadline: "2027-02-05T13:30Z",
     settles: "automatic", why: "BLS and FRED. The desk can already read this one.",
     checked: "23 Dec 2026: release day on bls.gov",
   },
@@ -333,11 +323,77 @@ export const MARKET_LIST: readonly Listed[] = [
   },
 ];
 
-/** The order of the two cards on the home page: these first, then the others (Nigeria before other countries, soonest result first), then `last`. */
-export const HOME_ORDER: { first: readonly string[]; last: readonly string[] } = {
-  first: ["wizkid-or-davido", "man-united-bottom-three", "google-or-openai", "bitcoin", "arsenal-or-man-city", "nigeria-election"],
-  last: ["nigeria-rate", "fed-rate", "bank-of-england", "us-jobs"],
-};
+/** One full week, Monday 00:00 UTC to the next Monday 00:00 UTC. Days as people write them: "28 Dec", "28 December 2026". */
+export type Week = { from: string; to: string; friday: string; fromLong: string; toLong: string; fridayLong: string; closes: string; start: string; end: string; read: string; deadline: string };
+type Shared = "where" | "country" | "topic" | "closes" | "known" | "result" | "deadline";
+const LLAMA = "DefiLlama's terms ask for its permission before a business uses its data by program.";
+const llama = (path: string): Link => ({ name: "defillama.com", url: `https://defillama.com/${path}` });
+const LATE = "If a page is down or a day is still missing, the first reading with all days counts.";
+const SAME = "If both numbers are exactly the same, there is no result and everyone gets their stake back.";
+
+/** Crypto markets about the next full week: they move on to the week after by themselves. Calls close two hours before the week starts. */
+const weekly = (key: string, make: (w: Week) => Omit<Listed, Shared | "key"> & { result?: string }) => ({
+  key,
+  make: (w: Week): Listed => ({ key, where: "real-world", country: null, topic: "Crypto", closes: w.closes, known: w.start, result: w.read, deadline: w.deadline, ...make(w) }),
+});
+export const WEEKLY = [
+  weekly("eth-or-sol", (w) => ({
+    picture: { names: ["ETH", "SOL"], icon: "chart" },
+    title: `ETH or SOL: bigger gain from ${w.from} to ${w.to}?`,
+    question: `Which price will gain more from Monday ${w.fromLong}, 00:00 UTC, to the end of Sunday ${w.toLong} (UTC): ETH or SOL?`,
+    rule: "Chainlink's ETH/USD and SOL/USD prices on Arc. For each coin: the last price at or before the start, the last one at or before the end, and the change in percent. ETH is YES, SOL is NO. If both fall, the smaller fall wins.",
+    tie: "If both changes are exactly the same, there is no result and everyone gets their stake back.",
+    trouble: "If one of the four prices is more than 25 hours old, there is no result and everyone gets their stake back.",
+    short: "Result from Chainlink", source: { name: "Chainlink prices on Arc", url: "https://docs.chain.link/data-feeds/price-feeds/addresses?network=arc" }, alsoRead: null,
+    result: w.end, // the two last prices are there at once
+    settles: "automatic", why: "Chainlink's prices on Arc and Chainlink's prices on Ethereum.",
+    checked: "24 Dec 2026: both prices read on Arc and on Ethereum. In 13 weeks ETH did better 6 times and SOL 7 times",
+  })),
+  weekly("solana-or-base", (w) => ({
+    picture: { names: ["Solana", "Base"], icon: "swap" },
+    title: `Solana or Base: more DEX volume, ${w.from} to ${w.to}?`,
+    question: `Which chain will have more DEX volume from Monday ${w.fromLong} to Sunday ${w.toLong} (UTC): Solana or Base?`,
+    rule: `DEX volume is the value of all swaps on a chain's decentralized exchanges. The seven daily numbers on DefiLlama's page for each chain are added up. Solana is YES, Base is NO. ${COPY}`,
+    tie: SAME, trouble: LATE, short: "Result from DefiLlama", source: llama("dexs/chain/solana"), alsoRead: llama("dexs/chain/base"),
+    settles: "needs me", why: `${LLAMA} No free second source has the whole week.`,
+    checked: "24 Dec 2026: last 7 days Solana $6.35 billion, Base $6.82 billion",
+  })),
+  weekly("usdt-or-usdc", (w) => ({
+    picture: { names: ["USDT", "USDC"], icon: "coins" },
+    title: `USDT or USDC: bigger rise in supply, ${w.from} to ${w.to}?`,
+    question: `Which supply will grow by more dollars from Monday ${w.fromLong}, 00:00 UTC, to the end of Sunday ${w.toLong} (UTC): USDT or USDC?`,
+    rule: `The amount in circulation on DefiLlama's page for each coin, at the start and at the end. The change in dollars counts, not in percent. USDT is YES, USDC is NO. If both fall, the smaller fall wins. ${COPY}`,
+    tie: SAME, trouble: LATE, short: "Result from DefiLlama", source: llama("stablecoin/tether"), alsoRead: llama("stablecoin/usd-coin"),
+    settles: "needs me", why: `${LLAMA} CoinGecko is the second source to compare.`,
+    checked: "24 Dec 2026: both pages work. DefiLlama and CoinGecko named the same winner in each of the last 4 weeks",
+  })),
+  weekly("lighter-or-variational", (w) => ({
+    picture: { names: ["Lighter", "Variational"], icon: "swap" },
+    title: `Lighter or Variational: more volume, ${w.from} to ${w.to}?`,
+    question: `Which exchange will have more perps volume from Monday ${w.fromLong} to Sunday ${w.toLong} (UTC): Lighter or Variational?`,
+    rule: `Perps are futures without an end date. The seven daily perps volume numbers on DefiLlama's page for each exchange, on all chains, are added up. Lighter is YES, Variational is NO. ${COPY}`,
+    tie: SAME, trouble: LATE, short: "Result from DefiLlama", source: llama("protocol/perps/lighter"), alsoRead: llama("protocol/perps/variational"),
+    settles: "needs me", why: `${LLAMA} The exchanges' own numbers cover only the last 24 hours.`,
+    checked: "24 Dec 2026: last 7 days Lighter $16.25 billion, Variational $15.31 billion",
+  })),
+  weekly("bitcoin-etf-flows", (w) => ({
+    picture: "etf-flows",
+    title: `Bitcoin ETFs: more money in than out, ${w.from} to ${w.friday}?`,
+    question: `Will more money go into the US spot Bitcoin ETFs than out of them from Monday ${w.fromLong} to Friday ${w.fridayLong}?`,
+    rule: `The "Total" column of Farside Investors' Bitcoin ETF table, added up for the trading days of that week. Above zero is YES, zero or below is NO. Days when US exchanges are closed do not count. ${COPY}`,
+    tie: "Exactly zero is NO.", trouble: LATE, short: "Result from Farside Investors", source: { name: "farside.co.uk", url: "https://farside.co.uk/btc/" }, alsoRead: null,
+    settles: "needs me", why: "Farside's page refuses programs. SoSoValue's weekly total, printed by The Block, is the second source to compare.",
+    checked: "24 Dec 2026: 7 to 11 December plus $571 million, 14 to 18 December minus $902 million, the same in both sources",
+  })),
+] as const;
+
+/** The first turns of the two cards on the home page. The others follow by themselves (lib/big-markets.ts). */
+export const HOME_FIRST: readonly (readonly [string, string])[] = [
+  ["bitcoin", "google-or-openai"],
+  ["man-united-bottom-three", "solana-or-base"],
+  ["wizkid-or-davido", "eth-or-sol"],
+  ["odyssey-best-picture", "tinubu-or-obi-lagos"],
+];
 
 /** Coins and gold: the live Chainlink price makes the target, rounded to `step`. The addresses of the
  * Chainlink feeds are in app/api/market-prices/route.ts. */

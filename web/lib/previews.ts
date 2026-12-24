@@ -2,10 +2,10 @@
 // list in lib/market-list.ts. There is no contract behind them, so they hold no odds, players, volume or contract address, and nothing
 // here can reach a wallet (lib/previews.test.ts checks the pages too).
 //
-// They never go stale: one with a date is gone when its calls would close, and the coins and gold always ask about the next Tuesday,
-// with a target from the live price. No React and no network, so it can be tested.
+// They never go stale: one with a date is gone when its calls would close, the weekly ones always ask about the next full week, and the
+// coins and gold about the next Tuesday, with a target from the live price. No React and no network, so it can be tested.
 import { at } from "./market-check.ts";
-import { COINS, HOME_ORDER, MARKET_LIST, type Art, type CoinKey, type Icon, type Listed, type Place, type Topic } from "./market-list.ts";
+import { COINS, MARKET_LIST, WEEKLY, type Art, type CoinKey, type Icon, type Listed, type Place, type Topic, type Week } from "./market-list.ts";
 
 const DAY = 86_400;
 
@@ -22,7 +22,7 @@ export type Preview = {
   key: string;
   where: "real-world" | "local";
   country: Place | null;
-  topic: Topic | "Crypto" | "Gold";
+  topic: Topic | "Gold";
   art: Art | null;
   /** Two names instead of YES and NO */
   versus: Versus | null;
@@ -49,6 +49,22 @@ export function nextTuesday(nowSec: number): number {
   while (t < from || utc(t).getUTCDay() !== 2) t += DAY;
   return t;
 }
+
+/** The next full week, Monday to Sunday (UTC), that is at least a day away. */
+export function nextWeek(nowSec: number): Week {
+  const from = nowSec + DAY;
+  let start = Math.ceil(from / DAY) * DAY;
+  while (utc(start).getUTCDay() !== 1) start += DAY;
+  const short = (sec: number) => utc(sec).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).replace("Sept", "Sep");
+  const iso = (sec: number) => `${utc(sec).toISOString().slice(0, 16)}Z`;
+  const [friday, sunday] = [start + 4 * DAY, start + 6 * DAY];
+  // read on Tuesday at noon: by then the sources have every day of the week
+  const read = start + 8.5 * DAY;
+  return {
+    from: short(start), to: short(sunday), friday: short(friday), fromLong: longDay(start), toLong: longDay(sunday), fridayLong: longDay(friday),
+    closes: iso(start - 2 * 3600), start: iso(start), end: iso(start + 7 * DAY), read: iso(read), deadline: iso(read + 14 * DAY),
+  };
+}
 const longDay = (sec: number) => utc(sec).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** The target of a coin: the live price rounded to a clear number. */
@@ -59,13 +75,8 @@ export type Prices = Partial<Record<CoinKey, number | null>>;
 /** The groups a card belongs to: Real World by topic, Local by country */
 export const groupOf = (p: Pick<Preview, "where" | "country" | "topic">): string => (p.where === "local" ? p.country! : p.topic);
 
-/** The order in which they take turns on the home page (HOME_ORDER). Keeps "soonest first" inside each step. */
-export function homeOrder<T extends Pick<Preview, "key" | "country">>(list: readonly T[]): T[] {
-  const { first, last } = HOME_ORDER;
-  const place = (p: T) =>
-    first.includes(p.key) ? first.indexOf(p.key) : last.includes(p.key) ? first.length + 2 + last.indexOf(p.key) : first.length + (p.country === null || p.country === "Nigeria" ? 0 : 1);
-  return [...list].sort((a, b) => place(a) - place(b));
-}
+/** For the turns on the home page: coin prices and other crypto are two kinds, every other topic is one. */
+export const kindOf = (p: Pick<Preview, "key" | "topic" | "coin">): string => (p.topic === "Crypto" && (p.coin || p.key === "eth-or-sol") ? "Coin prices" : p.topic);
 
 function fromList(m: Listed): Preview {
   const versus = typeof m.picture === "object" ? m.picture : null;
@@ -98,15 +109,17 @@ function coinPreview(c: (typeof COINS)[number], nowSec: number, prices: Prices):
 }
 
 /** Every address a preview page can have. */
-export const PREVIEW_KEYS: readonly string[] = [...COINS.map((c) => c.key), ...MARKET_LIST.map((m) => m.key)];
+export const PREVIEW_KEYS: readonly string[] = [...COINS.map((c) => c.key), ...WEEKLY.map((w) => w.key), ...MARKET_LIST.map((m) => m.key)];
 export const isPreviewKey = (key: string) => PREVIEW_KEYS.includes(key);
 export const isCoinKey = (key: string) => COINS.some((c) => c.key === key);
 
-/** Every market that can still open, soonest result first. `prices` are the live prices the coin targets are made from. */
+/** Every market that can still open: Real World by result time, Local by closing time, soonest first. `prices` are the live prices the coin targets are made from. */
 export function previewsNow(nowSec: number, prices: Prices): Preview[] {
-  return [...COINS.map((c) => coinPreview(c, nowSec, prices)), ...DATED]
+  const week = nextWeek(nowSec);
+  const when = (p: Preview) => (p.where === "local" ? p.closes : p.resultTime);
+  return [...COINS.map((c) => coinPreview(c, nowSec, prices)), ...WEEKLY.map((w) => fromList(w.make(week))), ...DATED]
     .filter((p): p is Preview => p !== null && p.closes > nowSec)
-    .sort((a, b) => a.resultTime - b.resultTime);
+    .sort((a, b) => when(a) - when(b));
 }
 
 /** A market with a date, whatever the time is now: the page can be built ahead with its text. */

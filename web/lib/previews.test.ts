@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { COINS, MARKET_LIST } from "./market-list.ts";
+import { COINS, MARKET_LIST, WEEKLY } from "./market-list.ts";
 import { listedPreview, nextTuesday, previewByKey, previewsNow, targetFor } from "./previews.ts";
 
 const web = path.resolve(import.meta.dirname, "..");
@@ -11,16 +11,18 @@ const sec = (iso: string) => Date.parse(iso) / 1000;
 const PRICES = { BTC: 47_212, ETH: 1_510.2, SOL: 71.3, HYPE: 68.12, XRP: 0.7747, PAXG: 3_594.5 };
 const DAY = 86_400;
 
-test("only markets that can still open, soonest result first; the coins and gold never run out", () => {
+test("only markets that can still open, soonest first; the coins, gold and weekly ones never run out", () => {
   for (let now = sec("2026-12-24T12:00:00Z"); now < sec("2028-12-31T00:00:00Z"); now += DAY / 2 + 977) {
     const list = previewsNow(now, PRICES);
     const when = new Date(now * 1000).toISOString();
     assert.equal(list.filter((p) => p.coin).length, COINS.length, when);
+    for (const w of WEEKLY) assert.ok(list.some((p) => p.key === w.key), `${w.key} ${when}`);
     assert.ok(list.every((p) => p.closes > now && p.resultTime > p.closes && p.deadline > p.resultTime), when);
-    assert.deepEqual(list.map((p) => p.resultTime), list.map((p) => p.resultTime).sort((a, b) => a - b), when);
+    const world = list.filter((p) => p.where === "real-world").map((p) => p.resultTime);
+    assert.deepEqual(world, [...world].sort((a, b) => a - b), when);
     assert.equal(new Set(list.map((p) => p.key)).size, list.length, when);
   }
-  assert.equal(previewsNow(sec("2026-12-24T12:00:00Z"), {}).length, MARKET_LIST.filter((m) => sec(m.closes) > sec("2026-12-24T12:00:00Z")).length);
+  assert.equal(previewsNow(sec("2026-12-24T12:00:00Z"), {}).length, MARKET_LIST.filter((m) => sec(m.closes) > sec("2026-12-24T12:00:00Z")).length + WEEKLY.length);
 });
 
 test("targets come from the live price; without one the coin is left out, not guessed", () => {
@@ -53,7 +55,7 @@ test("a market is gone when its calls would close, also by its address", () => {
 
 test("no odds, players, volume, contract address or em dash in any of them", () => {
   for (const p of previewsNow(sec("2026-12-24T12:00:00Z"), PRICES)) {
-    const text = [p.title("1 Jan"), p.question, p.rule, p.tie, p.trouble, p.short, ...p.sources.map((s) => s.url)].join(" ");
+    const text = [p.title("1 Jan"), p.question, p.rule, p.tie, p.trouble, p.short, ...p.sources.map((s) => s.url)].join(" ").replace(/(DEX|perps|more) volume/gi, ""); // what those markets ask about, not our own numbers
     assert.doesNotMatch(text, /\b(bet|odds|players?|volume|chance)\b|0x[0-9a-f]{4}|\u2014/i, p.key);
   }
 });

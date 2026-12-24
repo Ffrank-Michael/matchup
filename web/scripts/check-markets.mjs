@@ -3,19 +3,22 @@
 //   npm run check-markets             the warnings
 //   npm run check-markets -- --table  every market with its times (UTC), who settles it and its source
 try {
-  const { COINS, MARKET_LIST } = await import("../lib/market-list.ts");
+  const { COINS, MARKET_LIST, WEEKLY } = await import("../lib/market-list.ts");
+  const { nextWeek } = await import("../lib/previews.ts");
   const { at, expiredWarnings, lowWarnings, marketsLeft, problemsIn } = await import("../lib/market-check.ts");
   const now = Date.now() / 1000;
   const left = marketsLeft(now);
-  console.log(`Markets that can still open: ${left["real-world"] + COINS.length} Real World (${COINS.length} of them coins and gold, which never end), ${left.local} Local.`);
-  for (const w of [...lowWarnings(now, COINS.length), ...expiredWarnings(now), ...MARKET_LIST.flatMap((m) => problemsIn(m, now))]) console.log(`WARNING: ${w}`);
+  const weekly = WEEKLY.map((w) => w.make(nextWeek(now)));
+  const rolling = COINS.length + WEEKLY.length;
+  console.log(`Markets that can still open: ${left["real-world"] + rolling} Real World (${rolling} of them coins, gold and weekly ones, which never end), ${left.local} Local.`);
+  for (const w of [...lowWarnings(now, rolling), ...expiredWarnings(now), ...[...MARKET_LIST, ...weekly].flatMap((m) => problemsIn(m, now))]) console.log(`WARNING: ${w}`);
   // when will it run low?
-  const day = [...MARKET_LIST].map((m) => at(m.closes)).sort((a, b) => a - b).find((t) => t > now && lowWarnings(t, COINS.length).length);
-  if (day && !lowWarnings(now, COINS.length).length) console.log(`The list runs low on ${new Date(day * 1000).toISOString().slice(0, 10)}. How to add one: docs/ADD_A_MARKET.md`);
+  const day = [...MARKET_LIST].map((m) => at(m.closes)).sort((a, b) => a - b).find((t) => t > now && lowWarnings(t, rolling).length);
+  if (day && !lowWarnings(now, rolling).length) console.log(`The list runs low on ${new Date(day * 1000).toISOString().slice(0, 10)}. How to add one: docs/ADD_A_MARKET.md`);
   if (process.argv.includes("--table")) {
     const t = (s) => s.replace("T", " ").replace("Z", "");
     console.log("\n| Market | Closes (UTC) | Read at (UTC) | Refund after (UTC) | Settled | Source |\n|---|---|---|---|---|---|");
-    for (const m of [...MARKET_LIST].sort((a, b) => at(a.result) - at(b.result))) console.log(`| ${m.title} | ${t(m.closes)} | ${t(m.result)} | ${t(m.deadline)} | ${m.settles} | [${m.source.name}](${m.source.url}) |`);
+    for (const m of [...MARKET_LIST, ...weekly].sort((a, b) => at(a.result) - at(b.result))) console.log(`| ${m.title} | ${t(m.closes)} | ${t(m.result)} | ${t(m.deadline)} | ${m.settles} | [${m.source.name}](${m.source.url}) |`);
   }
 } catch (e) {
   console.log(`(the market list could not be checked here: ${String(e.message).split("\n")[0]})`);

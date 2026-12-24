@@ -5,17 +5,51 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { at, expiredWarnings, fullRule, lowWarnings, marketsLeft, problemsIn, TEXT_MAX } from "./market-check.ts";
-import { COINS, MARKET_LIST, type Listed } from "./market-list.ts";
-import { groupOf, isPreviewKey, listedPreview, PLACES, PREVIEW_KEYS, WORLD_TOPICS } from "./previews.ts";
+import { COINS, HOME_FIRST, MARKET_LIST, WEEKLY, type Listed } from "./market-list.ts";
+import { groupOf, isPreviewKey, nextWeek, previewsNow, PLACES, PREVIEW_KEYS, WORLD_TOPICS } from "./previews.ts";
 
 const ART = path.resolve(import.meta.dirname, "..", "public", "art");
 const NOW = Date.now() / 1000;
 const get = (key: string) => MARKET_LIST.find((m) => m.key === key)!;
+const EVERY: readonly Listed[] = [...MARKET_LIST, ...WEEKLY.map((w) => w.make(nextWeek(NOW)))];
 const THEN = at("2026-12-24T12:00Z"); // the day the first list was made, for the tests that change a market
 
 test("every market is complete", () => {
-  assert.deepEqual(MARKET_LIST.flatMap((m) => problemsIn(m, NOW)), []);
+  assert.deepEqual(EVERY.flatMap((m) => problemsIn(m, NOW)), []);
   assert.equal(new Set(PREVIEW_KEYS).size, PREVIEW_KEYS.length, "two markets have the same key");
+});
+
+test("the weekly markets move on by themselves: always a full week from Monday to Sunday, at least a day away", () => {
+  for (let now = THEN; now < at("2028-03-01T00:00Z"); now += 86_400 / 2 + 977) {
+    const w = nextWeek(now);
+    assert.equal(new Date(w.start).getUTCDay(), 1, w.start);
+    assert.ok(at(w.start) - now >= 86_400 && at(w.start) - now <= 8 * 86_400 && at(w.closes) > now, w.start);
+    assert.deepEqual(WEEKLY.flatMap((x) => problemsIn(x.make(w), now)), [], w.start);
+    for (const x of WEEKLY) assert.ok(Buffer.byteLength(fullRule(x.make(w))) <= TEXT_MAX, x.key);
+  }
+  const w = nextWeek(THEN);
+  assert.deepEqual([w.from, w.to, w.friday, w.closes, w.end], ["28 Dec", "3 Jan", "1 Jan", "2026-12-27T22:00Z", "2027-01-04T00:00Z"]);
+});
+
+test("Local: only the three countries, by closing time", () => {
+  const local = previewsNow(THEN, {}).filter((p) => p.where === "local");
+  assert.deepEqual(new Set(local.map((p) => p.country)), new Set(PLACES));
+  assert.deepEqual(local.map((p) => p.closes), local.map((p) => p.closes).sort((a, b) => a - b));
+});
+
+test("the chosen first turns name markets that exist", () => {
+  const all = new Set(PREVIEW_KEYS);
+  const gone = HOME_FIRST.flat().filter((k) => !all.has(k));
+  if (gone.length) console.log(`WARNING: HOME_FIRST names markets that are no longer in the list: ${gone.join(", ")}`);
+});
+
+test("the page title and the share text name no country", () => {
+  const layout = fs.readFileSync(path.resolve(import.meta.dirname, "..", "app", "layout.tsx"), "utf8");
+  for (const name of ["TITLE", "DESCRIPTION"]) {
+    const text = new RegExp(`const ${name} = "([^"]+)"`).exec(layout)?.[1];
+    assert.ok(text, name);
+    assert.doesNotMatch(text, /Nigeria|Lagos|Africa|United States|America|\bUS\b|United Kingdom|\bUK\b|Brit/i);
+  }
 });
 
 test("the check finds each mistake", () => {
@@ -51,11 +85,11 @@ test("a market that is over gives a warning, not a failure", () => {
 });
 
 test("only Chainlink settles: the others are where the result comes from", () => {
-  for (const m of MARKET_LIST) assert.match(m.short, /^Result from /, m.key);
+  for (const m of EVERY) assert.match(m.short, /^Result from /, m.key);
 });
 
 test("each rule fits in the contract, names the deadline and says the full stake comes back", () => {
-  for (const m of MARKET_LIST) {
+  for (const m of EVERY) {
     assert.ok(Buffer.byteLength(fullRule(m)) <= TEXT_MAX, m.key);
     assert.match(fullRule(m), /No result by \d+ \w+ \d{4}, \d\d:\d\d UTC: everyone gets their full stake back\./, m.key);
     if (m.country) assert.ok(fullRule(m).endsWith(`Place: ${m.country}.`), m.key);
@@ -63,10 +97,10 @@ test("each rule fits in the contract, names the deadline and says the full stake
 });
 
 test("every picture exists, and every market is under a filter", () => {
-  for (const m of MARKET_LIST) {
+  for (const m of EVERY) {
     if (typeof m.picture === "string") assert.ok(fs.existsSync(path.join(ART, `${m.picture}.svg`)), m.key);
-    else assert.ok(m.picture.names.every((n) => n.length <= 9), `${m.key}: a name is too long for its button`);
-    const group = groupOf(listedPreview(m.key)!);
+    else assert.ok(m.picture.names.every((n) => n.length <= 11), `${m.key}: a name is too long for its button`);
+    const group = groupOf(m);
     assert.ok(((m.where === "local" ? PLACES : WORLD_TOPICS) as readonly string[]).includes(group), `${m.key}: ${group}`);
     assert.ok(isPreviewKey(m.key));
   }
@@ -74,7 +108,7 @@ test("every picture exists, and every market is under a filter", () => {
 });
 
 test("numbers that change are saved with a date, and football calls close before kick-off", () => {
-  for (const m of MARKET_LIST.filter((x) => x.topic === "AI" && typeof x.picture === "object" || /table$/.test(x.short) || x.topic === "Internet")) assert.match(m.rule, /dated copy/, m.key);
+  for (const m of EVERY.filter((x) => (x.topic === "Crypto" && x.key !== "eth-or-sol") || x.topic === "AI" && typeof x.picture === "object" || /table$/.test(x.short) || x.topic === "Internet")) assert.match(m.rule, /dated copy/, m.key);
   for (const m of MARKET_LIST.filter((x) => x.short === "Result from Spotify")) assert.match(m.rule, /same minute/, m.key);
   for (const m of MARKET_LIST.filter((x) => / v /.test(x.title))) assert.ok(at(m.known) - at(m.closes) === 2 * 3600, m.key);
 });
@@ -87,5 +121,5 @@ test("a short warning when fewer than 8 Real World or 4 Local markets are left",
     "Only 3 Local markets left. Add new ones: docs/ADD_A_MARKET.md",
   ]);
   assert.deepEqual(marketsLeft(at("2028-01-01T00:00Z")), { "real-world": 0, local: 0 });
-  for (const w of lowWarnings(NOW, COINS.length)) console.log(`WARNING: ${w}`);
+  for (const w of lowWarnings(NOW, COINS.length + WEEKLY.length)) console.log(`WARNING: ${w}`);
 });

@@ -15,7 +15,18 @@ When: the day it happens
 Source: the web page that decides
 ```
 
+Local has three countries only: Nigeria, the United States and the United Kingdom.
+
 Example: "Real World, Football. Does Arsenal win against Chelsea on 20 February? Source: premierleague.com."
+
+## Is it a good market?
+
+Check these four before anything else. If one is "no", choose another question or a closer pair.
+
+1. **People already argue about it.**
+2. **It is close.** Look at today's numbers and the last weeks. If one side is far ahead, find a closer pair or level.
+3. **One public page shows the result at a clear time.**
+4. **Nobody can easily fake it or know it early.**
 
 ## What must be true
 
@@ -26,7 +37,7 @@ Example: "Real World, Football. Does Arsenal win against Chelsea on 20 February?
 5. **What happens when something goes wrong:** the page is down, a match is moved, the source closes.
 6. **Calls close at least 1 hour before anybody can know the answer:** before kick-off, before voting starts, before a ceremony, before a number comes out.
 7. **A deadline 7 to 30 days after the result time.** No result by then: everyone gets their full stake back.
-8. **"automatic" or "needs me".** Automatic only when a program can read two public sources by itself.
+8. **"automatic" or "needs me".** Automatic only when a program can read two public sources by itself, and the terms of both allow it.
 9. Never about anyone's private life, health, family or death. No logos and no real faces. No claim that a person, club or company supports Matchup.
 
 ## What Claude checks
@@ -58,5 +69,13 @@ npm run check-markets
 npm run check-markets -- --table
 ```
 
-Bitcoin, Ethereum, Solana, HYPE, XRP and gold never run out: they always ask about the next Tuesday, with a target from the live
-Chainlink price. They are at the bottom of the same file.
+These never run out. They are at the bottom of the same file:
+
+- Bitcoin, Ethereum, Solana, HYPE, XRP and gold (`COINS`) always ask about the next Tuesday, with a target from the live Chainlink price.
+- The weekly crypto markets (`WEEKLY`) always ask about the next full week, Monday to Sunday (UTC). Calls close on the Sunday before, at
+  22:00 UTC. Look now and then if each pair is still close.
+
+## The two cards on the home page
+
+`HOME_FIRST` in the same file names the first turns. All other markets follow by themselves: about one card in six is Local, and the same
+topic is never side by side or in the next turn. Coin prices and other crypto count as two topics there.

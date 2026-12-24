@@ -6,20 +6,21 @@ import * as React from "react";
 import { shortDay } from "@/lib/event-title";
 import { previewHref } from "@/lib/market-links";
 import { formatUsd } from "@/lib/markets";
-import { groupOf, PLACES, WORLD_TOPICS } from "@/lib/previews";
+import { groupOf, WORLD_TOPICS } from "@/lib/previews";
 import { usePreviews } from "@/lib/use-previews";
 
 import { Choices } from "./choices";
 import { ListNote } from "./list";
 import { Picture } from "./picture";
 
-/** The "Opening soon" cards with their filter, soonest result first: links to a page about each market, nothing else. */
+/** The "Opening soon" cards with their filter, soonest first: links to a page about each market, nothing else. */
 export function PreviewCards({ where }: { where: "real-world" | "local" }) {
   const { previews, priceOf } = usePreviews();
   const [picked, setPicked] = React.useState("All");
   const all = previews?.filter((p) => p.where === where);
   if (!all) return <ListNote>Loading</ListNote>;
-  const groups = (where === "local" ? PLACES : WORLD_TOPICS).filter((g) => all.some((p) => groupOf(p) === g)) as string[];
+  // countries in the order of their markets, so none has a fixed first place
+  const groups: string[] = where === "local" ? [...new Set(all.map(groupOf))] : WORLD_TOPICS.filter((g) => all.some((p) => groupOf(p) === g));
   const group = groups.includes(picked) ? picked : "All";
   const cards = all.filter((p) => group === "All" || groupOf(p) === group);
   if (!all.length) return <ListNote>New markets will show up here soon.</ListNote>;

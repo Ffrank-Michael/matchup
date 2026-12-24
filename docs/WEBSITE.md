@@ -100,8 +100,8 @@ Files: `market-card.tsx`, `chart-sheet.tsx`, `price-chart.tsx`, `agent-strip.tsx
 ## Tabs and the big market (24 December 2026)
 
 - Four tabs under the header, kept in the address: `/` (Up or Down, the home page), `/?tab=coin-vs-coin`, `/?tab=real-world`, `/?tab=local`.
-- Home: two cards, Real World on the left and Local on the right, that change together every 6 seconds; under 768 px one card at a time. Every market gets its turn and no topic comes twice in a row. Then the page as described above, unchanged.
+- Home: two cards that change together every 6 seconds; under 768 px one card at a time, in the same order. Both can show any market: about five in six are Real World, one in six is Local, and never two Local ones together. Every market gets its turn; no topic is side by side or in the next turn (coin prices and other crypto count as two). The first turns are chosen in `HOME_FIRST`. Then the page as described above, unchanged.
 - One Real World or Local market has its own page: `/market/event-5`, or `/preview/bitcoin` where it is not open yet (mainnet).
-- The "Opening soon" markets are one list, `web/lib/market-list.ts`: see `docs/ADD_A_MARKET.md`. Coin and gold targets come from Chainlink through `/api/market-prices`.
+- The "Opening soon" markets are one list, `web/lib/market-list.ts`: see `docs/ADD_A_MARKET.md`. The weekly crypto markets in it move on to the next week by themselves. Coin and gold targets come from Chainlink through `/api/market-prices`.
 - Each market page says "How this is settled". Posting a result: `docs/POST_A_RESULT.md`.
 - Files: `kairo-home.tsx`, `home-tabs.tsx`, `big-market.tsx`, `settled-tile.tsx`, `picture.tsx`, `events-view.tsx`, `lib/market-links.ts`, `lib/big-markets.ts`.
