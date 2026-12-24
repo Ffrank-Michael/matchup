@@ -1,5 +1,6 @@
 // THE LIST: every Real World and Local market the site shows as "Opening soon". To add one, copy a block and change it.
-// docs/ADD_A_MARKET.md says what each line means and which checks run. `npm test` fails when something is missing or a date has passed.
+// docs/ADD_A_MARKET.md says what each line means and which checks run. `npm test` fails when something is missing, and warns when a date
+// has passed.
 //
 // All times are UTC. A market leaves the site by itself when its calls would close. Coins and gold are at the bottom (COINS): their
 // target comes from the live Chainlink price and their day is always the next Tuesday, so they never run out.
@@ -31,7 +32,7 @@ export type Listed = {
   tie: string | null;
   /** What happens when the page is down, a match is moved, or the source closes */
   trouble: string;
-  /** One short line for the card */
+  /** One short line for the card: "Result from ...". Only Chainlink settles a market by itself, and it is not in this list. */
   short: string;
   source: Link;
   /** A second page of the same source, when both sides have their own */
@@ -67,7 +68,7 @@ const aiRace = (key: string, a: string, b: string): Listed => ({
   question: `Whose best AI model will rank higher on the Arena text leaderboard on 31 January 2027 at 17:00 UTC: ${a} or ${b}?`,
   rule: `Arena leaderboard, Text, Overall, Style Control off. Only the best placed model of each company counts. ${a} is YES, ${b} is NO. ${COPY}`,
   tie: "If both share a rank, the higher score wins. If the scores are the same too, there is no result and everyone gets their stake back.",
-  trouble: DOWN, short: "Settled by the Arena leaderboard", source: ARENA, alsoRead: null,
+  trouble: DOWN, short: "Result from the Arena leaderboard", source: ARENA, alsoRead: null,
   closes: "2027-01-30T17:00Z", known: "2027-01-31T17:00Z", result: "2027-01-31T17:00Z", deadline: "2027-02-14T17:00Z",
   settles: "needs me", why: "Arena refuses programs, and its public data file is some days behind the page.",
   checked: "24 Dec 2026: the page opens with Style Control off and lists models of both companies",
@@ -81,7 +82,7 @@ const listeners = (key: string, a: string, b: string, idA: string, idB: string):
   rule: `The "monthly listeners" number on each artist's own Spotify page. ${a} is YES, ${b} is NO. Both pages are read and saved with the date and time in the same minute.`,
   tie: "If the two numbers are exactly the same, there is no result and everyone gets their stake back.",
   trouble: "If one page is down, both are read again in the first minute both work. If Spotify stops showing the number, there is no result.",
-  short: "Settled by Spotify", source: spotify(idA), alsoRead: spotify(idB),
+  short: "Result from Spotify", source: spotify(idA), alsoRead: spotify(idB),
   closes: "2027-01-30T17:00Z", known: "2027-01-31T17:00Z", result: "2027-01-31T17:00Z", deadline: "2027-02-14T17:00Z",
   settles: "needs me", why: "Spotify shows the number only in a real browser, and no second source has it for the same minute.",
   checked: "24 Dec 2026: both artist pages open and show the number",
@@ -93,7 +94,7 @@ const grammy = (key: string, name: string, award: string, work: string, title: s
   rule: `YES if the Recording Academy names ${name} as a winner of ${award} for ${work} at the 69th Grammy Awards on 7 February 2027, also when the award is shared. Any other outcome is NO.`,
   tie: "A shared award counts as a win.",
   trouble: `If the ceremony is moved, the new date counts as long as it is before the deadline. ${DOWN}`,
-  short: "Settled by the Recording Academy", source: GRAMMYS, alsoRead: null,
+  short: "Result from grammy.com", source: GRAMMYS, alsoRead: null,
   closes: "2027-02-07T06:00Z", known: "2027-02-07T18:00Z", result: "2027-02-08T12:00Z", deadline: "2027-02-22T12:00Z",
   settles: "needs me", why: "Winners appear on one official page as text for people, with no second source a program can trust.",
   checked: "24 Dec 2026: nominee and ceremony date on grammy.com. The start time is not published yet, so calls close the evening before in Los Angeles",
@@ -106,7 +107,7 @@ const match = (key: string, home: string, away: string, team: string, day: strin
   rule: `The final score after 90 minutes and added time, as published by the Premier League. YES if ${team} wins. NO if ${team} loses.`,
   tie: "A draw is NO.",
   trouble: "If the match is postponed or stopped, it counts when it is finished before the deadline. If not, there is no result and everyone gets their stake back. If it is moved to an earlier time, Matchup cancels the market before kick-off and everyone gets their stake back.",
-  short: "Settled by the Premier League", source: FIXTURES, alsoRead: null,
+  short: "Result from the Premier League", source: FIXTURES, alsoRead: null,
   closes, known: kickoff, result, deadline,
   settles: "automatic", why: "The Premier League's own data and ESPN's scores.",
   checked: "24 Dec 2026: date and kick-off time in the Premier League's own fixture data",
@@ -125,7 +126,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "The regular closing price on Nasdaq that day, not trades after hours. $150.00 or higher is YES, lower is NO. If the shares are split before then, the price is worked back to the shares of 24 December 2026.",
     tie: null,
     trouble: `If Nasdaq is closed or ANT does not trade that day, the next closing price before the deadline counts. ${DOWN}`,
-    short: "Settled by the Nasdaq close", source: { name: "stockanalysis.com", url: "https://stockanalysis.com/stocks/ant/history/" }, alsoRead: null,
+    short: "Result from the Nasdaq close", source: { name: "stockanalysis.com", url: "https://stockanalysis.com/stocks/ant/history/" }, alsoRead: null,
     closes: "2027-01-28T21:00Z", known: "2027-01-29T21:00Z", result: "2027-01-29T22:00Z", deadline: "2027-02-12T22:00Z",
     settles: "automatic", why: "StockAnalysis and Yahoo Finance both publish the closing price.",
     checked: "24 Dec 2026: ticker on anthropic.com, trading days on nyse.com (Nasdaq has the same holidays), last close $152.91",
@@ -142,7 +143,7 @@ export const MARKET_LIST: readonly Listed[] = [
     question: "Will Manchester United be in the Premier League relegation zone at the end of 31 January 2027?",
     rule: `The Premier League table at midnight UK time at the end of 31 January 2027. Place 18, 19 or 20 is YES, place 17 or higher is NO. ${COPY}`,
     tie: "The place shown in the table decides, also when clubs have the same points.",
-    trouble: TABLE_TROUBLE, short: "Settled by the league table", source: PL, alsoRead: null,
+    trouble: TABLE_TROUBLE, short: "Result from the Premier League table", source: PL, alsoRead: null,
     // the soonest it can be certain in points: after three more matches, so not before 2 January, 14:20 UTC
     closes: "2027-01-02T10:00Z", known: "2027-01-02T14:00Z", result: "2027-02-01T00:00Z", deadline: "2027-02-15T00:00Z",
     settles: "automatic", why: "The Premier League's own table and ESPN's table.",
@@ -154,7 +155,7 @@ export const MARKET_LIST: readonly Listed[] = [
     question: "Who will be higher in the Premier League table at the end of 31 January 2027: Arsenal or Manchester City?",
     rule: `The Premier League table at midnight UK time at the end of 31 January 2027. Arsenal is YES, Manchester City is NO. ${COPY}`,
     tie: "With the same points, the place shown in the table decides. If the table gives both the same place, there is no result and everyone gets their stake back.",
-    trouble: TABLE_TROUBLE, short: "Settled by the league table", source: PL, alsoRead: null,
+    trouble: TABLE_TROUBLE, short: "Result from the Premier League table", source: PL, alsoRead: null,
     // the soonest it can be certain in points: after Man City's match of 3 January, 16:30 UTC
     closes: "2027-01-02T10:00Z", known: "2027-01-03T18:00Z", result: "2027-02-01T00:00Z", deadline: "2027-02-15T00:00Z",
     settles: "automatic", why: "The Premier League's own table and ESPN's table.",
@@ -175,7 +176,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "YES if the Academy names The Odyssey as the winner of Best Picture. Any other film, or no nomination on 21 January, is NO. Calls close before the nominations, because a film that is not nominated cannot win.",
     tie: "A shared award counts as a win.",
     trouble: `If the ceremony is moved, the new date counts as long as it is before the deadline. ${DOWN}`,
-    short: "Settled by the Academy", source: { name: "oscars.org", url: "https://www.oscars.org/oscars/ceremonies/2027" }, alsoRead: null,
+    short: "Result from oscars.org", source: { name: "oscars.org", url: "https://www.oscars.org/oscars/ceremonies/2027" }, alsoRead: null,
     closes: "2027-01-20T12:00Z", known: "2027-01-21T12:00Z", result: "2027-03-15T12:00Z", deadline: "2027-03-29T12:00Z",
     settles: "needs me", why: "The winner appears on one official page as text for people.",
     checked: "24 Dec 2026: nominations on 21 January and ceremony on 14 March, press.oscars.org",
@@ -188,7 +189,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: `The number the public counter XTracker shows for that week, whatever it counts as a post. 350 or more is YES, 349 or fewer is NO. ${COPY}`,
     tie: null,
     trouble: "If the counter is down, the first reading after it is back counts. If it closes, or shows no number for that week, there is no result and everyone gets their stake back.",
-    short: "Settled by the XTracker counter", source: { name: "xtracker.polymarket.com", url: "https://xtracker.polymarket.com/user/elonmusk" }, alsoRead: null,
+    short: "Result from the XTracker counter", source: { name: "xtracker.polymarket.com", url: "https://xtracker.polymarket.com/user/elonmusk" }, alsoRead: null,
     closes: "2027-01-08T15:00Z", known: "2027-01-08T17:00Z", result: "2027-01-15T18:00Z", deadline: "2027-01-29T18:00Z",
     settles: "needs me", why: "Only one public counter exists, so there is no second source to compare.",
     checked: "24 Dec 2026: the counter works and showed 318 posts for its running week",
@@ -202,7 +203,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "Only the official declaration of Nigeria's Independent National Electoral Commission (INEC) counts, not media projections or partial results. YES if INEC declares Bola Tinubu elected, NO if it declares another person. Court cases after that change nothing.",
     tie: "A second round counts if INEC declares its winner before the deadline.",
     trouble: "If the vote is postponed and nobody is declared before the deadline, there is no result and everyone gets their stake back.",
-    short: "Settled by INEC", source: INEC, alsoRead: null,
+    short: "Result from INEC", source: INEC, alsoRead: null,
     closes: "2027-01-15T22:00Z", known: "2027-01-16T07:30Z", result: "2027-01-17T23:00Z", deadline: "2027-02-15T23:00Z",
     settles: "needs me", why: "INEC announces the winner in words, and there is no second official source.",
     checked: "24 Dec 2026: voting day and INEC's final list of candidates, inecnigeria.org",
@@ -214,7 +215,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "The state results INEC declares for the first round. A state counts when Bola Tinubu has more votes there than every other candidate. Abuja (FCT) is not a state and does not count. 16 or more is YES, 15 or fewer is NO.",
     tie: "A state where he shares first place does not count.",
     trouble: "If INEC has not declared all 36 states before the deadline, there is no result and everyone gets their stake back, unless the missing states can no longer change the answer.",
-    short: "Settled by INEC", source: INEC, alsoRead: null,
+    short: "Result from INEC", source: INEC, alsoRead: null,
     closes: "2027-01-15T22:00Z", known: "2027-01-16T07:30Z", result: "2027-01-17T23:00Z", deadline: "2027-02-15T23:00Z",
     settles: "needs me", why: "The state results have to be counted by hand from INEC's announcement.",
     checked: "24 Dec 2026: voting day and INEC's final list of candidates, inecnigeria.org",
@@ -226,7 +227,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "Only the official declaration of Nigeria's Independent National Electoral Commission (INEC) counts. YES if INEC declares Obafemi Hamzat elected, NO if it declares another person. Court cases after that change nothing.",
     tie: "A second vote counts if INEC declares its winner before the deadline.",
     trouble: "If the vote is postponed and nobody is declared before the deadline, there is no result and everyone gets their stake back.",
-    short: "Settled by INEC", source: INEC, alsoRead: null,
+    short: "Result from INEC", source: INEC, alsoRead: null,
     closes: "2027-02-05T22:00Z", known: "2027-02-06T07:30Z", result: "2027-02-07T23:00Z", deadline: "2027-03-06T23:00Z",
     settles: "needs me", why: "INEC announces the winner in words, and there is no second official source.",
     checked: "24 Dec 2026: voting day (6 February) and INEC's final list for Lagos, inecnigeria.org",
@@ -238,7 +239,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "YES if the Headies names Wizkid as a winner of Album of the Year at its Toronto finale of 10 and 11 April 2027, also when the award is shared. Any other outcome is NO.",
     tie: "A shared award counts as a win.",
     trouble: "If the finale is moved, the new date counts as long as it is before the deadline. If it is moved past the deadline, there is no result and everyone gets their stake back.",
-    short: "Settled by the Headies", source: { name: "theheadies.com", url: "https://theheadies.com/18th-headies-nominees/" }, alsoRead: null,
+    short: "Result from theheadies.com", source: { name: "theheadies.com", url: "https://theheadies.com/18th-headies-nominees/" }, alsoRead: null,
     closes: "2027-04-09T22:00Z", known: "2027-04-10T12:00Z", result: "2027-04-12T12:00Z", deadline: "2027-05-10T12:00Z",
     settles: "needs me", why: "The winner appears on one official page, often as a picture.",
     checked: "24 Dec 2026: nominees and the new date on theheadies.com. The finale has been moved once already",
@@ -250,7 +251,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "The Monetary Policy Rate in the communique of the Central Bank of Nigeria. Lower than after the meeting of November 2026 is YES. The same or higher is NO. Other measures do not count.",
     tie: null,
     trouble: `If the meeting is moved, the moved meeting counts. ${DOWN}`,
-    short: "Settled by Nigeria's central bank", source: { name: "cbn.gov.ng", url: "https://www.cbn.gov.ng/MonetaryPolicy/decisions.html" }, alsoRead: null,
+    short: "Result from cbn.gov.ng", source: { name: "cbn.gov.ng", url: "https://www.cbn.gov.ng/MonetaryPolicy/decisions.html" }, alsoRead: null,
     closes: "2027-02-21T22:00Z", known: "2027-02-23T09:00Z", result: "2027-02-23T14:00Z", deadline: "2027-03-16T14:00Z",
     settles: "needs me", why: "The decision comes as a PDF, and there is no second source.",
     checked: "23 Dec 2026: meeting days in the bank's November communique, cbn.gov.ng",
@@ -263,7 +264,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "The upper limit in the statement the US Federal Reserve publishes after its meeting of 26 and 27 January 2027. It is 4.25% before. 4.50% is YES. Any other number, or no change, is NO.",
     tie: null,
     trouble: `If the meeting is moved, the statement of the moved meeting counts. ${DOWN}`,
-    short: "Settled by the US Federal Reserve", source: { name: "federalreserve.gov", url: "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" }, alsoRead: null,
+    short: "Result from federalreserve.gov", source: { name: "federalreserve.gov", url: "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" }, alsoRead: null,
     closes: "2027-01-26T14:00Z", known: "2027-01-27T19:00Z", result: "2027-01-27T19:00Z", deadline: "2027-02-10T19:00Z",
     settles: "automatic", why: "The New York Fed and FRED. The desk can already read this one.",
     checked: "24 Dec 2026: meeting days on federalreserve.gov",
@@ -275,7 +276,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "The 12-month change printed in the first CPI news release of the US Bureau of Labor Statistics for that month. 3.3% is YES, any other number is NO. Later corrections do not count.",
     tie: null,
     trouble: `If the release is late, the first one published counts. ${DOWN}`,
-    short: "Settled by US official statistics", source: { name: "bls.gov", url: "https://www.bls.gov/news.release/cpi.htm" }, alsoRead: null,
+    short: "Result from bls.gov", source: { name: "bls.gov", url: "https://www.bls.gov/news.release/cpi.htm" }, alsoRead: null,
     closes: "2027-01-12T13:30Z", known: "2027-01-13T13:30Z", result: "2027-01-13T13:30Z", deadline: "2027-02-10T13:30Z",
     settles: "automatic", why: "BLS and FRED. The desk can already read this one.",
     checked: "23 Dec 2026: release day on bls.gov",
@@ -287,7 +288,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "The rate printed in the first Employment Situation news release of the US Bureau of Labor Statistics for that month. 4.0% is YES, any other number is NO. Later corrections do not count.",
     tie: null,
     trouble: `If the release is late, the first one published counts. ${DOWN}`,
-    short: "Settled by US official statistics", source: { name: "bls.gov", url: "https://www.bls.gov/news.release/empsit.htm" }, alsoRead: null,
+    short: "Result from bls.gov", source: { name: "bls.gov", url: "https://www.bls.gov/news.release/empsit.htm" }, alsoRead: null,
     closes: "2027-01-07T13:30Z", known: "2027-01-08T13:30Z", result: "2027-01-08T13:30Z", deadline: "2027-02-05T13:30Z",
     settles: "automatic", why: "BLS and FRED. The desk can already read this one.",
     checked: "23 Dec 2026: release day on bls.gov",
@@ -299,7 +300,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "Box Office Mojo's domestic weekend chart, Friday to Sunday, with the final numbers and not the Sunday estimates. The Monday holiday does not count. First place is YES, any other place is NO.",
     tie: "If two films earned exactly the same, both count as first.",
     trouble: `If the film is not in cinemas that weekend, there is no result and everyone gets their stake back. ${DOWN}`,
-    short: "Settled by Box Office Mojo", source: { name: "boxofficemojo.com", url: "https://www.boxofficemojo.com/weekend/" }, alsoRead: null,
+    short: "Result from Box Office Mojo", source: { name: "boxofficemojo.com", url: "https://www.boxofficemojo.com/weekend/" }, alsoRead: null,
     closes: "2027-01-14T17:00Z", known: "2027-01-15T06:00Z", result: "2027-01-20T18:00Z", deadline: "2027-02-03T18:00Z",
     settles: "automatic", why: "Box Office Mojo and The Numbers both publish the weekend chart.",
     checked: "24 Dec 2026: release on 15 January at Box Office Mojo and The Numbers",
@@ -312,7 +313,7 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "Bank Rate in the decision the Bank of England publishes that day. It is 4% before. 4.25% is YES. Any other number, or no change, is NO.",
     tie: null,
     trouble: `If the decision is moved, the moved decision counts. ${DOWN}`,
-    short: "Settled by the Bank of England", source: { name: "bankofengland.co.uk", url: "https://www.bankofengland.co.uk/monetary-policy/the-interest-rate-bank-rate" }, alsoRead: null,
+    short: "Result from bankofengland.co.uk", source: { name: "bankofengland.co.uk", url: "https://www.bankofengland.co.uk/monetary-policy/the-interest-rate-bank-rate" }, alsoRead: null,
     closes: "2027-02-03T12:00Z", known: "2027-02-04T12:00Z", result: "2027-02-04T12:00Z", deadline: "2027-02-18T12:00Z",
     settles: "automatic", why: "Two separate pages of the Bank of England: the rate page and its rate history.",
     checked: "24 Dec 2026: decision day and today's 4% on bankofengland.co.uk",
@@ -324,13 +325,19 @@ export const MARKET_LIST: readonly Listed[] = [
     rule: "The Official Albums Chart Top 100 of the Official Charts Company, for the week that starts on 22 January 2027. Olivia Dean is YES, Olivia Rodrigo is NO. Only these two albums count.",
     tie: "An album outside the Top 100 is lower than one inside. If both are outside, there is no result and everyone gets their stake back.",
     trouble: `If the chart is late, the first one published for that week counts. ${DOWN}`,
-    short: "Settled by the Official Charts", source: { name: "officialcharts.com", url: "https://www.officialcharts.com/charts/albums-chart/" }, alsoRead: null,
+    short: "Result from officialcharts.com", source: { name: "officialcharts.com", url: "https://www.officialcharts.com/charts/albums-chart/" }, alsoRead: null,
     // the chart counts sales from 15 to 21 January, and the first partial numbers come out during that week
     closes: "2027-01-14T22:00Z", known: "2027-01-15T00:00Z", result: "2027-01-22T20:00Z", deadline: "2027-02-05T20:00Z",
     settles: "needs me", why: "Only the Official Charts Company publishes this chart.",
     checked: "24 Dec 2026: both albums in the current chart (places 5 and 2), officialcharts.com",
   },
 ];
+
+/** The order of the two cards on the home page: these first, then the others (Nigeria before other countries, soonest result first), then `last`. */
+export const HOME_ORDER: { first: readonly string[]; last: readonly string[] } = {
+  first: ["wizkid-or-davido", "man-united-bottom-three", "google-or-openai", "bitcoin", "arsenal-or-man-city", "nigeria-election"],
+  last: ["nigeria-rate", "fed-rate", "bank-of-england", "us-jobs"],
+};
 
 /** Coins and gold: the live Chainlink price makes the target, rounded to `step`. The addresses of the
  * Chainlink feeds are in app/api/market-prices/route.ts. */

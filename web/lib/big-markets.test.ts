@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { oneByOne, spread, TURN_MS, turnsOf } from "./big-markets.ts";
-import { groupOf, previewsNow } from "./previews.ts";
+import { groupOf, homeOrder, previewsNow } from "./previews.ts";
 import { timeLeft, timeLeftWords } from "./time-left.ts";
 
 const src = fs.readFileSync(path.resolve(import.meta.dirname, "..", "components", "kairo", "big-market.tsx"), "utf8");
@@ -39,13 +39,26 @@ test("nothing there, one side only, or one topic only still works", () => {
 test("the real list keeps to it on every day until it is empty", () => {
   const prices = { BTC: 47_000, ETH: 1_500, SOL: 59, HYPE: 68, XRP: 0.77, PAXG: 3_600 };
   for (let now = Date.parse("2026-12-24T10:00:00Z") / 1000; now < Date.parse("2027-04-20T00:00:00Z") / 1000; now += 43_201) {
-    const all = previewsNow(now, prices).map((p) => ({ key: p.key, group: groupOf(p), where: p.where }));
+    const all = homeOrder(previewsNow(now, prices)).map((p) => ({ key: p.key, group: groupOf(p), where: p.where }));
     const t = turnsOf(all.filter((p) => p.where === "real-world"), all.filter((p) => p.where === "local"));
     const day = new Date(now * 1000).toISOString();
     assert.equal(new Set([...t.world, ...t.local].map((x) => x.key)).size, all.length, day);
     noRepeat(t.world, day);
     if (new Set(t.local.map((x) => x.group)).size > 1) noRepeat(t.local, day);
   }
+});
+
+test("the home page starts with the chosen markets, and rates and US unemployment come last", () => {
+  const prices = { BTC: 47_000, ETH: 1_500, SOL: 59, HYPE: 68, XRP: 0.77, PAXG: 3_600 };
+  const all = homeOrder(previewsNow(Date.parse("2026-12-24T10:00:00Z") / 1000, prices)).map((p) => ({ key: p.key, group: groupOf(p), where: p.where }));
+  const t = turnsOf(all.filter((p) => p.where === "real-world"), all.filter((p) => p.where === "local"));
+  assert.deepEqual(t.world.slice(0, 5).map((x) => x.key), ["wizkid-or-davido", "man-united-bottom-three", "google-or-openai", "bitcoin", "arsenal-or-man-city"]);
+  const local = t.local.slice(0, 11).map((x) => x.key);
+  assert.equal(new Set(local).size, 11); // all of them before any comes back
+  assert.equal(local[0], "nigeria-election");
+  assert.deepEqual(new Set(local.slice(-4)), new Set(["nigeria-rate", "fed-rate", "bank-of-england", "us-jobs"]));
+  noRepeat(t.world, "world");
+  noRepeat(t.local, "local");
 });
 
 test("it waits 6 seconds, stops for a pointer, a finger and the keyboard, and stands still for less motion", () => {

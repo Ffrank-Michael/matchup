@@ -38,7 +38,6 @@ By itself, with `npm test` in the `web` folder. The test fails when a market has
 
 - no source, or no https link
 - no closing time, no result time or no deadline
-- a closing time that has passed
 - two names but no tie rule
 - calls that close too late, or a deadline that is too soon or too far away
 - a title longer than 56 characters (two lines), or a rule too long for the contract (1,000 bytes)
@@ -46,7 +45,8 @@ By itself, with `npm test` in the `web` folder. The test fails when a market has
 
 ## When a market is over
 
-It leaves the site by itself at its closing time. The test then fails and names it: delete its block from the list.
+It leaves the site by itself at its closing time. `npm test` then prints a warning with its name, and nothing
+fails: delete its block from the list when you have time.
 
 ## The warning
 

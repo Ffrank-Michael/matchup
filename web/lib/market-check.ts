@@ -30,7 +30,6 @@ export function problemsIn(m: Listed, nowSec: number): string[] {
   say(Number.isNaN(known), "it does not say when the answer can first be known");
   say(Number.isNaN(result), "there is no time to read the result");
   say(Number.isNaN(deadline), "there is no deadline");
-  say(closes <= nowSec, `its closing time has passed (${m.closes}). Delete it from the list, or give it a new date`);
   say(known - closes < HOUR, "calls must close at least 1 hour before the answer can be known");
   say(result - closes < HOUR || result < known, "the result time is too early");
   say(deadline - result < 7 * DAY, "the deadline must be at least 7 days after the result time");
@@ -51,6 +50,10 @@ export function problemsIn(m: Listed, nowSec: number): string[] {
   say(/\u2014|\b(bets?|betting|wagers?|odds|sponsor\w*|partner\w*|endors\w*|official(ly)? support\w*)\b/i.test(words), "it uses a word we do not use on the site");
   return no;
 }
+
+/** Over: the site has stopped showing it. Only a warning, nothing breaks. */
+export const expiredWarnings = (nowSec: number, list: readonly Listed[] = MARKET_LIST): string[] =>
+  list.filter((m) => at(m.closes) <= nowSec).map((m) => `${m.key}: its closing time has passed (${m.closes}). The site no longer shows it. Delete it from the list`);
 
 /** How many markets with a date still take calls. */
 export const marketsLeft = (nowSec: number, list: readonly Listed[] = MARKET_LIST) => ({

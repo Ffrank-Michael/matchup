@@ -5,7 +5,7 @@
 // They never go stale: one with a date is gone when its calls would close, and the coins and gold always ask about the next Tuesday,
 // with a target from the live price. No React and no network, so it can be tested.
 import { at } from "./market-check.ts";
-import { COINS, MARKET_LIST, type Art, type CoinKey, type Icon, type Listed, type Place, type Topic } from "./market-list.ts";
+import { COINS, HOME_ORDER, MARKET_LIST, type Art, type CoinKey, type Icon, type Listed, type Place, type Topic } from "./market-list.ts";
 
 const DAY = 86_400;
 
@@ -32,7 +32,7 @@ export type Preview = {
   rule: string;
   tie: string | null;
   trouble: string;
-  /** "Settled by Chainlink" */
+  /** "Settled by Chainlink", or "Result from Spotify" */
   short: string;
   sources: readonly Source[];
   closes: number;
@@ -58,6 +58,14 @@ const dollars = (n: number, step: number) => `$${step < 1 ? n.toFixed(2) : n.toL
 export type Prices = Partial<Record<CoinKey, number | null>>;
 /** The groups a card belongs to: Real World by topic, Local by country */
 export const groupOf = (p: Pick<Preview, "where" | "country" | "topic">): string => (p.where === "local" ? p.country! : p.topic);
+
+/** The order in which they take turns on the home page (HOME_ORDER). Keeps "soonest first" inside each step. */
+export function homeOrder<T extends Pick<Preview, "key" | "country">>(list: readonly T[]): T[] {
+  const { first, last } = HOME_ORDER;
+  const place = (p: T) =>
+    first.includes(p.key) ? first.indexOf(p.key) : last.includes(p.key) ? first.length + 2 + last.indexOf(p.key) : first.length + (p.country === null || p.country === "Nigeria" ? 0 : 1);
+  return [...list].sort((a, b) => place(a) - place(b));
+}
 
 function fromList(m: Listed): Preview {
   const versus = typeof m.picture === "object" ? m.picture : null;

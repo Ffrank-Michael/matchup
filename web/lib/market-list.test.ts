@@ -1,10 +1,10 @@
 // The list of Real World and Local markets (lib/market-list.ts).  Run:  node --test lib/market-list.test.ts
-// This test looks at today's date on purpose: when a market is over it fails, and says which entry to delete.
+// When a market is over it only prints a warning that says which entry to delete.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { at, fullRule, lowWarnings, marketsLeft, problemsIn, TEXT_MAX } from "./market-check.ts";
+import { at, expiredWarnings, fullRule, lowWarnings, marketsLeft, problemsIn, TEXT_MAX } from "./market-check.ts";
 import { COINS, MARKET_LIST, type Listed } from "./market-list.ts";
 import { groupOf, isPreviewKey, listedPreview, PLACES, PREVIEW_KEYS, WORLD_TOPICS } from "./previews.ts";
 
@@ -13,7 +13,7 @@ const NOW = Date.now() / 1000;
 const get = (key: string) => MARKET_LIST.find((m) => m.key === key)!;
 const THEN = at("2026-12-24T12:00Z"); // the day the first list was made, for the tests that change a market
 
-test("every market is complete and its closing time has not passed", () => {
+test("every market is complete", () => {
   assert.deepEqual(MARKET_LIST.flatMap((m) => problemsIn(m, NOW)), []);
   assert.equal(new Set(PREVIEW_KEYS).size, PREVIEW_KEYS.length, "two markets have the same key");
 });
@@ -27,7 +27,6 @@ test("the check finds each mistake", () => {
     [{ source: undefined }, /no source/],
     [{ closes: "" }, /no closing time/],
     [{ closes: undefined }, /no closing time/],
-    [{ closes: "2026-12-23T17:00Z" }, /has passed/],
     [{ tie: null }, /needs a tie rule/],
     [{ tie: " " }, /needs a tie rule/],
     [{ closes: "2027-01-31T16:30Z" }, /at least 1 hour before the answer/],
@@ -41,6 +40,18 @@ test("the check finds each mistake", () => {
     [{ country: "Nigeria" }, /country/],
   ];
   for (const [change, says] of wrong) assert.match(problemsIn({ ...good, ...change } as Listed, THEN).join("\n"), says, JSON.stringify(change));
+});
+
+test("a market that is over gives a warning, not a failure", () => {
+  const m = MARKET_LIST[0];
+  assert.deepEqual(expiredWarnings(at(m.closes) - 60, [m]), []);
+  assert.match(expiredWarnings(at(m.closes), [m]).join(), /has passed/);
+  assert.deepEqual(problemsIn(m, at(m.closes) + 86_400), []);
+  for (const w of expiredWarnings(NOW)) console.log(`WARNING: ${w}`);
+});
+
+test("only Chainlink settles: the others are where the result comes from", () => {
+  for (const m of MARKET_LIST) assert.match(m.short, /^Result from /, m.key);
 });
 
 test("each rule fits in the contract, names the deadline and says the full stake comes back", () => {
@@ -64,7 +75,7 @@ test("every picture exists, and every market is under a filter", () => {
 
 test("numbers that change are saved with a date, and football calls close before kick-off", () => {
   for (const m of MARKET_LIST.filter((x) => x.topic === "AI" && typeof x.picture === "object" || /table$/.test(x.short) || x.topic === "Internet")) assert.match(m.rule, /dated copy/, m.key);
-  for (const m of MARKET_LIST.filter((x) => x.short === "Settled by Spotify")) assert.match(m.rule, /same minute/, m.key);
+  for (const m of MARKET_LIST.filter((x) => x.short === "Result from Spotify")) assert.match(m.rule, /same minute/, m.key);
   for (const m of MARKET_LIST.filter((x) => / v /.test(x.title))) assert.ok(at(m.known) - at(m.closes) === 2 * 3600, m.key);
 });
 

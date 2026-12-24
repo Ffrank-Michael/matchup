@@ -8,7 +8,7 @@ import { sideOdds, liquidityOf } from "@/lib/event-odds";
 import { shortDay, shortTitle } from "@/lib/event-title";
 import { artOf, phaseOf, placesOf, sourceName, usesTestPrices } from "@/lib/events";
 import { eventHref, previewHref } from "@/lib/market-links";
-import { groupOf, type Versus } from "@/lib/previews";
+import { groupOf, homeOrder, type Versus } from "@/lib/previews";
 import { usePreviews } from "@/lib/use-previews";
 import { cn } from "@/lib/utils";
 import { EVENT_CONTRACT } from "@/onchain";
@@ -25,7 +25,7 @@ export const BigMarket = () => (EVENT_CONTRACT ? <OpenMarkets /> : <PreviewMarke
 function PreviewMarkets() {
   const { previews } = usePreviews();
   const of = (where: "real-world" | "local") =>
-    (previews ?? []).filter((p) => p.where === where).map((p): Card => ({
+    homeOrder(previews ?? []).filter((p) => p.where === where).map((p): Card => ({
       key: p.key,
       group: groupOf(p),
       href: previewHref(p.key),
@@ -57,7 +57,7 @@ function OpenMarkets() {
         versus: null,
         type: country ? `Local · ${country}` : `Real World · ${e.topic}`,
         question: shortTitle(e),
-        settled: e.byFeed ? (usesTestPrices(e) ? "Settled by a test price" : "Settled by Chainlink") : `Settled by ${sourceName(e.source)}`,
+        settled: e.byFeed ? (usesTestPrices(e) ? "Settled by a test price" : "Settled by Chainlink") : `Result from ${sourceName(e.source)}`,
         state: `YES ${odds.yes.split(" ")[0]} · NO ${odds.no.split(" ")[0]}`,
       }];
     });
