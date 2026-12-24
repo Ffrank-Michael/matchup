@@ -4,9 +4,9 @@ export const TURN_MS = 6000;
 
 /**
  * `topic` is what the card says (Football, Crypto ...), `kind` is finer: coin prices and other crypto are two kinds. Side by side the
- * topics differ; from one turn to the next the kinds differ.
+ * topics differ, and never two that ask about a `price`; from one turn to the next the kinds differ.
  */
-type Item = { key: string; topic: string; kind: string; local: boolean };
+type Item = { key: string; topic: string; kind: string; local: boolean; price?: boolean };
 
 /** One card in six is Local: one in every third turn, never in the first. */
 const localTurn = (t: number) => t > 0 && t % 3 === 0;
@@ -36,7 +36,7 @@ function plan<T extends Item>(items: readonly T[], first: readonly (readonly [st
       const open = items.filter((i) => i.key !== beside?.key && (!both || i.local === wantLocal) && !(i.local && beside?.local));
       const left = new Map<string, number>();
       for (const i of open) if (!used.get(i.key)) left.set(i.kind, (left.get(i.kind) ?? 0) + 1);
-      const wrong = (i: T) => (i.topic === beside?.topic ? 2 : 0) + (near.some((n) => n.kind === i.kind) ? 1 : 0);
+      const wrong = (i: T) => (i.topic === beside?.topic || (i.price && beside?.price) ? 2 : 0) + (near.some((n) => n.kind === i.kind) ? 1 : 0);
       let best: T | undefined;
       let least = Infinity;
       open.forEach((i, order) => {

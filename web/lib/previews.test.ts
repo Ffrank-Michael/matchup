@@ -3,26 +3,26 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { COINS, MARKET_LIST, WEEKLY } from "./market-list.ts";
+import { COINS, MARKET_LIST, METALS, WEEKLY } from "./market-list.ts";
 import { listedPreview, nextTuesday, previewByKey, previewsNow, targetFor } from "./previews.ts";
 
 const web = path.resolve(import.meta.dirname, "..");
 const sec = (iso: string) => Date.parse(iso) / 1000;
-const PRICES = { BTC: 47_212, ETH: 1_510.2, SOL: 71.3, HYPE: 68.12, XRP: 0.7747, PAXG: 3_594.5, USDC_SUPPLY: 68_698_532_997 };
+const PRICES = { BTC: 47_212, ETH: 1_510.2, SOL: 71.3, HYPE: 68.12, XRP: 0.7747, PAXG: 3_594.5, XAG: 42.66, USDC_SUPPLY: 68_698_532_997 };
 const DAY = 86_400;
 
-test("only markets that can still open, soonest first; the coins, gold and weekly ones never run out", () => {
+test("only markets that can still open, soonest first; the coins, metals and weekly ones never run out", () => {
   for (let now = sec("2026-12-24T12:00:00Z"); now < sec("2028-12-31T00:00:00Z"); now += DAY / 2 + 977) {
     const list = previewsNow(now, PRICES);
     const when = new Date(now * 1000).toISOString();
     assert.equal(list.filter((p) => p.coin).length, COINS.length, when);
-    for (const w of WEEKLY) assert.ok(list.some((p) => p.key === w.key), `${w.key} ${when}`);
+    for (const w of [...WEEKLY, ...METALS]) assert.ok(list.some((p) => p.key === w.key), `${w.key} ${when}`);
     assert.ok(list.every((p) => p.closes > now && p.resultTime > p.closes && p.deadline > p.resultTime), when);
     const world = list.filter((p) => p.where === "real-world").map((p) => p.resultTime);
     assert.deepEqual(world, [...world].sort((a, b) => a - b), when);
     assert.equal(new Set(list.map((p) => p.key)).size, list.length, when);
   }
-  assert.equal(previewsNow(sec("2026-12-24T12:00:00Z"), {}).length, MARKET_LIST.filter((m) => sec(m.closes) > sec("2026-12-24T12:00:00Z")).length + WEEKLY.length - 1); // USDC needs its supply
+  assert.equal(previewsNow(sec("2026-12-24T12:00:00Z"), {}).length, MARKET_LIST.filter((m) => sec(m.closes) > sec("2026-12-24T12:00:00Z")).length + WEEKLY.length + METALS.length - 2); // USDC needs its supply, silver its price
 });
 
 test("targets come from the live price; without one the coin is left out, not guessed", () => {
@@ -47,6 +47,14 @@ test("the USDC market asks for the supply minus $500 million, at the end of the 
   assert.equal(ask("2026-12-28T12:00:00Z", 70_500_000_000)!.title(""), "USDC supply at $70.0 billion or more on 11 Jan?");
   for (const m of [p.title(""), p.question, p.rule]) assert.doesNotMatch(m, /\b(fall|falls|rise|grow|lower|higher)\b/i);
   assert.equal(ask("2026-12-24T12:00:00Z"), null); // no supply, no guessed target
+});
+
+test("silver's target comes from its live price; without one it is left out", () => {
+  const now = sec("2026-12-24T12:00:00Z");
+  assert.equal(previewByKey("silver", now, { XAG: 42.66 })?.title(""), "Silver at $42.50 or higher on 29 Dec?");
+  assert.equal(previewByKey("silver", now, { XAG: 100.3 })?.title(""), "Silver at $100.50 or higher on 29 Dec?");
+  assert.equal(previewByKey("silver", now, {}), null);
+  assert.ok(previewByKey("gold-or-silver", now, {})); // it needs no target
 });
 
 test("the coins' day is a Tuesday, never closer than two days", () => {

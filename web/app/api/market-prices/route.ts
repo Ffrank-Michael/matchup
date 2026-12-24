@@ -1,5 +1,5 @@
 // The Chainlink prices the "Opening soon" coin and gold markets make their targets from: the last price of each feed on Arc mainnet,
-// read by the server and only read. The browser gets plain numbers, so the preview pages themselves never touch a chain.
+// and silver from Polygon, because Chainlink has no silver on Arc. Read by the server and only read. The browser gets plain numbers, so the preview pages themselves never touch a chain.
 import { COINS, type CoinKey } from "@/lib/market-list";
 import { guard } from "@/lib/request-guard";
 import { NETWORK } from "@/onchain/env";
@@ -31,6 +31,30 @@ async function readUsdcSupply(): Promise<number | null> {
   return supply > 1e9 && supply < 1e13 ? supply : null;
 }
 
+/** Chainlink's XAG/USD on Polygon, from docs.chain.link; read on the chain on 24 December 2026 */
+const SILVER = "0x461c7B8D370a240DdB46B402748381C3210136b3";
+const POLYGON_RPC = "https://polygon-bor-rpc.publicnode.com";
+const SILVER_OLDEST_SEC = 5 * 86_400; // it stands still while metal markets are closed: a holiday and a weekend
+
+/** The answer of latestRoundData as a price, or null when it is no price or too old */
+function priceIn(result: string | undefined, oldestSec: number): number | null {
+  if (!/^0x[0-9a-f]{320}$/i.test(result ?? "")) return null;
+  const word = (i: number) => BigInt(`0x${result!.slice(2 + i * 64, 66 + i * 64)}`);
+  const price = Number(word(1)) / 10 ** DECIMALS;
+  return price > 0 && price < 1e9 && Date.now() / 1000 - Number(word(3)) < oldestSec ? price : null;
+}
+
+async function readSilver(): Promise<number | null> {
+  const res = await fetch(POLYGON_RPC, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: SILVER, data: LATEST_ROUND_DATA }, "latest"] }),
+    signal: AbortSignal.timeout(5000),
+    cache: "no-store",
+  });
+  return res.ok ? priceIn(((await res.json()) as { result?: string }).result, SILVER_OLDEST_SEC) : null;
+}
+
 let kept: { at: number; prices: Record<string, number> } | null = null;
 
 async function readFeeds(): Promise<Record<string, number>> {
@@ -46,10 +70,8 @@ async function readFeeds(): Promise<Record<string, number>> {
   if (!Array.isArray(answers)) return out;
   for (const a of answers as { id?: number; result?: string }[]) {
     const coin = COINS[a.id ?? -1]?.coin;
-    if (!coin || !/^0x[0-9a-f]{320}$/i.test(a.result ?? "")) continue;
-    const word = (i: number) => BigInt(`0x${a.result!.slice(2 + i * 64, 66 + i * 64)}`);
-    const price = Number(word(1)) / 10 ** DECIMALS;
-    if (price > 0 && price < 1e9 && Date.now() / 1000 - Number(word(3)) < OLDEST_SEC) out[coin] = price;
+    const price = priceIn(a.result, OLDEST_SEC);
+    if (coin && price) out[coin] = price;
   }
   return out;
 }
@@ -59,9 +81,10 @@ export async function GET(request: Request) {
   if (refused) return refused;
   if (EVENT_ADDRESSES[NETWORK]) return Response.json({ error: "not used here" }, { status: 404 }); // real markets, no previews
   if (!kept || Date.now() - kept.at > KEEP_MS) {
-    const [prices, read] = await Promise.all([readFeeds().catch(() => ({})), readUsdcSupply().catch(() => null)]);
+    const [prices, read, metal] = await Promise.all([readFeeds().catch(() => ({})), readUsdcSupply().catch(() => null), readSilver().catch(() => null)]);
+    const silver = metal ?? kept?.prices.XAG;
     const supply = read ?? kept?.prices.USDC_SUPPLY;
-    if (Object.keys(prices).length) kept = { at: Date.now(), prices: supply ? { ...prices, USDC_SUPPLY: supply } : prices };
+    if (Object.keys(prices).length) kept = { at: Date.now(), prices: { ...prices, ...(supply && { USDC_SUPPLY: supply }), ...(silver && { XAG: silver }) } };
     else if (!kept || Date.now() - kept.at > 60 * 60_000) return Response.json({ error: "no prices right now" }, { status: 502 });
   }
   return Response.json(kept.prices, { headers: { "cache-control": "no-store" } });

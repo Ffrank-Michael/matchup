@@ -2,16 +2,17 @@
 // docs/ADD_A_MARKET.md says what each line means and which checks run. `npm test` fails when something is missing, and warns when a date
 // has passed.
 //
-// All times are UTC. A market leaves the site by itself when its calls would close. Two kinds never run out and are at the bottom:
-// WEEKLY always asks about the next full week, and COINS (coins and gold) about the next Tuesday, with a target from the live Chainlink price.
+// All times are UTC. A market leaves the site by itself when its calls would close. Three kinds never run out and are at the bottom:
+// WEEKLY always asks about the next full week, METALS about the next days when metal markets are open, and COINS (coins and the gold token)
+// about the next Tuesday, with a target from the live Chainlink price.
 // Plain facts only: nothing here may name odds, players or money, or say that a person, club or company supports Matchup.
 
-export type Topic = "AI" | "Music" | "Football" | "Film" | "Internet" | "Economy" | "Election" | "Crypto";
+export type Topic = "AI" | "Music" | "Football" | "Film" | "Internet" | "Economy" | "Election" | "Crypto" | "Metals";
 export type Place = "Nigeria" | "United States" | "United Kingdom";
 export type Art =
-  | "ai" | "arc-total" | "bitcoin" | "economy" | "ethereum" | "etf-flows" | "fear-greed" | "film" | "football" | "gold" | "hyperliquid" | "internet" | "music" | "news" | "nigeria" | "shares" | "solana" | "united-kingdom" | "united-states" | "usdc-supply" | "xrp";
+  | "ai" | "arc-total" | "bitcoin" | "economy" | "ethereum" | "etf-flows" | "fear-greed" | "film" | "football" | "gold" | "hyperliquid" | "internet" | "music" | "news" | "nigeria" | "shares" | "silver" | "solana" | "united-kingdom" | "united-states" | "usdc-supply" | "xrp";
 /** A small drawing in the middle of a "this or that" picture */
-export type Icon = "ballot" | "chart" | "chip" | "disc" | "football" | "microphone" | "swap";
+export type Icon = "ballot" | "chart" | "chip" | "bars" | "disc" | "football" | "microphone" | "swap";
 type Link = { name: string; url: string };
 
 export type Listed = {
@@ -388,17 +389,66 @@ export const WEEKLY = [
   })),
 ] as const;
 
+/** Days when metal markets are open, always at 17:00 UTC (lib/previews.ts chooses them). Days as people write them: "4 Jan", "4 January 2027". */
+export type MetalDays = {
+  /** The first and the last open day of a week */
+  from: string; to: string; fromLong: string; toLong: string; closes: string; start: string; end: string; deadline: string;
+  /** One open day, for a market with a target */
+  day: string; dayLong: string; dayCloses: string; dayAt: string; dayDeadline: string;
+};
+/** "$42.50": today's silver price, rounded to $0.50 */
+const silverTarget = (price: number | null) => `$${price === null ? "X" : (Math.max(1, Math.round(price / 0.5)) * 0.5).toFixed(2)}`;
+// Chainlink has no silver on Arc (its list of Arc feeds, 24 December 2026). Its gold and silver prices on Polygon are written every few
+// minutes at most, on Ethereum only once a day or when the price moves 0.3%, so Polygon is read and Ethereum compared.
+const METAL_SOURCE: Link = { name: "Chainlink prices on Polygon", url: "https://docs.chain.link/data-feeds/price-feeds/addresses?network=polygon" };
+const METAL_WHY = "Chainlink's prices on Polygon and Chainlink's prices on Ethereum.";
+
+/** Metal markets: they move on to the next open days by themselves. `silver`: today's price; without it the target reads "$X". */
+export const METALS: readonly { key: string; make: (d: MetalDays, silver: number | null) => Listed }[] = [
+  {
+    key: "gold-or-silver",
+    make: (d) => ({
+      key: "gold-or-silver", where: "real-world", country: null, topic: "Metals", picture: { names: ["Gold", "Silver"], icon: "bars" },
+      title: `Gold or Silver: which gains more, ${d.from} to ${d.to}?`,
+      question: `Which price will gain more from ${d.fromLong}, 17:00 UTC, to ${d.toLong}, 17:00 UTC: gold or silver?`,
+      rule: "Chainlink's XAU/USD (gold) and XAG/USD (silver) prices on Polygon, in dollars for one troy ounce. For each metal: the last price at or before the start, the last one at or before the end, and the change in percent, not rounded. Gold is YES, silver is NO. If both fall, the smaller fall wins.",
+      tie: "If both changes are exactly the same, there is no result and everyone gets their stake back.",
+      trouble: "If one of the four prices is more than 1 hour old at its time, there is no result and everyone gets their stake back.",
+      short: "Result from Chainlink", source: METAL_SOURCE, alsoRead: null,
+      closes: d.closes, known: d.start, result: d.end, deadline: d.deadline,
+      settles: "automatic", why: METAL_WHY,
+      lastChecked: "2026-12-24", checked: "both prices read on Polygon and on Ethereum. In 13 weeks gold did better 10 times and silver 3 times (3 of the last 4), the same on both",
+    }),
+  },
+  {
+    key: "silver",
+    make: (d, silver) => ({
+      key: "silver", where: "real-world", country: null, topic: "Metals", picture: "silver",
+      title: `Silver at ${silverTarget(silver)} or higher on ${d.day}?`,
+      question: `Will silver be at or above ${silverTarget(silver)} for one troy ounce on ${d.dayLong} at 17:00 UTC?`,
+      rule: "The last Chainlink XAG/USD price on Polygon at or before that time decides, in dollars for one troy ounce, not rounded. At the target or above is YES, below it is NO.",
+      tie: "Exactly the target is YES.",
+      trouble: "If that price is more than 1 hour old, there is no result and everyone gets their stake back.",
+      short: "Result from Chainlink", source: METAL_SOURCE, alsoRead: null,
+      closes: d.dayCloses, known: d.dayAt, result: d.dayAt, deadline: d.dayDeadline,
+      settles: "automatic", why: METAL_WHY,
+      lastChecked: "2026-12-24", checked: "price read on Polygon and on Ethereum: $42.66 and $42.70",
+    }),
+  },
+];
+
 /** The first turns of the two cards on the home page. The others follow by themselves (lib/big-markets.ts). */
 export const HOME_FIRST: readonly (readonly [string, string])[] = [
   ["bitcoin", "google-or-openai"],
   ["man-united-bottom-three", "solana-or-base"],
   ["wizkid-or-davido", "eth-or-sol"],
   ["odyssey-best-picture", "tinubu-or-obi-lagos"],
+  ["gold-or-silver", "elon-musk-posts"],
 ];
 /** These come near the end: a Local one after all other Local ones. */
 export const HOME_LAST: readonly string[] = ["us-jobs"];
 
-/** Coins and gold: the live Chainlink price makes the target, rounded to `step`. The addresses of the
+/** Coins and the gold token: the live Chainlink price makes the target, rounded to `step`. The addresses of the
  * Chainlink feeds are in app/api/market-prices/route.ts. */
 export const COINS_CHECKED = "2026-12-24"; // the day these feeds were last checked on docs.chain.link and on Arc
 export const COINS = [
@@ -407,6 +457,6 @@ export const COINS = [
   { coin: "SOL", key: "solana", name: "Solana", step: 1, topic: "Crypto", art: "solana", note: null },
   { coin: "HYPE", key: "hype", name: "Hyperliquid (HYPE)", step: 1, topic: "Crypto", art: "hyperliquid", note: null },
   { coin: "XRP", key: "xrp", name: "XRP", step: 0.01, topic: "Crypto", art: "xrp", note: null },
-  { coin: "PAXG", key: "gold", name: "Gold token PAXG", step: 25, topic: "Gold", art: "gold", note: "PAXG is a token backed by gold. Its price can differ a little from the price of gold itself." },
+  { coin: "PAXG", key: "gold", name: "Gold token PAXG", step: 25, topic: "Metals", art: "gold", note: "PAXG is a token backed by gold. Its price can differ a little from the price of gold itself." },
 ] as const;
 export type CoinKey = (typeof COINS)[number]["coin"];

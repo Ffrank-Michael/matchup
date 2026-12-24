@@ -70,6 +70,10 @@ ${coin(346, 132, 78, G, `<path d="M306 152l24-26 20 16 36-42" fill="none" stroke
   // three bars of gold
   gold: frame('au', `${grid}${[[150, 172], [262, 172], [206, 108]].map(([x, y]) => `<path d="M${x - 38} ${y + 56}l16-44h88l16 44z" transform="translate(16 0)" fill="#f2c94c"/><path d="M${x - 6} ${y + 12}l10-14h64l10 14z" fill="#ffe08a"/><path d="M${x + 10} ${y + 34}h44" stroke="#8a6a14" stroke-width="6" stroke-linecap="round"/>`).join('')}
 <g fill="#fff3c4"><path d="M372 62l6 16 16 6-16 6-6 16-6-16-16-6 16-6zM98 88l4 11 11 4-11 4-4 11-4-11-11-4 11-4z"/></g>`, '#f2c94c', G),
+  // one big silver bar with small ones behind it
+  silver: frame('ag', `${grid}${[[118, 178, .55], [362, 178, .55]].map(([x, y, o]) => `<g opacity="${o}"><path d="M${x - 62} ${y + 40}l16-46h92l16 46z" fill="#aeb8c6"/><path d="M${x - 46} ${y - 6}l12-14h68l12 14z" fill="#e6ebf2"/></g>`).join('')}
+<path d="M128 222l30-92h164l30 92z" fill="#c3ccd8"/><path d="M158 130l24-28h116l24 28z" fill="#f1f4f8"/><path d="M176 150h128l16 52H160z" fill="none" stroke="#6d7889" stroke-width="5" stroke-linejoin="round"/><path d="M206 176h68" stroke="#6d7889" stroke-width="9" stroke-linecap="round"/>
+<g fill="#fff"><path d="M338 62l6 16 16 6-16 6-6 16-6-16-16-6 16-6zM120 82l4 11 11 4-11 4-4 11-4-11-11-4 11-4z"/></g>`, '#c3ccd8', P),
   // coins with their short name over a line that climbs
   hyperliquid: frame('h', `${grid}<path d="M20 214l70-34 54 18 60-66 52 24 70-70 60 22 90-66" fill="none" stroke="${P}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>${coin(240, 135, 78, G, `<text x="240" y="151" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="44" fill="${INK}">HYPE</text>`)}`),
   xrp: frame('x', `${grid}<path d="M20 96l70 34 54-18 60 66 52-24 70 40 60-52 90 26" fill="none" stroke="${G}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>${coin(240, 135, 78, P, `<text x="240" y="152" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="48" fill="${INK}">XRP</text>`)}`, P, G),

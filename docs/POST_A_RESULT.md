@@ -77,3 +77,4 @@ the desk already uses. A message never holds a key and a reply can never post a 
 6. Deadlines of at least 7 days, the two names of a "this or that" market, and the United Kingdom, in the markets it makes.
 7. A setting for your phone wallet as the resolver of "needs me" markets.
 8. Coin markets for HYPE, XRP and PAXG, on Chainlink's own feeds.
+9. A reader for "Gold or Silver" and "Silver at $X": Chainlink's XAU/USD and XAG/USD on Polygon at the exact times, compared with Ethereum.

@@ -61,6 +61,7 @@ function Name({ text, small }: { text: string; small: boolean }) {
 }
 
 const ICONS: Record<Icon, ReactNode> = {
+  bars: <path d="M9.500 5h5l2 6h-9zM5 13h4.500l2 6H3zM14.500 13H19l2 6h-8.500z" />,
   ballot: <path d="M4 12h16v8H4zM8 12l2-8h6l2 8M10.5 8l1.500 1.500 2.500-3" />,
   chart: <path d="M4 4v16h16M7.500 15.500l4-5 3 2.500 5-6.500M15.500 6.500h4v4" />,
   chip: <path d="M7 7h10v10H7zM10.500 10.500h3v3h-3zM9.500 7V4M14.500 7V4M9.500 20v-3M14.500 20v-3M7 9.500H4M7 14.500H4M20 9.500h-3M20 14.500h-3" />,

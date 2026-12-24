@@ -50,7 +50,7 @@ confirmed is left out. The line `checked` says what was looked up and where, and
 
 **A check is good for 14 days.** After that `npm test` prints a warning with the market's name, and nothing fails. **A market must be
 checked again before it can take real money:** open its source, confirm the date and the source, then change `lastChecked`. The coins and
-gold share one date, `COINS_CHECKED`.
+the gold token share one date, `COINS_CHECKED`.
 
 By itself, with `npm test` in the `web` folder. The test fails when a market has:
 
@@ -78,11 +78,17 @@ npm run check-markets -- --table
 
 These never run out. They are at the bottom of the same file:
 
-- Bitcoin, Ethereum, Solana, HYPE, XRP and gold (`COINS`) always ask about the next Tuesday, with a target from the live Chainlink price.
+- Bitcoin, Ethereum, Solana, HYPE, XRP and the gold token PAXG (`COINS`) always ask about the next Tuesday, with a target from the live Chainlink price.
 - The weekly crypto markets (`WEEKLY`) always ask about the next full week, Monday to Sunday (UTC). Calls close on the Sunday before, at
   22:00 UTC. Look now and then if each pair is still close.
+- The metal markets (`METALS`) always ask about the next days when metal markets are open, at 17:00 UTC. "Gold or Silver" goes from the first
+  to the last open day of a week, usually Monday to Friday; calls close two hours before it starts. "Silver at $X" asks about the next
+  Tuesday, and calls close a day before. Weekends and public holidays in the United States and England are left out, and so are the days
+  around Christmas, New Year and Thanksgiving (`metalDay` in `web/lib/previews.ts`). Both use Chainlink's prices on Polygon: there is
+  no silver on Arc.
 
 ## The two cards on the home page
 
 `HOME_FIRST` in the same file names the first turns, and `HOME_LAST` the ones that come near the end. All other markets follow by themselves: about one card in six is Local, and the same
-topic is never side by side or in the next turn. Coin prices and other crypto count as two topics there.
+topic is never side by side or in the next turn. Coin prices and other crypto count as two topics there. Two markets
+about a price (a coin, a metal or a share) are never side by side.

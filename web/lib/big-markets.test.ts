@@ -5,13 +5,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { homeTurns, TURN_MS } from "./big-markets.ts";
 import { HOME_FIRST, HOME_LAST } from "./market-list.ts";
-import { kindOf, previewsNow } from "./previews.ts";
+import { isPrice, kindOf, previewsNow } from "./previews.ts";
 import { timeLeft, timeLeftWords } from "./time-left.ts";
 
 const src = fs.readFileSync(path.resolve(import.meta.dirname, "..", "components", "kairo", "big-market.tsx"), "utf8");
-type M = { key: string; topic: string; kind: string; local: boolean };
-const PRICES = { BTC: 47_000, ETH: 1_500, SOL: 59, HYPE: 68, XRP: 0.77, PAXG: 3_600, USDC_SUPPLY: 68.7e9 };
-const onDay = (iso: string): M[] => previewsNow(Date.parse(iso) / 1000, PRICES).map((p) => ({ key: p.key, topic: p.topic, kind: kindOf(p), local: p.where === "local" }));
+type M = { key: string; topic: string; kind: string; local: boolean; price?: boolean };
+const PRICES = { BTC: 47_000, ETH: 1_500, SOL: 59, HYPE: 68, XRP: 0.77, PAXG: 3_600, XAG: 42.66, USDC_SUPPLY: 68.7e9 };
+const onDay = (iso: string): M[] => previewsNow(Date.parse(iso) / 1000, PRICES).map((p) => ({ key: p.key, topic: p.topic, kind: kindOf(p), local: p.where === "local", price: isPrice(p) }));
 const keys = (turns: M[][]) => turns.map((t) => t.map((c) => c.key));
 /** Never two Local side by side, never the same topic side by side or the same kind in the next turn, also when it starts again */
 function check(turns: M[][], all: M[], what: string) {
@@ -20,17 +20,29 @@ function check(turns: M[][], all: M[], what: string) {
     assert.equal(t.length, 2, what);
     assert.ok(!(t[0].local && t[1].local), `${what}: two Local in turn ${i + 1}`);
     assert.notEqual(t[0].topic, t[1].topic, `${what}: turn ${i + 1}`);
+    assert.ok(!(t[0].price && t[1].price), `${what}: two prices in turn ${i + 1}`);
     for (const next of turns[(i + 1) % turns.length]) assert.ok(!t.some((c) => c.kind === next.kind), `${what}: ${next.kind} in turns ${i + 1} and ${i + 2}`);
   });
 }
 
 test("the first turns are the chosen ones", () => {
-  assert.deepEqual(keys(homeTurns(onDay("2026-12-24T10:00:00Z"), HOME_FIRST, HOME_LAST)).slice(0, 4), [
+  assert.deepEqual(keys(homeTurns(onDay("2026-12-24T10:00:00Z"), HOME_FIRST, HOME_LAST)).slice(0, 5), [
     ["bitcoin", "google-or-openai"],
     ["man-united-bottom-three", "solana-or-base"],
     ["wizkid-or-davido", "eth-or-sol"],
     ["odyssey-best-picture", "tinubu-or-obi-lagos"],
+    ["gold-or-silver", "elon-musk-posts"],
   ]);
+});
+
+test("Gold or Silver is in the first five turns on every day, and never beside another price market", () => {
+  for (let now = Date.parse("2026-12-24T10:00:00Z"); now < Date.parse("2027-04-01T00:00:00Z"); now += 43_201_000) {
+    const day = new Date(now).toISOString();
+    const turns = homeTurns(onDay(day), HOME_FIRST, HOME_LAST);
+    const with_ = turns.filter((t) => t.some((c) => c.key === "gold-or-silver"));
+    assert.ok(turns.slice(0, 5).includes(with_[0]), day);
+    for (const t of with_) assert.ok(t.filter((c) => c.price).length === 1, day);
+  }
 });
 
 test("US unemployment comes near the end, after every other Local market", () => {

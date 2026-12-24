@@ -3,14 +3,14 @@
 //   npm run check-markets             the warnings
 //   npm run check-markets -- --table  every market with its times (UTC), who settles it and its source
 try {
-  const { COINS, MARKET_LIST, WEEKLY } = await import("../lib/market-list.ts");
-  const { nextWeek } = await import("../lib/previews.ts");
+  const { COINS, MARKET_LIST, METALS, WEEKLY } = await import("../lib/market-list.ts");
+  const { metalDays, nextWeek } = await import("../lib/previews.ts");
   const { at, expiredWarnings, lowWarnings, marketsLeft, problemsIn } = await import("../lib/market-check.ts");
   const now = Date.now() / 1000;
   const left = marketsLeft(now);
-  const weekly = WEEKLY.map((w) => w.make(nextWeek(now), null));
-  const rolling = COINS.length + WEEKLY.length;
-  console.log(`Markets that can still open: ${left["real-world"] + rolling} Real World (${rolling} of them coins, gold and weekly ones, which never end), ${left.local} Local.`);
+  const weekly = [...WEEKLY.map((w) => w.make(nextWeek(now), null)), ...METALS.map((m) => m.make(metalDays(now), null))];
+  const rolling = COINS.length + weekly.length;
+  console.log(`Markets that can still open: ${left["real-world"] + rolling} Real World (${rolling} of them coins, metals and weekly ones, which never end), ${left.local} Local.`);
   for (const w of [...lowWarnings(now, rolling), ...expiredWarnings(now), ...[...MARKET_LIST, ...weekly].flatMap((m) => problemsIn(m, now))]) console.log(`WARNING: ${w}`);
   // when will it run low?
   const day = [...MARKET_LIST].map((m) => at(m.closes)).sort((a, b) => a - b).find((t) => t > now && lowWarnings(t, rolling).length);
