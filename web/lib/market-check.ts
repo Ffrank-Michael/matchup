@@ -71,7 +71,7 @@ export const marketsLeft = (nowSec: number, list: readonly Listed[] = MARKET_LIS
 });
 
 const NAMES = { "real-world": "Real World", local: "Local" } as const;
-/** The short warning when a tab runs low. `rolling`: Real World markets that never end (coins, metals and weekly ones). */
+/** The short warning when a tab runs low. `rolling`: Real World markets that never end (coins, metals, currencies and weekly ones). */
 export function lowWarnings(nowSec: number, rolling: number, list: readonly Listed[] = MARKET_LIST): string[] {
   const left = marketsLeft(nowSec, list);
   return (["real-world", "local"] as const).flatMap((w) => {

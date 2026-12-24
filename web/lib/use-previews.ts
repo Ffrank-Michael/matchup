@@ -47,7 +47,7 @@ export function usePreviews(): { previews: Preview[] | null; byKey: (key: string
   const live = (coin: CoinKey) => (coin === "BTC" || coin === "ETH" || coin === "SOL" ? lastPrice(feed.candles[coin]) : null);
   const prices: Prices = {};
   for (const { coin } of COINS) prices[coin] = first[coin] ??= chainlink.prices[coin] ?? (chainlink.state === "failed" ? (live(coin) ?? undefined) : undefined);
-  for (const key of ["USDC_SUPPLY", "XAG"] as const) prices[key] = first[key] ??= chainlink.prices[key] ?? undefined;
+  for (const key of ["USDC_SUPPLY", "XAG", "EUR", "GBP", "JPY"] as const) prices[key] = first[key] ??= chainlink.prices[key] ?? undefined;
   const ready = chainlink.state !== "waiting";
   return {
     previews: now === null || !ready ? null : previewsNow(now, prices),

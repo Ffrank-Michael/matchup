@@ -5,14 +5,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { at, expiredWarnings, fullRule, lowWarnings, marketsLeft, problemsIn, staleWarnings, TEXT_MAX } from "./market-check.ts";
-import { COINS, COINS_CHECKED, HOME_FIRST, MARKET_LIST, METALS, WEEKLY, type Listed } from "./market-list.ts";
-import { groupOf, isPreviewKey, metalDay, metalDays, nextWeek, previewsNow, PLACES, PREVIEW_KEYS, WORLD_TOPICS } from "./previews.ts";
+import { COINS, COINS_CHECKED, CURRENCIES, HOME_FIRST, MARKET_LIST, METALS, WEEKLY, type Listed } from "./market-list.ts";
+import { groupOf, isPreviewKey, openDay, openDays, nextWeek, previewsNow, PLACES, PREVIEW_KEYS, WORLD_TOPICS } from "./previews.ts";
 
 const ART = path.resolve(import.meta.dirname, "..", "public", "art");
 const USDC = 68_698_532_997; // Circle's number on 24 December 2026
 const NOW = Date.now() / 1000;
 const get = (key: string) => MARKET_LIST.find((m) => m.key === key)!;
-const EVERY: readonly Listed[] = [...MARKET_LIST, ...WEEKLY.map((w) => w.make(nextWeek(NOW), USDC)), ...METALS.map((m) => m.make(metalDays(NOW), 42.66))];
+const EVERY: readonly Listed[] = [...MARKET_LIST, ...WEEKLY.map((w) => w.make(nextWeek(NOW), USDC)), ...METALS.map((m) => m.make(openDays(NOW), 42.66)), ...CURRENCIES.map((c) => c.make(openDays(NOW)))];
 const THEN = at("2026-12-24T12:00Z"); // the day the first list was made, for the tests that change a market
 
 test("every market is complete", () => {
@@ -32,13 +32,13 @@ test("the weekly markets move on by themselves: always a full week from Monday t
   assert.deepEqual([w.from, w.to, w.friday, w.closes, w.end], ["28 Dec", "3 Jan", "1 Jan", "2026-12-27T22:00Z", "2027-01-04T00:00Z"]);
 });
 
-test("the metal markets move on by themselves, and never start or end on a weekend, a holiday or a short day", () => {
+test("the metal and currency markets move on by themselves, and never start or end on a weekend, a holiday or a short day", () => {
   // public holidays in the United States and England, from their calendars, and the short days around Christmas and Thanksgiving
-  const shut = "2026-12-24 2026-12-25 2026-12-28 2026-12-31 2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-03-29 2027-05-03 2027-05-31 2027-06-18 2027-07-05 2027-08-30 2027-09-06 2027-11-25 2027-11-26 2027-12-24 2027-12-27 2027-12-28 2027-12-31 2028-01-03 2028-01-17 2028-02-21 2028-04-14 2028-04-17 2028-05-01 2028-05-29 2028-06-19 2028-07-04 2028-08-28 2028-09-04 2028-11-23 2028-11-24".split(" ");
-  for (const d of shut) assert.ok(!metalDay(at(`${d}T17:00Z`)), d);
-  for (const d of ["2026-12-29", "2027-01-04", "2027-01-08", "2027-03-25", "2027-06-21", "2027-11-24", "2028-04-13"]) assert.ok(metalDay(at(`${d}T17:00Z`)), d);
+  const shut = "2026-12-24 2026-12-25 2026-12-28 2026-12-31 2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-03-29 2027-05-03 2027-05-31 2027-06-18 2027-07-05 2027-08-30 2027-09-06 2027-10-11 2027-11-11 2027-11-25 2027-11-26 2027-12-24 2027-12-27 2027-12-28 2027-12-31 2028-01-03 2028-01-17 2028-02-21 2028-04-14 2028-04-17 2028-05-01 2028-05-29 2028-06-19 2028-07-04 2028-08-28 2028-09-04 2028-10-09 2028-11-10 2028-11-23 2028-11-24".split(" ");
+  for (const d of shut) assert.ok(!openDay(at(`${d}T17:00Z`)), d);
+  for (const d of ["2026-12-29", "2027-01-04", "2027-01-08", "2027-03-25", "2027-06-21", "2027-11-24", "2028-04-13"]) assert.ok(openDay(at(`${d}T17:00Z`)), d);
   for (let now = THEN; now < at("2028-12-01T00:00Z"); now += 86_400 / 2 + 977) {
-    const d = metalDays(now);
+    const d = openDays(now);
     for (const t of [d.start, d.end, d.dayAt]) {
       assert.ok(![0, 6].includes(new Date(t).getUTCDay()) && !shut.includes(t.slice(0, 10)), t);
       assert.ok(t.endsWith("T17:00Z"), t);
@@ -46,22 +46,45 @@ test("the metal markets move on by themselves, and never start or end on a weeke
     assert.ok(at(d.closes) > now && at(d.dayCloses) > now && at(d.start) - now <= 22 * 86_400, d.start);
     assert.ok(at(d.end) - at(d.start) >= 2 * 86_400 && at(d.end) - at(d.start) <= 4 * 86_400, d.start);
     for (const m of METALS) assert.deepEqual(problemsIn(m.make(d, 42.66), now), [], `${m.key} ${d.start}`);
+    for (const c of CURRENCIES) assert.deepEqual(problemsIn(c.make(d), now), [], `${c.key} ${d.start}`);
   }
   // Christmas week has only two open days, so it is left out; Good Friday ends its week on Thursday
-  const d = metalDays(THEN);
+  const d = openDays(THEN);
   assert.deepEqual([d.from, d.to, d.closes, d.day, d.dayCloses], ["4 Jan", "8 Jan", "2027-01-04T15:00Z", "29 Dec", "2026-12-28T17:00Z"]);
-  assert.deepEqual([metalDays(at("2027-03-19T12:00Z")).from, metalDays(at("2027-03-19T12:00Z")).to], ["22 Mar", "25 Mar"]);
+  assert.deepEqual([openDays(at("2027-03-19T12:00Z")).from, openDays(at("2027-03-19T12:00Z")).to], ["22 Mar", "25 Mar"]);
+});
+
+test("currencies: YES is the currency whose price the feed gives, it also wins when equal, and calls close before the deciding price can exist", () => {
+  // the contract: YES when the price is at or above the one target price, which is the starting price
+  const contract = fs.readFileSync(path.resolve(import.meta.dirname, "..", "..", "contracts", "EventMarket.sol"), "utf8");
+  assert.match(contract, /_final\(marketId, t, s, price >= t\.strike\)/);
+  const feedCurrency: Record<string, string> = { "euro-or-dollar": "Euro", "pound-or-dollar": "Pound", "dollar-or-yen": "Yen" };
+  for (const c of CURRENCIES) {
+    const m = c.make(openDays(THEN));
+    assert.ok(typeof m.picture === "object" && m.start, m.key);
+    const yes = m.picture.names[m.picture.yes ?? 0];
+    assert.equal(yes, feedCurrency[m.key]);
+    const said = `the ${yes.toLowerCase()}`;
+    assert.ok(m.rule.includes(`Higher than the starting price: ${said} wins (YES). Lower: the US dollar wins (NO).`), m.rule);
+    assert.ok(m.tie!.startsWith(`If both prices are exactly equal, ${said} wins`), m.key);
+    assert.match(m.rule, /^Chainlink's (EUR|GBP|JPY)\/USD price on Arc: how many US dollars one /);
+    // the deciding price may be 25 hours old
+    assert.ok(at(m.result) - 25 * 3600 - at(m.closes) >= 3600, m.key);
+    assert.ok(at(m.start.opens) < at(m.closes), m.key);
+    assert.match(m.title, /^\w+ or \w+: which is stronger, 4 Jan to 8 Jan\?$/);
+  }
+  assert.equal(CURRENCIES.length, 3);
 });
 
 test("both metals use the same source and the same times, and the rule says the price, the tie and what happens without one", () => {
-  for (const m of METALS.map((x) => x.make(metalDays(THEN), 42.66))) {
+  for (const m of METALS.map((x) => x.make(openDays(THEN), 42.66))) {
     assert.match(m.rule, /last (Chainlink XAG\/USD )?price (on Polygon )?at or before/, m.key);
     assert.match(m.trouble, /more than 1 hour old.*stake back/, m.key);
     assert.ok(m.tie, m.key);
   }
-  const race = METALS.find((m) => m.key === "gold-or-silver")!.make(metalDays(THEN), null);
+  const race = METALS.find((m) => m.key === "gold-or-silver")!.make(openDays(THEN), null);
   assert.match(race.rule, /XAU\/USD \(gold\) and XAG\/USD \(silver\) prices on Polygon/);
-  assert.equal(METALS.find((m) => m.key === "silver")!.make(metalDays(THEN), 42.66).title, "Silver at $42.50 or higher on 29 Dec?");
+  assert.equal(METALS.find((m) => m.key === "silver")!.make(openDays(THEN), 42.66).title, "Silver at $42.50 or higher on 29 Dec?");
 });
 
 test("Local: only the three countries, by closing time", () => {
@@ -140,7 +163,7 @@ test("a market with one source says so: only that page, the exact time, a dated 
 });
 
 test("only Chainlink settles: the others are where the result comes from", () => {
-  for (const m of EVERY) assert.match(m.short, /^Result from /, m.key);
+  for (const m of EVERY) assert.match(m.short, m.topic === "Currencies" ? /^Settled by Chainlink$/ : /^Result from /, m.key);
 });
 
 test("each rule fits in the contract, names the deadline and says the full stake comes back", () => {
@@ -176,5 +199,5 @@ test("a short warning when fewer than 8 Real World or 4 Local markets are left",
     "Only 3 Local markets left. Add new ones: docs/ADD_A_MARKET.md",
   ]);
   assert.deepEqual(marketsLeft(at("2028-01-01T00:00Z")), { "real-world": 0, local: 0 });
-  for (const w of lowWarnings(NOW, COINS.length + WEEKLY.length + METALS.length)) console.log(`WARNING: ${w}`);
+  for (const w of lowWarnings(NOW, COINS.length + WEEKLY.length + METALS.length + CURRENCIES.length)) console.log(`WARNING: ${w}`);
 });

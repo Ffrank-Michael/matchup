@@ -1,20 +1,25 @@
-// The Chainlink prices the "Opening soon" coin and gold markets make their targets from: the last price of each feed on Arc mainnet,
+// The Chainlink prices the "Opening soon" coin, metal and currency markets show or make their targets from: the last price of each feed on Arc mainnet,
 // and silver from Polygon, because Chainlink has no silver on Arc. Read by the server and only read. The browser gets plain numbers, so the preview pages themselves never touch a chain.
-import { COINS, type CoinKey } from "@/lib/market-list";
+import type { CoinKey } from "@/lib/market-list";
 import { guard } from "@/lib/request-guard";
 import { NETWORK } from "@/onchain/env";
 import { EVENT_ADDRESSES } from "@/onchain/eventAddresses";
 
 const RPC = "https://rpc.mainnet.arc.io";
 /** Chainlink's own feeds on Arc mainnet, from docs.chain.link; each one read on the chain on 24 December 2026 */
-const FEEDS: Record<CoinKey, string> = {
+const FEEDS: Record<CoinKey | "EUR" | "GBP" | "JPY", string> = {
   BTC: "0xa109B535C70C8Be9995be64Bb6751AcDB27e03De",
   ETH: "0x50FCDD99D6762D1C170DC6A9111db944AEE6D364",
   SOL: "0x2d04D354f5fDaE3De723df475745B0a9B4edf90C",
   HYPE: "0x953E668F395a76283ff73CCd26ACaEC96a057F9A",
   XRP: "0xFFb04Fba8384e0a53Ee9975F9164905030F5ea29",
   PAXG: "0xD7a3C3E82867e606f21A1fEa9b38cF4f34B96D2a",
+  // US dollars for one euro, one pound and one yen
+  EUR: "0xDd5B15443cd733D3966a50a3E48cB7DF9Fb5DE0D",
+  GBP: "0x3E0a1296e6CBF0a8fa54F2b4909643214EfCeE4D",
+  JPY: "0xF9Fc1C20C82d774A3787845E73E41BCbF7F38F25",
 };
+const NAMES = Object.keys(FEEDS) as (keyof typeof FEEDS)[];
 const LATEST_ROUND_DATA = "0xfeaf968c";
 const DECIMALS = 8; // every one of these feeds (checked on Arc, 24 December 2026)
 const KEEP_MS = 5 * 60_000;
@@ -61,7 +66,7 @@ async function readFeeds(): Promise<Record<string, number>> {
   const res = await fetch(RPC, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(COINS.map((c, id) => ({ jsonrpc: "2.0", id, method: "eth_call", params: [{ to: FEEDS[c.coin], data: LATEST_ROUND_DATA }, "latest"] }))),
+    body: JSON.stringify(NAMES.map((name, id) => ({ jsonrpc: "2.0", id, method: "eth_call", params: [{ to: FEEDS[name], data: LATEST_ROUND_DATA }, "latest"] }))),
     signal: AbortSignal.timeout(5000),
     cache: "no-store",
   });
@@ -69,9 +74,9 @@ async function readFeeds(): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   if (!Array.isArray(answers)) return out;
   for (const a of answers as { id?: number; result?: string }[]) {
-    const coin = COINS[a.id ?? -1]?.coin;
+    const name = NAMES[a.id ?? -1];
     const price = priceIn(a.result, OLDEST_SEC);
-    if (coin && price) out[coin] = price;
+    if (name && price) out[name] = price;
   }
   return out;
 }

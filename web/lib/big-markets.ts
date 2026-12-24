@@ -36,7 +36,8 @@ function plan<T extends Item>(items: readonly T[], first: readonly (readonly [st
       const open = items.filter((i) => i.key !== beside?.key && (!both || i.local === wantLocal) && !(i.local && beside?.local));
       const left = new Map<string, number>();
       for (const i of open) if (!used.get(i.key)) left.set(i.kind, (left.get(i.kind) ?? 0) + 1);
-      const wrong = (i: T) => (i.topic === beside?.topic || (i.price && beside?.price) ? 2 : 0) + (near.some((n) => n.kind === i.kind) ? 1 : 0);
+      // two prices side by side is the worst: rather show another market once more
+      const wrong = (i: T) => (i.price && beside?.price ? 4 : i.topic === beside?.topic ? 2 : 0) + (near.some((n) => n.kind === i.kind) ? 1 : 0);
       let best: T | undefined;
       let least = Infinity;
       open.forEach((i, order) => {

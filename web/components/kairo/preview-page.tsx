@@ -41,13 +41,13 @@ export function PreviewPage({ previewKey }: { previewKey: string }) {
       tags={[p.topic, p.country, "Opening soon"].filter((t): t is string => t !== null)}
       question={p.title(shortDay(p.resultTime))}
       time={<span>Result {hydrated ? localDate(p.resultTime) : "..."}</span>}
-      panel={<PreviewCall names={p.versus?.names ?? ["YES", "NO"]} />}
+      panel={<PreviewCall names={p.versus?.names ?? ["YES", "NO"]} yes={p.versus?.yes} />}
     >
       <div className="relative">
         <Picture art={p.art} versus={p.versus} className="h-[150px] w-full rounded-[26px] border border-border sm:h-[230px]" />
         {price !== null ? <p className="absolute bottom-3 left-3 rounded-full bg-background/85 px-3.5 py-1.5 font-mono text-[14px] font-semibold tabular-nums">Live price {formatUsd(price)}</p> : null}
       </div>
-      <SettledTile sources={p.sources} decides={p.coin ? "Chainlink" : null} resultTime={p.resultTime} deadline={p.deadline} />
+      <SettledTile sources={p.sources} decides={p.byFeed ? "Chainlink" : null} start={p.start} resultTime={p.resultTime} deadline={p.deadline} />
       <RulesTile
         lines={[p.rule, p.tie, p.trouble, "This is a preview. The final question and rule are fixed when the market opens."].filter((l): l is string => l !== null)}
         exact={<p className="font-semibold text-foreground">{p.question}</p>}

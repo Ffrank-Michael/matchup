@@ -78,3 +78,6 @@ the desk already uses. A message never holds a key and a reply can never post a 
 7. A setting for your phone wallet as the resolver of "needs me" markets.
 8. Coin markets for HYPE, XRP and PAXG, on Chainlink's own feeds.
 9. A reader for "Gold or Silver" and "Silver at $X": Chainlink's XAU/USD and XAG/USD on Polygon at the exact times, compared with Ethereum.
+10. The currency markets, on Chainlink's EUR/USD, GBP/USD and JPY/USD on Arc: approve the three feeds, open the market on the start day with the
+    price of that moment as the target and a price age limit of 25 hours, write the starting price into the question, and choose the starting odds
+    from the real market price, because the feed can be a day and up to 0.5% behind. For the yen, YES is the yen.

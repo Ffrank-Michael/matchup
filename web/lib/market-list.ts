@@ -3,16 +3,16 @@
 // has passed.
 //
 // All times are UTC. A market leaves the site by itself when its calls would close. Three kinds never run out and are at the bottom:
-// WEEKLY always asks about the next full week, METALS about the next days when metal markets are open, and COINS (coins and the gold token)
+// WEEKLY always asks about the next full week, METALS and CURRENCIES about the next days when their markets are open, and COINS (coins and the gold token)
 // about the next Tuesday, with a target from the live Chainlink price.
 // Plain facts only: nothing here may name odds, players or money, or say that a person, club or company supports Matchup.
 
-export type Topic = "AI" | "Music" | "Football" | "Film" | "Internet" | "Economy" | "Election" | "Crypto" | "Metals";
+export type Topic = "AI" | "Music" | "Football" | "Film" | "Internet" | "Economy" | "Election" | "Crypto" | "Metals" | "Currencies";
 export type Place = "Nigeria" | "United States" | "United Kingdom";
 export type Art =
   | "ai" | "arc-total" | "bitcoin" | "economy" | "ethereum" | "etf-flows" | "fear-greed" | "film" | "football" | "gold" | "hyperliquid" | "internet" | "music" | "news" | "nigeria" | "shares" | "silver" | "solana" | "united-kingdom" | "united-states" | "usdc-supply" | "xrp";
 /** A small drawing in the middle of a "this or that" picture */
-export type Icon = "ballot" | "chart" | "chip" | "bars" | "disc" | "football" | "microphone" | "swap";
+export type Icon = "ballot" | "chart" | "chip" | "bars" | "disc" | "football" | "microphone" | "note" | "swap";
 type Link = { name: string; url: string };
 
 export type Listed = {
@@ -22,8 +22,9 @@ export type Listed = {
   /** Local only */
   country: Place | null;
   topic: Topic;
-  /** The drawing (public/art), or two names for a picture split in two. The first name is YES in the contract, the second is NO. */
-  picture: Art | { names: readonly [string, string]; icon: Icon };
+  /** The drawing (public/art), or two names for a picture split in two. The first name is YES in the contract and the second is NO, unless
+   * `yes` is 1: then the second one is YES. */
+  picture: Art | { names: readonly [string, string]; icon: Icon; yes?: 0 | 1 };
   /** Short question: two lines on a card, so at most 56 characters */
   title: string;
   /** The exact question and rule, as they would be stored in the contract */
@@ -33,11 +34,13 @@ export type Listed = {
   tie: string | null;
   /** What happens when the page is down, a match is moved, or the source closes */
   trouble: string;
-  /** One short line for the card: "Result from ...". Only Chainlink settles a market by itself, and it is not in this list. */
+  /** One short line for the card: "Result from ...". "Settled by Chainlink" only when the contract reads the price on Arc by itself. */
   short: string;
   source: Link;
   /** A second page of the same source, when both sides have their own */
   alsoRead: Link | null;
+  /** Only a market about a price against its own start: when it opens, which is when its starting price is fixed, and how to say a price */
+  start?: { opens: string; feed: "EUR" | "GBP" | "JPY"; say: (price: number) => string };
   /** Calls close */
   closes: string;
   /** The first moment anybody could know the answer. Calls must close at least an hour before. */
@@ -389,10 +392,12 @@ export const WEEKLY = [
   })),
 ] as const;
 
-/** Days when metal markets are open, always at 17:00 UTC (lib/previews.ts chooses them). Days as people write them: "4 Jan", "4 January 2027". */
-export type MetalDays = {
+/** Days when metal and currency markets are open, always at 17:00 UTC (lib/previews.ts chooses them). Days as people write them: "4 Jan", "4 January 2027". */
+export type OpenDays = {
   /** The first and the last open day of a week */
   from: string; to: string; fromLong: string; toLong: string; closes: string; start: string; end: string; deadline: string;
+  /** 26 and 25 hours before the end, for a price that may be a day old when it decides */
+  lateCloses: string; lateKnown: string;
   /** One open day, for a market with a target */
   day: string; dayLong: string; dayCloses: string; dayAt: string; dayDeadline: string;
 };
@@ -404,7 +409,7 @@ const METAL_SOURCE: Link = { name: "Chainlink prices on Polygon", url: "https://
 const METAL_WHY = "Chainlink's prices on Polygon and Chainlink's prices on Ethereum.";
 
 /** Metal markets: they move on to the next open days by themselves. `silver`: today's price; without it the target reads "$X". */
-export const METALS: readonly { key: string; make: (d: MetalDays, silver: number | null) => Listed }[] = [
+export const METALS: readonly { key: string; make: (d: OpenDays, silver: number | null) => Listed }[] = [
   {
     key: "gold-or-silver",
     make: (d) => ({
@@ -437,6 +442,39 @@ export const METALS: readonly { key: string; make: (d: MetalDays, silver: number
   },
 ];
 
+/**
+ * Two currencies: which one is stronger at the end of the week than when the market opened. It fits the contract as it is: the starting
+ * price is the one target price, and at or above it is YES. So YES is the currency the feed gives the price of, and it also wins when
+ * both prices are equal.
+ *
+ * Chainlink's feeds on Arc, read on 24 December 2026: a new price every 24 hours, also at weekends (where it stands still), or as soon as
+ * it moves 0.5% (euro, pound) or 0.3% (yen). The deciding price can be a day old, so calls close 26 hours before the end.
+ */
+const currencies = (key: string, feed: "EUR" | "GBP" | "JPY", one: string, names: readonly [string, string], yes: 0 | 1, words: { yes: string; no: string }, say: (price: number) => string, checked: string) => ({
+  key,
+  make: (d: OpenDays): Listed => ({
+    key, where: "real-world", country: null, topic: "Currencies", picture: { names, icon: "note", yes },
+    title: `${names[0]} or ${names[1]}: which is stronger, ${d.from} to ${d.to}?`,
+    question: `Which will be stronger on ${d.toLong}, 17:00 UTC, than on ${d.fromLong}, 17:00 UTC: ${yes ? words.no : words.yes} or ${yes ? words.yes : words.no}?`,
+    rule: `Chainlink's ${feed}/USD price on Arc: how many US dollars ${one} costs. The starting price is its last price when the market opens, on ${d.fromLong} at 17:00 UTC. It is fixed then. The last price at or before the end decides. Higher than the starting price: ${words.yes} wins (YES). Lower: ${words.no} wins (NO).`,
+    tie: `If both prices are exactly equal, ${words.yes} wins, because the contract counts the starting price itself as YES.`,
+    trouble: "Chainlink writes a new price at least once a day. If the last one is more than 25 hours old at the start, the market does not open. If it is that old at the end, there is no result and everyone gets their stake back.",
+    short: "Settled by Chainlink", source: { name: `Chainlink ${feed}/USD on Arc`, url: "https://docs.chain.link/data-feeds/price-feeds/addresses?network=arc" }, alsoRead: null,
+    start: { opens: d.start, feed, say },
+    closes: d.lateCloses, known: d.lateKnown, result: d.end, deadline: d.deadline,
+    settles: "automatic", why: "The contract reads Chainlink's price on Arc by itself.",
+    lastChecked: "2026-12-24", checked,
+  }),
+});
+export const CURRENCIES = [
+  currencies("euro-or-dollar", "EUR", "one euro", ["Euro", "Dollar"], 0, { yes: "the euro", no: "the US dollar" }, (p) => `$${p.toFixed(5)} for one euro`,
+    "all 216 prices of the feed since June read on Arc. In 13 weeks the euro was stronger 3 times and the dollar 10 times"),
+  currencies("dollar-or-yen", "JPY", "one Japanese yen", ["Dollar", "Yen"], 1, { yes: "the yen", no: "the US dollar" }, (p) => `$${p.toFixed(8)} for one yen (${(1 / p).toFixed(2)} yen for one dollar)`,
+    "all 376 prices of the feed since June read on Arc. In 13 weeks the yen was stronger 5 times and the dollar 8 times"),
+  currencies("pound-or-dollar", "GBP", "one British pound", ["Pound", "Dollar"], 0, { yes: "the pound", no: "the US dollar" }, (p) => `$${p.toFixed(5)} for one pound`,
+    "all 64 prices of the feed since October read on Arc. In 7 weeks the pound was stronger 2 times and the dollar 5 times"),
+] as const;
+
 /** The first turns of the two cards on the home page. The others follow by themselves (lib/big-markets.ts). */
 export const HOME_FIRST: readonly (readonly [string, string])[] = [
   ["bitcoin", "google-or-openai"],
@@ -444,6 +482,7 @@ export const HOME_FIRST: readonly (readonly [string, string])[] = [
   ["wizkid-or-davido", "eth-or-sol"],
   ["odyssey-best-picture", "tinubu-or-obi-lagos"],
   ["gold-or-silver", "elon-musk-posts"],
+  ["euro-or-dollar", "anthropic-or-openai"],
 ];
 /** These come near the end: a Local one after all other Local ones. */
 export const HOME_LAST: readonly string[] = ["us-jobs"];

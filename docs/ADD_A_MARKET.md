@@ -32,7 +32,7 @@ Check these four before anything else. If one is "no", choose another question o
 
 ## What must be true
 
-1. **Two answers only.** For "this or that", the first name is YES in the contract and the second is NO.
+1. **Two answers only.** For "this or that", the first name is YES in the contract and the second is NO, unless `yes: 1` is set (Dollar or Yen).
 2. **One public source**, with an https link that anybody can open.
 3. **An exact time to read it.** For a number that changes, a dated copy of the page is saved then, for both sides in the same minute.
 4. **A tie rule** when a tie can happen. Every "this or that" market needs one.
@@ -84,11 +84,15 @@ These never run out. They are at the bottom of the same file:
 - The metal markets (`METALS`) always ask about the next days when metal markets are open, at 17:00 UTC. "Gold or Silver" goes from the first
   to the last open day of a week, usually Monday to Friday; calls close two hours before it starts. "Silver at $X" asks about the next
   Tuesday, and calls close a day before. Weekends and public holidays in the United States and England are left out, and so are the days
-  around Christmas, New Year and Thanksgiving (`metalDay` in `web/lib/previews.ts`). Both use Chainlink's prices on Polygon: there is
+  around Christmas, New Year and Thanksgiving (`openDay` in `web/lib/previews.ts`). Both use Chainlink's prices on Polygon: there is
   no silver on Arc.
+- The currency markets (`CURRENCIES`) use the same days as "Gold or Silver". The starting price is Chainlink's price on Arc when the market
+  opens, and it is the contract's one target price. At or above it is YES, so YES is the currency the feed gives the price of (euro,
+  pound, yen), and it also wins when both prices are equal. The feeds write once a day or after a move of 0.3% to 0.5%, so the deciding
+  price can be a day old: calls close 26 hours before the end.
 
 ## The two cards on the home page
 
 `HOME_FIRST` in the same file names the first turns, and `HOME_LAST` the ones that come near the end. All other markets follow by themselves: about one card in six is Local, and the same
 topic is never side by side or in the next turn. Coin prices and other crypto count as two topics there. Two markets
-about a price (a coin, a metal or a share) are never side by side.
+about a price (a coin, a metal, a currency or a share) are never side by side.

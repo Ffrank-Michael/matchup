@@ -13,12 +13,14 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
 );
 
 /** "How this is settled": the source, when it is read, who posts it, the 24 hours to challenge, and what happens without a result. */
-export function SettledTile({ sources, decides, testPrice = false, resultTime, deadline }: {
+export function SettledTile({ sources, decides, testPrice = false, start = null, resultTime, deadline }: {
   sources: readonly { name: string; url: string }[];
   /** Set when a price feed decides: nobody posts the result, so there is nothing to challenge */
   decides: string | null;
   /** Testnet only: Matchup writes the price in that feed by hand */
   testPrice?: boolean;
+  /** A market about a price against its own start: when that price is fixed, and what it would be now */
+  start?: { at: number; now: string | null } | null;
   resultTime: number;
   deadline: number;
 }) {
@@ -40,6 +42,11 @@ export function SettledTile({ sources, decides, testPrice = false, resultTime, d
               ))
             : (decides ?? "The source named in the exact rule.")}
         </Row>
+        {start ? (
+          <Row label="Starting price">
+            Fixed when the market opens, on {time(start.at)}, and shown here.{start.now ? ` Now: ${start.now}.` : null}
+          </Row>
+        ) : null}
         <Row label="Read at">{time(resultTime)}</Row>
         <Row label="Who posts it">{testPrice ? "Matchup writes the test price, and the contract reads it." : decides ? "Nobody has to: the contract reads the price itself." : "Matchup, with a link to the proof."}</Row>
         <Row label="Challenge">{decides ? "Not needed. The price in the feed is final." : "Anyone who called has 24 hours to challenge the posted result."}</Row>
