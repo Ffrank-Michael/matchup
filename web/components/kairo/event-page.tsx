@@ -16,6 +16,7 @@ import { ListNote } from "./list";
 import { PastEvents } from "./past-events";
 import { Picture } from "./picture";
 import { RulesTile } from "./rules-tile";
+import { SettledTile } from "./settled-tile";
 import { useSite } from "./site-data";
 import { Tile } from "./tile";
 
@@ -46,7 +47,7 @@ export function EventPage({ id }: { id: number }) {
   return (
     <MarketLayout
       type={place.world || !country ? "real-world" : "local"}
-      arts={[art]}
+      art={art}
       tags={[e.topic, country, usesTestPrices(e) ? "Test prices" : null].filter((t): t is string => t !== null)}
       question={shortTitle(e)}
       time={
@@ -61,8 +62,15 @@ export function EventPage({ id }: { id: number }) {
       <Tile title="The agents" index={2}>
         <p className="text-[14px] leading-relaxed text-muted-foreground">Our four agents only call coin rounds for now, so none of them has a pick here.</p>
       </Tile>
+      <SettledTile
+        sources={e.byFeed || !source ? [] : [{ name: sourceName(e.source), url: source }]}
+        decides={e.byFeed ? whoDecides(e) : null}
+        testPrice={usesTestPrices(e)}
+        resultTime={e.resultTime}
+        deadline={e.deadline}
+      />
       <RulesTile
-        lines={[whoDecides(e), "One side per wallet. A call is final.", "No result in time, or the market is cancelled: everyone gets their money back."]}
+        lines={["One side per wallet. A call is final.", "If the market is cancelled before calls close, everyone gets their money back."]}
         exact={
           <>
             <p className="font-semibold text-foreground">{e.question}</p>
@@ -87,7 +95,7 @@ export function EventPage({ id }: { id: number }) {
 export function BigPicture({ art, price }: { art: string; price: string | null }) {
   return (
     <div className="relative">
-      <Picture arts={[art]} className="h-[150px] w-full rounded-[26px] border border-border sm:h-[230px]" />
+      <Picture art={art} className="h-[150px] w-full rounded-[26px] border border-border sm:h-[230px]" />
       {price ? <p className="absolute bottom-3 left-3 rounded-full bg-background/85 px-3.5 py-1.5 font-mono text-[14px] font-semibold tabular-nums">{price}</p> : null}
     </div>
   );

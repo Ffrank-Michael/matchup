@@ -3,57 +3,57 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { monthEnd, nextFriday, nextTuesday, PREVIEW_KEYS, previewByKey, previewsNow } from "./previews.ts";
+import { COINS, MARKET_LIST } from "./market-list.ts";
+import { listedPreview, nextTuesday, previewByKey, previewsNow, targetFor } from "./previews.ts";
 
 const web = path.resolve(import.meta.dirname, "..");
 const sec = (iso: string) => Date.parse(iso) / 1000;
-const PRICES = { BTC: 47_212, ETH: 1_510.2, SOL: 71.3 };
+const PRICES = { BTC: 47_212, ETH: 1_510.2, SOL: 71.3, HYPE: 68.12, XRP: 0.7747, PAXG: 3_594.5 };
 const DAY = 86_400;
 
-test("on every day of the next two years: 4 to 6 Real World and 2 to 3 Local (Nigeria and US), none passed, all with an address and a picture", () => {
-  for (let now = sec("2026-12-23T22:00:00Z"); now < sec("2028-12-31T00:00:00Z"); now += DAY / 2 + 977) {
+test("only markets that can still open, soonest result first; the coins and gold never run out", () => {
+  for (let now = sec("2026-12-24T12:00:00Z"); now < sec("2028-12-31T00:00:00Z"); now += DAY / 2 + 977) {
     const list = previewsNow(now, PRICES);
-    const world = list.filter((p) => p.where === "real-world");
-    const local = list.filter((p) => p.where === "local");
     const when = new Date(now * 1000).toISOString();
-    assert.ok(world.length >= 4 && world.length <= 6, `${when}: ${world.length} Real World`);
-    assert.ok(local.length >= 2 && local.length <= 3, `${when}: ${local.length} Local`);
-    assert.deepEqual([...new Set(local.map((p) => p.country))].sort(), ["Nigeria", "United States"], when);
-    assert.equal(new Set(list.map((p) => p.key)).size, list.length);
-    for (const p of list) {
-      assert.ok(p.resultTime > now, `${when}: ${p.key} has passed`);
-      assert.ok(PREVIEW_KEYS.includes(p.key), p.key);
-    }
+    assert.equal(list.filter((p) => p.coin).length, COINS.length, when);
+    assert.ok(list.every((p) => p.closes > now && p.resultTime > p.closes && p.deadline > p.resultTime), when);
+    assert.deepEqual(list.map((p) => p.resultTime), list.map((p) => p.resultTime).sort((a, b) => a - b), when);
+    assert.equal(new Set(list.map((p) => p.key)).size, list.length, when);
   }
-  for (const p of previewsNow(sec("2026-12-23T22:00:00Z"), PRICES)) assert.ok(fs.existsSync(path.join(web, "public", "art", `${p.art}.svg`)), p.art);
+  assert.equal(previewsNow(sec("2026-12-24T12:00:00Z"), {}).length, MARKET_LIST.filter((m) => sec(m.closes) > sec("2026-12-24T12:00:00Z")).length);
 });
 
-test("coin targets come from the live price; without one the coin is left out, not guessed", () => {
+test("targets come from the live price; without one the coin is left out, not guessed", () => {
   const now = sec("2026-12-23T22:00:00Z");
-  assert.equal(previewByKey("bitcoin", now, PRICES)?.title("29 Dec"), "Bitcoin at $47,000 or higher on 29 Dec?");
-  assert.equal(previewByKey("bitcoin", now, { BTC: 120_300 })?.title("29 Dec"), "Bitcoin at $120,500 or higher on 29 Dec?");
+  const title = (key: string, prices = PRICES as object) => previewByKey(key, now, prices)?.title("29 Dec");
+  assert.equal(title("bitcoin"), "Bitcoin at $47,000 or higher on 29 Dec?");
+  assert.equal(title("bitcoin", { BTC: 120_300 }), "Bitcoin at $120,500 or higher on 29 Dec?");
+  assert.equal(title("xrp"), "XRP at $0.77 or higher on 29 Dec?");
+  assert.equal(title("gold"), "Gold token PAXG at $3,600 or higher on 29 Dec?");
   assert.equal(previewByKey("bitcoin", now, {}), null);
+  assert.equal(targetFor(0.004, 0.01), 0.01);
+  assert.match(previewByKey("gold", now, PRICES)!.rule, /PAXG is a token backed by gold/);
+  for (const c of COINS) assert.ok(title(c.key)!.length <= 56, c.key);
 });
 
-test("days: a Tuesday, a Friday and a month end, never closer than two days", () => {
+test("the coins' day is a Tuesday, never closer than two days", () => {
   for (let now = sec("2026-12-20T00:00:00Z"); now < sec("2027-03-05T00:00:00Z"); now += 7_201) {
-    for (const [t, day] of [[nextTuesday(now), 2], [nextFriday(now), 5]] as const) {
-      assert.equal(new Date(t * 1000).getUTCDay(), day);
-      assert.ok(t - now >= 2 * DAY && t - now <= 10 * DAY);
-    }
-    assert.equal(new Date((monthEnd(now) + DAY) * 1000).getUTCDate(), 1);
-    assert.ok(monthEnd(now) - now >= 5 * DAY);
+    const t = nextTuesday(now);
+    assert.equal(new Date(t * 1000).getUTCDay(), 2);
+    assert.ok(t - now >= 2 * DAY && t - now <= 10 * DAY);
   }
 });
 
-test("a preview whose day has passed is gone, also by its address", () => {
-  assert.ok(previewByKey("us-jobs", sec("2027-01-08T13:00:00Z"), PRICES));
-  assert.equal(previewByKey("us-jobs", sec("2027-01-08T14:00:00Z"), PRICES), null);
+test("a market is gone when its calls would close, also by its address", () => {
+  const m = MARKET_LIST[0];
+  assert.ok(previewByKey(m.key, sec(m.closes) - 60, PRICES));
+  assert.equal(previewByKey(m.key, sec(m.closes) + 60, PRICES), null);
+  assert.equal(listedPreview("no-such-market"), null);
 });
 
 test("no odds, players, volume, contract address or em dash in any of them", () => {
-  for (const p of previewsNow(sec("2026-12-23T22:00:00Z"), PRICES)) {
-    const text = `${p.title("1 Jan")} ${p.question} ${p.settled}`;
+  for (const p of previewsNow(sec("2026-12-24T12:00:00Z"), PRICES)) {
+    const text = [p.title("1 Jan"), p.question, p.rule, p.tie, p.trouble, p.short, ...p.sources.map((s) => s.url)].join(" ");
     assert.doesNotMatch(text, /\b(bet|odds|players?|volume|chance)\b|0x[0-9a-f]{4}|\u2014/i, p.key);
   }
 });
@@ -76,6 +76,8 @@ test("nothing the preview pages load can reach a wallet, a contract or a transac
   const onchain = [...new Set(files.filter((f) => f.startsWith("onchain/")))].sort();
   assert.deepEqual(onchain, ["onchain/env.ts", "onchain/eventAddresses.ts"]); // only: which network, and is there a contract yet
   for (const f of files) assert.doesNotMatch(fs.readFileSync(path.join(web, f), "utf8"), /from "(wagmi|viem|@circle-fin|@walletconnect)|window\.ethereum/, f);
+  // the prices are read by our own server route, which only reads
+  assert.doesNotMatch(fs.readFileSync(path.join(web, "app/api/market-prices/route.ts"), "utf8"), /eth_send|eth_sign|privateKey|process\.env/);
   // the button is switched off and says so
   const call = fs.readFileSync(path.join(web, "components/kairo/preview-call.tsx"), "utf8");
   assert.match(call, /button="Opening soon"\s+canCall=\{false\}\s+off/);

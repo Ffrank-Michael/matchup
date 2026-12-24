@@ -21,7 +21,7 @@ export function MarketRow({ event: e, nowSec }: { event: EventRow; nowSec: numbe
   const left = e.lockTime - nowSec;
   return (
     <li data-testid={`row-event-${e.id}`} className="grid grid-cols-[52px_1fr_auto] items-center gap-x-3 gap-y-3 p-3.5 sm:grid-cols-[60px_1fr_auto_minmax(280px,320px)] sm:gap-x-4 sm:p-4">
-      <Picture arts={[artOf(e, country)]} className="size-[52px] sm:size-[60px]" />
+      <Picture art={artOf(e, country)} className="size-[52px] sm:size-[60px]" />
       <div className="min-w-0">
         <Link href={eventHref(e.id)} className={cn("rounded-md text-[15px] font-semibold leading-snug tracking-[-0.01em] hover:underline hover:underline-offset-4 sm:text-[16px]", ring)}>
           {shortTitle(e)}

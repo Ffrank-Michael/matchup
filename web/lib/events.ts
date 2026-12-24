@@ -5,7 +5,7 @@ export type EventTopic = "Crypto" | "AI" | "Economy" | "News";
 /** The contract's topic numbers, in order. */
 export const TOPICS: readonly EventTopic[] = ["Crypto", "AI", "Economy", "News"];
 
-export const COUNTRIES = ["Nigeria", "United States"] as const;
+export const COUNTRIES = ["Nigeria", "United States", "United Kingdom"] as const;
 export type Country = (typeof COUNTRIES)[number];
 
 /** The contract's status numbers, in order. */

@@ -3,15 +3,18 @@ import type * as React from "react";
 
 import { tabHref, tabLabel, type TabKey } from "@/lib/market-links";
 
+import type { Versus } from "@/lib/previews";
+
 import { Picture } from "./picture";
 
 /**
  * The page of one market, the same for every type. Laptop: the question and everything about it on the left, the call panel on the
  * right. Phone: one column, with the panel right after the question.
  */
-export function MarketLayout({ type, arts, question, tags, time, panel, children }: {
+export function MarketLayout({ type, art, versus, question, tags, time, panel, children }: {
   type: TabKey;
-  arts: readonly string[];
+  art: string | null;
+  versus?: Versus | null;
   question: string;
   /** Small words above the question */
   tags?: readonly string[];
@@ -28,7 +31,7 @@ export function MarketLayout({ type, arts, question, tags, time, panel, children
           {tabLabel(type)}
         </Link>
         <div className="flex items-start gap-4">
-          <Picture arts={arts} className="size-16 sm:size-[84px]" />
+          <Picture art={art} versus={versus} small className="size-16 sm:size-[84px]" />
           <div className="min-w-0 flex-1">
             {tags?.length ? <p className="mb-1 text-[12px] font-medium text-muted-foreground">{tags.join(" · ")}</p> : null}
             <h1 className="text-[22px] font-bold leading-[1.15] tracking-[-0.025em] text-balance sm:text-[30px]">{question}</h1>

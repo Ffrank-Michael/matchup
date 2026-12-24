@@ -1,0 +1,62 @@
+# Add a market
+
+Every Real World and Local market is one block in one file: `web/lib/market-list.ts`. Nothing else has to change.
+
+## What to tell Claude
+
+Copy this and fill it in. If you do not know a line, write "find out".
+
+```
+Tab: Real World or Local (and the country)
+Topic: AI, Music, Football, Film, Internet, Economy or Election
+Question: one short question with exactly two answers
+This or that: the two names (or: YES and NO)
+When: the day it happens
+Source: the web page that decides
+```
+
+Example: "Real World, Football. Does Arsenal win against Chelsea on 20 February? Source: premierleague.com."
+
+## What must be true
+
+1. **Two answers only.** For "this or that", the first name is YES in the contract and the second is NO.
+2. **One public source**, with an https link that anybody can open.
+3. **An exact time to read it.** For a number that changes, a dated copy of the page is saved then, for both sides in the same minute.
+4. **A tie rule** when a tie can happen. Every "this or that" market needs one.
+5. **What happens when something goes wrong:** the page is down, a match is moved, the source closes.
+6. **Calls close at least 1 hour before anybody can know the answer:** before kick-off, before voting starts, before a ceremony, before a number comes out.
+7. **A deadline 7 to 30 days after the result time.** No result by then: everyone gets their full stake back.
+8. **"automatic" or "needs me".** Automatic only when a program can read two public sources by itself.
+9. Never about anyone's private life, health, family or death. No logos and no real faces. No claim that a person, club or company supports Matchup.
+
+## What Claude checks
+
+By hand, before writing the block: every date, name, nominee, fixture and source on an official or original page. What cannot be
+confirmed is left out. The line `checked` says where and when it was looked up.
+
+By itself, with `npm test` in the `web` folder. The test fails when a market has:
+
+- no source, or no https link
+- no closing time, no result time or no deadline
+- a closing time that has passed
+- two names but no tie rule
+- calls that close too late, or a deadline that is too soon or too far away
+- a title longer than 56 characters (two lines), or a rule too long for the contract (1,000 bytes)
+- a word the site does not use
+
+## When a market is over
+
+It leaves the site by itself at its closing time. The test then fails and names it: delete its block from the list.
+
+## The warning
+
+`npm run dev` and `npm run build` print a short warning when fewer than 8 Real World or 4 Local markets are left. It never stops the
+site from being built. To look yourself, in the `web` folder:
+
+```
+npm run check-markets
+npm run check-markets -- --table
+```
+
+Bitcoin, Ethereum, Solana, HYPE, XRP and gold never run out: they always ask about the next Tuesday, with a target from the live
+Chainlink price. They are at the bottom of the same file.

@@ -1,0 +1,78 @@
+# Post a result
+
+For markets marked "needs me". This is a plan: on mainnet there is no market contract yet, so there is nothing to post today.
+
+## The facts
+
+- Only one wallet can post the result of a market: its **resolver**, chosen when the market is made. It cannot be changed later.
+- You can post from the **result time** until the **deadline**. That is at least 7 days.
+- After you post, anyone who called has **24 hours to challenge**.
+- **You cannot change a posted result.** If it was wrong and somebody challenges it, the owner wallet can correct it within 3 days.
+- If you post nothing by the deadline, everyone gets their full stake back. When in doubt, do not post.
+
+## The simplest safe way, also from a phone
+
+Set up once, before the first market:
+
+1. Make a **new wallet** in a wallet app on your phone. Use it for posting results and nothing else.
+2. Put a little USDC in it for fees, about 1 USDC. Never more.
+3. Tell Claude its **address** (starts with 0x). Never its recovery phrase or private key: nobody ever needs those.
+4. New "needs me" markets are then made with that address as the resolver.
+
+Do not put the owner wallet or the desk's wallet on your phone. If the phone is lost, a thief can post a wrong result, but cannot take
+players' money. You would then correct it from the owner wallet, after a challenge.
+
+Each time:
+
+1. Open the market page and read the exact rule. Open its source from there.
+2. Save a dated copy of the source: go to web.archive.org/save and paste the link. If the page does not work there, take a screenshot that shows the
+   date and time, and put it on a public page. For "this or that", save both sides in the same minute.
+3. In the wallet app, open its browser and go to the market contract on **explorer.arc.io**. Take the link from our site, not from a message.
+4. Open Contract, then Write, and connect the posting wallet.
+5. Choose **postResult** and fill in:
+   - `marketId`: the number at the end of the market page's address
+   - `yes`: `true` for YES or the first name, `false` for NO or the second name
+   - `evidence`: the https link to your dated copy
+6. Read the three lines again, then confirm in the wallet.
+7. Open the market page. It must show your result and "24 hours to challenge".
+
+If the wallet asks for a USDC permission or wants to send USDC to somebody, stop. Posting a result needs neither.
+
+## From the computer (testnet, today)
+
+Markets made by the desk have the desk's wallet as resolver, so only the computer with the desk can post them. For the first test markets:
+
+```
+node scripts/deploy-events-testnet.mjs --post <market key> yes --evidence <link>
+node scripts/deploy-events-testnet.mjs --post <market key> yes --evidence <link> --send
+```
+
+The first line only shows what would happen. The second one posts it.
+
+## A challenge
+
+Only the **owner wallet** can decide, within **3 days** of the challenge. Read the rule and the source again, then use
+`ruleOnChallenge` with the right answer and a link. If nobody decides in 3 days, everyone gets their full stake back.
+
+## Reminders on your phone (plan, not built)
+
+| When | Message |
+|---|---|
+| 1 day before the result time | Tomorrow a result is due |
+| At the result time | The result is due, with the link to the source |
+| Every day until it is posted | Still waiting, with the days left |
+| 24 hours before the deadline | URGENT: post it, or everyone gets their stake back |
+
+For a challenge: at once, then every day, and an urgent one 24 hours before the 3 days end. The messages go through the phone alerts
+the desk already uses. A message never holds a key and a reply can never post a result.
+
+## What the desk still needs
+
+1. The reminders above. Today it only says that a result is due, or more than a day late.
+2. Readers for the "automatic" markets that are not US economy numbers: Premier League table and matches, the Anthropic share price,
+   the US film chart and the Bank of England. Until then these need you too.
+3. A `--post` command for any market, showing the rule and asking twice.
+4. A dated copy of the source at the result time, both sides in the same minute.
+5. Deadlines of at least 7 days, the two names of a "this or that" market, and the United Kingdom, in the markets it makes.
+6. A setting for your phone wallet as the resolver of "needs me" markets.
+7. Coin markets for HYPE, XRP and PAXG, on Chainlink's own feeds.

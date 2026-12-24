@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d2220"/><stop offset="1" stop-color="#15131b"/></linearGradient>
+<radialGradient id="g1" cx=".22" cy=".2" r=".75"><stop offset="0" stop-color="#b79af0" stop-opacity=".3"/><stop offset="1" stop-color="#b79af0" stop-opacity="0"/></radialGradient>
+<radialGradient id="g2" cx=".85" cy=".9" r=".7"><stop offset="0" stop-color="#b8f04a" stop-opacity=".34"/><stop offset="1" stop-color="#b8f04a" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="480" height="270" fill="url(#bg)"/><rect width="480" height="270" fill="url(#g1)"/><rect width="480" height="270" fill="url(#g2)"/>
+<g stroke="#fff" stroke-opacity=".06"><path d="M0 45H480"/><path d="M0 90H480"/><path d="M0 135H480"/><path d="M0 180H480"/><path d="M0 225H480"/></g><path d="M20 96l70 34 54-18 60 66 52-24 70 40 60-52 90 26" fill="none" stroke="#b8f04a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/><circle cx="247" cy="143" r="78" fill="#000" opacity=".35"/><circle cx="240" cy="135" r="78" fill="#b79af0"/><circle cx="240" cy="135" r="68" fill="none" stroke="#111410" stroke-opacity=".35" stroke-width="3" stroke-dasharray="3 7"/><text x="240" y="152" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="48" fill="#111410">XRP</text>
+</svg>

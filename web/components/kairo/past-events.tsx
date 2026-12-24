@@ -22,7 +22,7 @@ export function PastEvents({ events, nowSec }: { events: EventRow[]; nowSec: num
         const colour = phase === "yes" ? "var(--color-up)" : "var(--color-down)";
         return (
           <li key={e.id} className="flex items-center gap-3 p-3.5">
-            <Picture arts={[artOf(e, countryOf(e, EVENT_CONTRACT))]} className="size-11 rounded-xl" />
+            <Picture art={artOf(e, countryOf(e, EVENT_CONTRACT))} className="size-11 rounded-xl" />
             <Link href={eventHref(e.id)} className="min-w-0 flex-1 rounded-md text-[14px] font-medium leading-snug hover:underline hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {shortTitle(e)}
             </Link>

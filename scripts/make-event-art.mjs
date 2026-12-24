@@ -53,6 +53,33 @@ ${coin(346, 132, 78, G, `<path d="M306 152l24-26 20 16 36-42" fill="none" stroke
 <g fill="#f4f5ef">${rep(6, (i) => `<rect x="${174 + i * 25}" y="140" width="14" height="48" rx="3"/>`)}</g>
 <g fill="#c9cdd6"><rect x="150" y="190" width="180" height="14" rx="4"/><rect x="128" y="208" width="224" height="14" rx="4"/><rect x="104" y="226" width="272" height="14" rx="4"/></g>
 <g fill="#7f9cf0">${[[92, 92], [388, 92], [66, 166], [414, 166]].map(([x, y]) => `<path transform="translate(${x} ${y})" d="M0-15l4.4 9.9 10.8 1-8.1 7.2 2.4 10.6L0 8.1l-9.5 5.6 2.4-10.6-8.1-7.2 10.8-1z"/>`).join('')}</g>`, '#7f9cf0', '#e8766e'),
+  // a ball on a pitch
+  football: frame('fb', `<g fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="4"><path d="M0 228H480M240 0V270"/><circle cx="240" cy="135" r="112"/><path d="M0 60h64v150H0M480 60h-64v150h64"/></g>
+<circle cx="248" cy="144" r="80" fill="#000" opacity=".35"/><circle cx="240" cy="135" r="80" fill="#f4f5ef"/><clipPath id="ball"><circle cx="240" cy="135" r="80"/></clipPath>
+<g clip-path="url(#ball)" fill="${INK}"><path d="M240 104l30 22-11 35h-38l-11-35z"/><path d="M240 40l26 18-26 18-26-18zM322 100l-4 34-28-8 4-30zM158 100l4 34 28-8-4-30zM292 206l-32 6 6-30 26-4zM188 206l32 6-6-30-26-4z"/><path d="M240 76v28M290 126l-20 0M190 126l20 0M266 182l-7-21M214 182l7-21" stroke="${INK}" stroke-width="5"/></g>`, G, '#4cc47f'),
+  // a microphone and sound waves
+  music: frame('m', `<g stroke-width="10" stroke-linecap="round">${[[52, 30], [84, 62], [116, 96], [148, 54], [332, 54], [364, 96], [396, 62], [428, 30]].map(([x, h], i) => `<path d="M${x} ${135 - h / 2}v${h}" stroke="${i % 2 ? P : G}" stroke-opacity=".85"/>`).join('')}</g>
+<g transform="rotate(14 240 135)"><path d="M224 118h32l-7 116a9 9 0 0 1-18 0z" fill="#f4f5ef"/><rect x="194" y="98" width="92" height="22" rx="11" fill="${P}"/><path d="M198 98a42 48 0 0 1 84 0z" fill="${G}"/><path d="M206 78h68M200 90h80M222 56v42M240 50v48M258 56v42" stroke="${INK}" stroke-opacity=".4" stroke-width="3"/><circle cx="240" cy="146" r="6" fill="${INK}"/></g>`),
+  // a clapper board and film strips
+  film: frame('f', `<g fill="#fff" fill-opacity=".1">${rep(10, (i) => `<rect x="${8 + i * 48}" y="14" width="28" height="18" rx="4"/><rect x="${8 + i * 48}" y="238" width="28" height="18" rx="4"/>`)}</g>
+<rect x="150" y="116" width="180" height="104" rx="14" fill="#262b28" stroke="${G}" stroke-width="6"/><path d="M218 146l44 23-44 23z" fill="${P}"/>
+<g transform="rotate(-11 152 108)"><clipPath id="bar"><rect x="148" y="78" width="186" height="30" rx="8"/></clipPath><rect x="148" y="78" width="186" height="30" rx="8" fill="#f4f5ef"/><g clip-path="url(#bar)" fill="${INK}">${rep(5, (i) => `<path d="M${160 + i * 40} 78h20l-16 30h-20z"/>`)}</g></g>`),
+  // speech bubbles with lines of text
+  internet: frame('i', `<path d="M96 62h196a20 20 0 0 1 20 20v64a20 20 0 0 1-20 20H168l-36 30v-30H96a20 20 0 0 1-20-20V82a20 20 0 0 1 20-20z" fill="${G}"/><path d="M112 98h164M112 128h106" stroke="${INK}" stroke-width="11" stroke-linecap="round"/>
+<path d="M250 132h134a18 18 0 0 1 18 18v50a18 18 0 0 1-18 18h-10v26l-32-26h-92a18 18 0 0 1-18-18v-50a18 18 0 0 1 18-18z" fill="${P}" stroke="#17191a" stroke-width="7"/><g fill="${INK}"><circle cx="282" cy="175" r="8"/><circle cx="317" cy="175" r="8"/><circle cx="352" cy="175" r="8"/></g>`),
+  // three bars of gold
+  gold: frame('au', `${grid}${[[150, 172], [262, 172], [206, 108]].map(([x, y]) => `<path d="M${x - 38} ${y + 56}l16-44h88l16 44z" transform="translate(16 0)" fill="#f2c94c"/><path d="M${x - 6} ${y + 12}l10-14h64l10 14z" fill="#ffe08a"/><path d="M${x + 10} ${y + 34}h44" stroke="#8a6a14" stroke-width="6" stroke-linecap="round"/>`).join('')}
+<g fill="#fff3c4"><path d="M372 62l6 16 16 6-16 6-6 16-6-16-16-6 16-6zM98 88l4 11 11 4-11 4-4 11-4-11-11-4 11-4z"/></g>`, '#f2c94c', G),
+  // coins with their short name over a line that climbs
+  hyperliquid: frame('h', `${grid}<path d="M20 214l70-34 54 18 60-66 52 24 70-70 60 22 90-66" fill="none" stroke="${P}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>${coin(240, 135, 78, G, `<text x="240" y="151" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="44" fill="${INK}">HYPE</text>`)}`),
+  xrp: frame('x', `${grid}<path d="M20 96l70 34 54-18 60 66 52-24 70 40 60-52 90 26" fill="none" stroke="${G}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>${coin(240, 135, 78, P, `<text x="240" y="152" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="48" fill="${INK}">XRP</text>`)}`, P, G),
+  // a share price climbing over bars
+  shares: frame('sh', `${grid}<g>${[[96, 58], [146, 86], [196, 72], [246, 112], [296, 130], [346, 158]].map(([x, h], i) => `<rect x="${x}" y="${232 - h}" width="34" height="${h}" rx="8" fill="${P}" opacity="${.35 + i * .1}"/>`).join('')}</g>
+<path d="M92 156l56-34 50 16 54-46 50 6 70-54" fill="none" stroke="${G}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M340 38h38v38" fill="none" stroke="${G}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`),
+  // a clock tower by a river
+  'united-kingdom': frame('uk', `<g fill="none" stroke-linecap="round" stroke-width="10">${rep(3, (i) => `<path d="M-10 ${222 + i * 18}c60-20 100 16 160 0s100 16 160 0 100 16 190-4" stroke="${i % 2 ? '#7f9cf0' : '#e8766e'}" stroke-opacity="${.6 - i * .14}"/>`)}</g>
+<path d="M208 72l32-46 32 46z" fill="#7f9cf0"/><rect x="204" y="72" width="72" height="138" rx="4" fill="#f4f5ef"/><rect x="196" y="72" width="88" height="12" rx="4" fill="#c9cdd6"/><circle cx="240" cy="118" r="25" fill="${INK}"/><circle cx="240" cy="118" r="19" fill="#f4f5ef"/><path d="M240 106v12l9 6" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#c9cdd6"><rect x="216" y="154" width="10" height="44" rx="4"/><rect x="235" y="154" width="10" height="44" rx="4"/><rect x="254" y="154" width="10" height="44" rx="4"/></g><g fill="#c9cdd6" opacity=".45"><rect x="110" y="164" width="86" height="46" rx="4"/><rect x="284" y="164" width="86" height="46" rx="4"/></g>`, '#7f9cf0', '#e8766e'),
 };
 for (const [name, svg] of Object.entries(art)) fs.writeFileSync(new URL(`../web/public/art/${name}.svg`, import.meta.url), svg);
 console.log(Object.keys(art).join(' '));
