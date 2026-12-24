@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { homeTurns, TURN_MS } from "./big-markets.ts";
-import { HOME_FIRST } from "./market-list.ts";
+import { HOME_FIRST, HOME_LAST } from "./market-list.ts";
 import { kindOf, previewsNow } from "./previews.ts";
 import { timeLeft, timeLeftWords } from "./time-left.ts";
 
@@ -25,7 +25,7 @@ function check(turns: M[][], all: M[], what: string) {
 }
 
 test("the first turns are the chosen ones", () => {
-  assert.deepEqual(keys(homeTurns(onDay("2026-12-24T10:00:00Z"), HOME_FIRST)).slice(0, 4), [
+  assert.deepEqual(keys(homeTurns(onDay("2026-12-24T10:00:00Z"), HOME_FIRST, HOME_LAST)).slice(0, 4), [
     ["bitcoin", "google-or-openai"],
     ["man-united-bottom-three", "solana-or-base"],
     ["wizkid-or-davido", "eth-or-sol"],
@@ -33,11 +33,18 @@ test("the first turns are the chosen ones", () => {
   ]);
 });
 
+test("US unemployment comes near the end, after every other Local market", () => {
+  const turns = homeTurns(onDay("2026-12-24T10:00:00Z"), HOME_FIRST, HOME_LAST);
+  const at = (key: string) => turns.findIndex((t) => t.some((c) => c.key === key));
+  assert.ok(at("us-jobs") >= turns.length - 3, String(at("us-jobs")));
+  for (const c of turns.flat().filter((x) => x.local && x.key !== "us-jobs")) assert.ok(at(c.key) < at("us-jobs"), c.key);
+});
+
 test("every market gets its turn, no topic comes twice, and about one card in six is Local, on every day until the first list runs out", () => {
   for (let now = Date.parse("2026-12-24T10:00:00Z"); now < Date.parse("2027-01-30T00:00:00Z"); now += 43_201_000) {
     const day = new Date(now).toISOString();
     const all = onDay(day);
-    const turns = homeTurns(all, HOME_FIRST);
+    const turns = homeTurns(all, HOME_FIRST, HOME_LAST);
     check(turns, all, day);
     if (now < Date.parse("2027-01-14T00:00:00Z")) {
       const cards = turns.flat();
@@ -50,7 +57,7 @@ test("every market gets its turn, no topic comes twice, and about one card in si
 test("a list that has run out, one side only or one topic only still works", () => {
   for (let now = Date.parse("2027-01-30T00:00:00Z"); now < Date.parse("2027-04-01T00:00:00Z"); now += 43_201_000) {
     const all = onDay(new Date(now).toISOString());
-    const turns = homeTurns(all, HOME_FIRST);
+    const turns = homeTurns(all, HOME_FIRST, HOME_LAST);
     assert.equal(new Set(turns.flat().map((c) => c.key)).size, all.length);
     assert.ok(turns.every((t) => t.length === 2 && t[0].key !== t[1].key && !(t[0].local && t[1].local)));
   }

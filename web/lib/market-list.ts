@@ -9,9 +9,9 @@
 export type Topic = "AI" | "Music" | "Football" | "Film" | "Internet" | "Economy" | "Election" | "Crypto";
 export type Place = "Nigeria" | "United States" | "United Kingdom";
 export type Art =
-  | "ai" | "arc-total" | "bitcoin" | "dominance" | "economy" | "ethereum" | "etf-flows" | "fear-greed" | "film" | "football" | "gold" | "hyperliquid" | "internet" | "music" | "news" | "nigeria" | "shares" | "solana" | "united-kingdom" | "united-states" | "xrp";
+  | "ai" | "arc-total" | "bitcoin" | "economy" | "ethereum" | "etf-flows" | "fear-greed" | "film" | "football" | "gold" | "hyperliquid" | "internet" | "music" | "news" | "nigeria" | "shares" | "solana" | "united-kingdom" | "united-states" | "usdc-supply" | "xrp";
 /** A small drawing in the middle of a "this or that" picture */
-export type Icon = "ballot" | "chart" | "chip" | "coins" | "disc" | "football" | "microphone" | "swap";
+export type Icon = "ballot" | "chart" | "chip" | "disc" | "football" | "microphone" | "swap";
 type Link = { name: string; url: string };
 
 export type Listed = {
@@ -48,11 +48,15 @@ export type Listed = {
   /** "automatic": the desk can read two public sources by itself. "needs me": a person reads it. `why` says which two, or why not. */
   settles: "automatic" | "needs me";
   why: string;
-  /** Where the date, the names and the source were checked, and when */
+  /** The day its date and source were last checked on the original page: "2026-12-24". After 14 days the tests ask for a new check. */
+  lastChecked: string;
+  /** What was checked, and where */
   checked: string;
 };
 
 const DOWN = "If the page is down, the first reading after it is back counts.";
+/** For a market that only one source can decide */
+const ONE_PAGE = "If the page is down at that time, the first reading after it is back counts. If it cannot be read by the deadline, there is no result and everyone gets their full stake back.";
 const COPY = "A dated copy of the page is saved at that time.";
 const PL: Link = { name: "premierleague.com", url: "https://www.premierleague.com/en/tables" };
 const FIXTURES: Link = { name: "premierleague.com", url: "https://www.premierleague.com/en/matches" };
@@ -71,7 +75,7 @@ const aiRace = (key: string, a: string, b: string): Listed => ({
   trouble: DOWN, short: "Result from the Arena leaderboard", source: ARENA, alsoRead: null,
   closes: "2027-01-30T17:00Z", known: "2027-01-31T17:00Z", result: "2027-01-31T17:00Z", deadline: "2027-02-14T17:00Z",
   settles: "needs me", why: "Arena refuses programs, and its public data file is some days behind the page.",
-  checked: "24 Dec 2026: the page opens with Style Control off and lists models of both companies",
+  lastChecked: "2026-12-24", checked: "the page opens with Style Control off and lists models of both companies",
 });
 
 /** Two artists, who has more monthly listeners */
@@ -84,7 +88,7 @@ const listeners = (key: string, a: string, b: string, idA: string, idB: string, 
   short: "Result from Spotify", source: spotify(idA), alsoRead: spotify(idB),
   closes: "2027-01-30T17:00Z", known: "2027-01-31T17:00Z", result: "2027-01-31T17:00Z", deadline: "2027-02-14T17:00Z",
   settles: "needs me", why: "Spotify shows the number only in a real browser, and no second source has it for the same minute.",
-  checked: "24 Dec 2026: both artist pages open and show the number",
+  lastChecked: "2026-12-24", checked: "both artist pages open and show the number",
 });
 
 const grammy = (key: string, name: string, award: string, work: string, title: string): Listed => ({
@@ -96,7 +100,7 @@ const grammy = (key: string, name: string, award: string, work: string, title: s
   short: "Result from grammy.com", source: GRAMMYS, alsoRead: null,
   closes: "2027-02-07T06:00Z", known: "2027-02-07T18:00Z", result: "2027-02-08T12:00Z", deadline: "2027-02-22T12:00Z",
   settles: "needs me", why: "Winners appear on one official page as text for people, with no second source a program can trust.",
-  checked: "24 Dec 2026: nominee and ceremony date on grammy.com. The start time is not published yet, so calls close the evening before in Los Angeles",
+  lastChecked: "2026-12-24", checked: "nominee and ceremony date on grammy.com. The start time is not published yet, so calls close the evening before in Los Angeles",
 });
 
 /** One league match: does `team` win? */
@@ -109,7 +113,7 @@ const match = (key: string, home: string, away: string, team: string, day: strin
   short: "Result from the Premier League", source: FIXTURES, alsoRead: null,
   closes, known: kickoff, result, deadline,
   settles: "automatic", why: "The Premier League's own data and ESPN's scores.",
-  checked: "24 Dec 2026: date and kick-off time in the Premier League's own fixture data",
+  lastChecked: "2026-12-24", checked: "date and kick-off time in the Premier League's own fixture data",
 });
 
 const TABLE_TROUBLE = `Postponed matches change nothing: the table counts as it stands at that time. ${DOWN}`;
@@ -128,7 +132,7 @@ export const MARKET_LIST: readonly Listed[] = [
     short: "Result from the Nasdaq close", source: { name: "stockanalysis.com", url: "https://stockanalysis.com/stocks/ant/history/" }, alsoRead: null,
     closes: "2027-01-28T21:00Z", known: "2027-01-29T21:00Z", result: "2027-01-29T22:00Z", deadline: "2027-02-12T22:00Z",
     settles: "automatic", why: "StockAnalysis and Yahoo Finance both publish the closing price.",
-    checked: "24 Dec 2026: ticker on anthropic.com, trading days on nyse.com (Nasdaq has the same holidays), last close $152.91",
+    lastChecked: "2026-12-24", checked: "ticker on anthropic.com, trading days on nyse.com (Nasdaq has the same holidays), last close $152.91",
   },
   // ---------------------------------------------------------------- Real World: Music
   listeners("wizkid-or-davido", "Wizkid", "Davido", "3tVQdUvClmAT7URs9V3rsp", "0Y3agQaa6g2r0YmHPOO9rh"),
@@ -150,7 +154,7 @@ export const MARKET_LIST: readonly Listed[] = [
     // the soonest it can be certain in points: after three more matches, so not before 2 January, 14:20 UTC
     closes: "2027-01-02T10:00Z", known: "2027-01-02T14:00Z", result: "2027-02-01T00:00Z", deadline: "2027-02-15T00:00Z",
     settles: "automatic", why: "The Premier League's own table and ESPN's table.",
-    checked: "24 Dec 2026: fixtures and table in the Premier League's own data (Man United 20th, 11 points from 16 matches)",
+    lastChecked: "2026-12-24", checked: "fixtures and table in the Premier League's own data (Man United 20th, 11 points from 16 matches)",
   },
   {
     key: "arsenal-or-man-city", where: "real-world", country: null, topic: "Football", picture: { names: ["Arsenal", "Man City"], icon: "football" },
@@ -162,7 +166,7 @@ export const MARKET_LIST: readonly Listed[] = [
     // the soonest it can be certain in points: after Man City's match of 3 January, 16:30 UTC
     closes: "2027-01-02T10:00Z", known: "2027-01-03T18:00Z", result: "2027-02-01T00:00Z", deadline: "2027-02-15T00:00Z",
     settles: "automatic", why: "The Premier League's own table and ESPN's table.",
-    checked: "24 Dec 2026: fixtures and table in the Premier League's own data (Arsenal 37 points, Man City 31)",
+    lastChecked: "2026-12-24", checked: "fixtures and table in the Premier League's own data (Arsenal 37 points, Man City 31)",
   },
   match("man-city-tottenham", "Manchester City", "Tottenham Hotspur", "Manchester City", "3 January 2027", "2027-01-03T16:30Z", "2027-01-03T14:30Z", "2027-01-03T19:30Z", "2027-01-17T19:30Z", "Man City v Tottenham, 3 Jan: does Man City win?"),
   match("man-united-newcastle", "Manchester United", "Newcastle United", "Manchester United", "7 January 2027", "2027-01-07T20:00Z", "2027-01-07T18:00Z", "2027-01-07T23:00Z", "2027-01-21T23:00Z", "Man United v Newcastle, 7 Jan: does United win?"),
@@ -182,7 +186,7 @@ export const MARKET_LIST: readonly Listed[] = [
     short: "Result from oscars.org", source: { name: "oscars.org", url: "https://www.oscars.org/oscars/ceremonies/2027" }, alsoRead: null,
     closes: "2027-01-20T12:00Z", known: "2027-01-21T12:00Z", result: "2027-03-15T12:00Z", deadline: "2027-03-29T12:00Z",
     settles: "needs me", why: "The winner appears on one official page as text for people.",
-    checked: "24 Dec 2026: nominations on 21 January and ceremony on 14 March, press.oscars.org",
+    lastChecked: "2026-12-24", checked: "nominations on 21 January and ceremony on 14 March, press.oscars.org",
   },
   // ---------------------------------------------------------------- Real World: Internet
   {
@@ -195,42 +199,31 @@ export const MARKET_LIST: readonly Listed[] = [
     short: "Result from the XTracker counter", source: { name: "xtracker.polymarket.com", url: "https://xtracker.polymarket.com/user/elonmusk" }, alsoRead: null,
     closes: "2027-01-08T15:00Z", known: "2027-01-08T17:00Z", result: "2027-01-15T18:00Z", deadline: "2027-01-29T18:00Z",
     settles: "needs me", why: "Only one public counter exists, so there is no second source to compare.",
-    checked: "24 Dec 2026: the counter works and showed 318 posts for its running week",
+    lastChecked: "2026-12-24", checked: "the counter works and showed 318 posts for its running week",
   },
   // ---------------------------------------------------------------- Real World: Crypto on a set day (the weekly ones are in WEEKLY)
   {
     key: "fear-and-greed", where: "real-world", country: null, topic: "Crypto", picture: "fear-greed",
     title: "Crypto Fear and Greed above 20 on 15 Jan?",
     question: "Will the Crypto Fear and Greed Index be above 20 on 15 January 2027?",
-    rule: `The number from 0 (fear) to 100 (greed) that alternative.me publishes for 15 January 2027. 21 or higher is YES, 20 or lower is NO. ${COPY}`,
+    rule: `The number from 0 (fear) to 100 (greed) that alternative.me publishes for 15 January 2027. 21 or higher is YES, 20 or lower is NO. Only this page counts, read at 12:00 UTC on 15 January 2027. ${COPY}`,
     tie: "Exactly 20 is NO.",
-    trouble: "If the page is down, the number it shows later for that day counts. If no number is ever published for that day, there is no result.",
+    trouble: ONE_PAGE,
     short: "Result from alternative.me", source: { name: "alternative.me", url: "https://alternative.me/crypto/fear-and-greed-index/" }, alsoRead: null,
     closes: "2027-01-14T00:00Z", known: "2027-01-15T00:00Z", result: "2027-01-15T12:00Z", deadline: "2027-01-29T12:00Z",
     settles: "needs me", why: "A program may read it, but the index has one publisher, so no second source can confirm it.",
-    checked: "24 Dec 2026: 13 today, between 5 and 19 for 40 days. The site allows use, also commercial, when it is named beside the number",
-  },
-  {
-    key: "bitcoin-dominance", where: "real-world", country: null, topic: "Crypto", picture: "dominance",
-    title: "Bitcoin dominance at 53% or higher on 22 Jan?",
-    question: "Will Bitcoin's share of the whole crypto market be 53% or higher on CoinGecko on 22 January 2027 at 17:00 UTC?",
-    rule: `The "Bitcoin dominance" written on CoinGecko's Global Charts page, with two decimals and not rounded. 53.00% or higher is YES, lower is NO. Other sites count other coins and do not matter. ${COPY}`,
-    tie: "Exactly 53.00% is YES.",
-    trouble: DOWN, short: "Result from CoinGecko", source: { name: "coingecko.com", url: "https://www.coingecko.com/en/global-charts" }, alsoRead: null,
-    closes: "2027-01-21T17:00Z", known: "2027-01-22T17:00Z", result: "2027-01-22T17:00Z", deadline: "2027-02-05T17:00Z",
-    settles: "needs me", why: "Every site counts it differently, so no second source can confirm it, and CoinGecko's data for programs shows another number than its page.",
-    checked: "24 Dec 2026: the page shows 52.71% (CoinGecko's API 53.92%, CoinMarketCap 54.99%)",
+    lastChecked: "2026-12-24", checked: "13 today, between 5 and 19 for 40 days. The site allows use, also commercial, when it is named beside the number",
   },
   {
     key: "arc-defi-total", where: "real-world", country: null, topic: "Crypto", picture: "arc-total",
     title: "Arc's DeFi total at $600 million or higher on 29 Jan?",
     question: "Will the total value locked in DeFi on Arc be $600 million or higher on 29 January 2027 at 17:00 UTC?",
-    rule: `"Total Value Locked in DeFi" on DefiLlama's page for Arc, with its normal settings. $600.00 million or higher is YES, lower is NO. ${COPY}`,
+    rule: `"Total Value Locked in DeFi" on DefiLlama's page for Arc, with its normal settings. $600.00 million or higher is YES, lower is NO. Only this page counts, read at 17:00 UTC on 29 January 2027. ${COPY}`,
     tie: "Exactly $600.00 million is YES.",
-    trouble: DOWN, short: "Result from DefiLlama", source: { name: "defillama.com", url: "https://defillama.com/chain/arc" }, alsoRead: null,
+    trouble: ONE_PAGE, short: "Result from DefiLlama", source: { name: "defillama.com", url: "https://defillama.com/chain/arc" }, alsoRead: null,
     closes: "2027-01-28T17:00Z", known: "2027-01-29T17:00Z", result: "2027-01-29T17:00Z", deadline: "2027-02-12T17:00Z",
     settles: "needs me", why: "DefiLlama's terms ask for its permission before a business uses its data by program, and no second source has this total.",
-    checked: "24 Dec 2026: $576.66 million, between 528 and 643 in the last 35 days",
+    lastChecked: "2026-12-24", checked: "$576.66 million, between 528 and 643 in the last 35 days",
   },
 
   // ---------------------------------------------------------------- Local: Nigeria
@@ -244,7 +237,7 @@ export const MARKET_LIST: readonly Listed[] = [
     short: "Result from INEC", source: INEC, alsoRead: null,
     closes: "2027-01-15T22:00Z", known: "2027-01-16T07:30Z", result: "2027-01-17T23:00Z", deadline: "2027-02-15T23:00Z",
     settles: "needs me", why: "INEC announces the winner in words, and there is no second official source.",
-    checked: "24 Dec 2026: voting day and INEC's final list of candidates, inecnigeria.org",
+    lastChecked: "2026-12-24", checked: "voting day and INEC's final list of candidates, inecnigeria.org",
   },
   {
     key: "tinubu-or-obi-lagos", where: "local", country: "Nigeria", topic: "Election", picture: { names: ["Tinubu", "Obi"], icon: "ballot" },
@@ -256,7 +249,7 @@ export const MARKET_LIST: readonly Listed[] = [
     short: "Result from INEC", source: INEC, alsoRead: null,
     closes: "2027-01-15T22:00Z", known: "2027-01-16T07:30Z", result: "2027-01-17T23:00Z", deadline: "2027-02-15T23:00Z",
     settles: "needs me", why: "INEC announces the state result in words, and there is no second official source.",
-    checked: "24 Dec 2026: both are on INEC's final list of 31 October 2026 (Tinubu for APC, Obi for NDC), inecnigeria.org",
+    lastChecked: "2026-12-24", checked: "both are on INEC's final list of 31 October 2026 (Tinubu for APC, Obi for NDC), inecnigeria.org",
   },
   // ---------------------------------------------------------------- Local: United States
   {
@@ -269,7 +262,7 @@ export const MARKET_LIST: readonly Listed[] = [
     short: "Result from federalreserve.gov", source: { name: "federalreserve.gov", url: "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" }, alsoRead: null,
     closes: "2027-01-26T14:00Z", known: "2027-01-27T19:00Z", result: "2027-01-27T19:00Z", deadline: "2027-02-10T19:00Z",
     settles: "automatic", why: "The New York Fed and FRED. The desk can already read this one.",
-    checked: "24 Dec 2026: meeting days on federalreserve.gov",
+    lastChecked: "2026-12-24", checked: "meeting days on federalreserve.gov",
   },
   {
     key: "us-inflation", where: "local", country: "United States", topic: "Economy", picture: "economy",
@@ -281,7 +274,19 @@ export const MARKET_LIST: readonly Listed[] = [
     short: "Result from bls.gov", source: { name: "bls.gov", url: "https://www.bls.gov/news.release/cpi.htm" }, alsoRead: null,
     closes: "2027-01-12T13:30Z", known: "2027-01-13T13:30Z", result: "2027-01-13T13:30Z", deadline: "2027-02-10T13:30Z",
     settles: "automatic", why: "BLS and FRED. The desk can already read this one.",
-    checked: "23 Dec 2026: release day on bls.gov",
+    lastChecked: "2026-12-23", checked: "release day on bls.gov",
+  },
+  {
+    key: "us-jobs", where: "local", country: "United States", topic: "Economy", picture: "united-states",
+    title: "US unemployment exactly 4.0% for December?",
+    question: "Will the US unemployment rate for December 2026 be exactly 4.0%?",
+    rule: "The rate printed in the first Employment Situation news release of the US Bureau of Labor Statistics for that month. 4.0% is YES, any other number is NO. Later corrections do not count.",
+    tie: null,
+    trouble: `If the release is late, the first one published counts. ${DOWN}`,
+    short: "Result from bls.gov", source: { name: "bls.gov", url: "https://www.bls.gov/news.release/empsit.htm" }, alsoRead: null,
+    closes: "2027-01-07T13:30Z", known: "2027-01-08T13:30Z", result: "2027-01-08T13:30Z", deadline: "2027-02-05T13:30Z",
+    settles: "automatic", why: "BLS and FRED. The desk can already read this one.",
+    lastChecked: "2026-12-23", checked: "release day on bls.gov",
   },
   {
     key: "us-number-one-film", where: "local", country: "United States", topic: "Film", picture: "film",
@@ -293,7 +298,7 @@ export const MARKET_LIST: readonly Listed[] = [
     short: "Result from Box Office Mojo", source: { name: "boxofficemojo.com", url: "https://www.boxofficemojo.com/weekend/" }, alsoRead: null,
     closes: "2027-01-14T17:00Z", known: "2027-01-15T06:00Z", result: "2027-01-20T18:00Z", deadline: "2027-02-03T18:00Z",
     settles: "automatic", why: "Box Office Mojo and The Numbers both publish the weekend chart.",
-    checked: "24 Dec 2026: release on 15 January at Box Office Mojo and The Numbers",
+    lastChecked: "2026-12-24", checked: "release on 15 January at Box Office Mojo and The Numbers",
   },
   // ---------------------------------------------------------------- Local: United Kingdom
   {
@@ -306,7 +311,7 @@ export const MARKET_LIST: readonly Listed[] = [
     short: "Result from bankofengland.co.uk", source: { name: "bankofengland.co.uk", url: "https://www.bankofengland.co.uk/monetary-policy/the-interest-rate-bank-rate" }, alsoRead: null,
     closes: "2027-02-03T12:00Z", known: "2027-02-04T12:00Z", result: "2027-02-04T12:00Z", deadline: "2027-02-18T12:00Z",
     settles: "automatic", why: "Two separate pages of the Bank of England: the rate page and its rate history.",
-    checked: "24 Dec 2026: decision day and today's 4% on bankofengland.co.uk",
+    lastChecked: "2026-12-24", checked: "decision day and today's 4% on bankofengland.co.uk",
   },
   {
     key: "uk-album-chart", where: "local", country: "United Kingdom", topic: "Music", picture: { names: ["Dean", "Rodrigo"], icon: "disc" },
@@ -319,7 +324,7 @@ export const MARKET_LIST: readonly Listed[] = [
     // the chart counts sales from 15 to 21 January, and the first partial numbers come out during that week
     closes: "2027-01-14T22:00Z", known: "2027-01-15T00:00Z", result: "2027-01-22T20:00Z", deadline: "2027-02-05T20:00Z",
     settles: "needs me", why: "Only the Official Charts Company publishes this chart.",
-    checked: "24 Dec 2026: both albums in the current chart (places 5 and 2), officialcharts.com",
+    lastChecked: "2026-12-24", checked: "both albums in the current chart (places 5 and 2), officialcharts.com",
   },
 ];
 
@@ -347,7 +352,7 @@ export const WEEKLY = [
     short: "Result from Chainlink", source: { name: "Chainlink prices on Arc", url: "https://docs.chain.link/data-feeds/price-feeds/addresses?network=arc" }, alsoRead: null,
     result: w.end, // the two last prices are there at once
     settles: "automatic", why: "Chainlink's prices on Arc and Chainlink's prices on Ethereum.",
-    checked: "24 Dec 2026: both prices read on Arc and on Ethereum. In 13 weeks ETH did better 6 times and SOL 7 times",
+    lastChecked: "2026-12-24", checked: "both prices read on Arc and on Ethereum. In 13 weeks ETH did better 6 times and SOL 7 times",
   })),
   weekly("solana-or-base", (w) => ({
     picture: { names: ["Solana", "Base"], icon: "swap" },
@@ -356,25 +361,17 @@ export const WEEKLY = [
     rule: `DEX volume is the value of all swaps on a chain's decentralized exchanges. The seven daily numbers on DefiLlama's page for each chain are added up. Solana is YES, Base is NO. ${COPY}`,
     tie: SAME, trouble: LATE, short: "Result from DefiLlama", source: llama("dexs/chain/solana"), alsoRead: llama("dexs/chain/base"),
     settles: "needs me", why: `${LLAMA} No free second source has the whole week.`,
-    checked: "24 Dec 2026: last 7 days Solana $6.35 billion, Base $6.82 billion",
+    lastChecked: "2026-12-24", checked: "last 7 days Solana $6.35 billion, Base $6.82 billion",
   })),
-  weekly("usdt-or-usdc", (w) => ({
-    picture: { names: ["USDT", "USDC"], icon: "coins" },
-    title: `USDT or USDC: bigger rise in supply, ${w.from} to ${w.to}?`,
-    question: `Which supply will grow by more dollars from Monday ${w.fromLong}, 00:00 UTC, to the end of Sunday ${w.toLong} (UTC): USDT or USDC?`,
-    rule: `The amount in circulation on DefiLlama's page for each coin, at the start and at the end. The change in dollars counts, not in percent. USDT is YES, USDC is NO. If both fall, the smaller fall wins. ${COPY}`,
-    tie: SAME, trouble: LATE, short: "Result from DefiLlama", source: llama("stablecoin/tether"), alsoRead: llama("stablecoin/usd-coin"),
+  weekly("usdc-supply", (w) => ({
+    picture: "usdc-supply",
+    title: `USDC supply falls by $500M or more, ${w.from} to ${w.to}?`,
+    question: `Will the USDC supply fall by $500 million or more from Monday ${w.fromLong}, 00:00 UTC, to the end of Sunday ${w.toLong} (UTC)?`,
+    rule: `The amount in circulation on DefiLlama's page for USDC, at the start and at the end. $500.00 million or more lower at the end is YES. A smaller fall, no change or a rise is NO. ${COPY}`,
+    tie: "A fall of exactly $500.00 million is YES.", trouble: LATE, short: "Result from DefiLlama", source: llama("stablecoin/usd-coin"), alsoRead: null,
     settles: "needs me", why: `${LLAMA} CoinGecko is the second source to compare.`,
-    checked: "24 Dec 2026: both pages work. DefiLlama and CoinGecko named the same winner in each of the last 4 weeks",
-  })),
-  weekly("lighter-or-variational", (w) => ({
-    picture: { names: ["Lighter", "Variational"], icon: "swap" },
-    title: `Lighter or Variational: more volume, ${w.from} to ${w.to}?`,
-    question: `Which exchange will have more perps volume from Monday ${w.fromLong} to Sunday ${w.toLong} (UTC): Lighter or Variational?`,
-    rule: `Perps are futures without an end date. The seven daily perps volume numbers on DefiLlama's page for each exchange, on all chains, are added up. Lighter is YES, Variational is NO. ${COPY}`,
-    tie: SAME, trouble: LATE, short: "Result from DefiLlama", source: llama("protocol/perps/lighter"), alsoRead: llama("protocol/perps/variational"),
-    settles: "needs me", why: `${LLAMA} The exchanges' own numbers cover only the last 24 hours.`,
-    checked: "24 Dec 2026: last 7 days Lighter $16.25 billion, Variational $15.31 billion",
+    // the middle of the 8 weeks to 21 December is a fall of about $470 million, so the question asks about a fall and not a rise
+    lastChecked: "2026-12-24", checked: "it fell by $500 million or more in 4 of the last 8 weeks, the same 4 at DefiLlama and CoinGecko",
   })),
   weekly("bitcoin-etf-flows", (w) => ({
     picture: "etf-flows",
@@ -383,7 +380,7 @@ export const WEEKLY = [
     rule: `The "Total" column of Farside Investors' Bitcoin ETF table, added up for the trading days of that week. Above zero is YES, zero or below is NO. Days when US exchanges are closed do not count. ${COPY}`,
     tie: "Exactly zero is NO.", trouble: LATE, short: "Result from Farside Investors", source: { name: "farside.co.uk", url: "https://farside.co.uk/btc/" }, alsoRead: null,
     settles: "needs me", why: "Farside's page refuses programs. SoSoValue's weekly total, printed by The Block, is the second source to compare.",
-    checked: "24 Dec 2026: 7 to 11 December plus $571 million, 14 to 18 December minus $902 million, the same in both sources",
+    lastChecked: "2026-12-24", checked: "7 to 11 December plus $571 million, 14 to 18 December minus $902 million, the same in both sources",
   })),
 ] as const;
 
@@ -394,9 +391,12 @@ export const HOME_FIRST: readonly (readonly [string, string])[] = [
   ["wizkid-or-davido", "eth-or-sol"],
   ["odyssey-best-picture", "tinubu-or-obi-lagos"],
 ];
+/** These come near the end: a Local one after all other Local ones. */
+export const HOME_LAST: readonly string[] = ["us-jobs"];
 
 /** Coins and gold: the live Chainlink price makes the target, rounded to `step`. The addresses of the
  * Chainlink feeds are in app/api/market-prices/route.ts. */
+export const COINS_CHECKED = "2026-12-24"; // the day these feeds were last checked on docs.chain.link and on Arc
 export const COINS = [
   { coin: "BTC", key: "bitcoin", name: "Bitcoin", step: 500, topic: "Crypto", art: "bitcoin", note: null },
   { coin: "ETH", key: "ethereum", name: "Ethereum", step: 25, topic: "Crypto", art: "ethereum", note: null },

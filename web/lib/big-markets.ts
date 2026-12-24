@@ -13,7 +13,7 @@ const localTurn = (t: number) => t > 0 && t % 3 === 0;
 
 type Plan<T> = { turns: T[][]; broken: number };
 
-function plan<T extends Item>(items: readonly T[], first: readonly (readonly [string, string])[], count: number): Plan<T> {
+function plan<T extends Item>(items: readonly T[], first: readonly (readonly [string, string])[], last: readonly string[], count: number): Plan<T> {
   const used = new Map<string, number>(items.map((i) => [i.key, 0]));
   const both = items.some((i) => i.local) && items.some((i) => !i.local);
   const find = (key: string | undefined) => items.find((i) => i.key === key && !used.get(i.key));
@@ -27,7 +27,7 @@ function plan<T extends Item>(items: readonly T[], first: readonly (readonly [st
     // the Local card is on the right in one turn and on the left in the next one that has it
     const localSide = !both ? -1 : localTurn(t) ? (t % 2 ? 1 : 0) : -1;
     const near = [...(turns[t - 1] ?? []), ...(t === count - 1 ? (turns[0] ?? []) : [])];
-    const last = near.map((n) => n.topic);
+    const before = near.map((n) => n.topic);
     // the Local place first: there are fewer Local markets to choose from
     for (const side of localSide === 1 ? [1, 0] : [0, 1]) {
       if (cards[side]) continue;
@@ -40,8 +40,8 @@ function plan<T extends Item>(items: readonly T[], first: readonly (readonly [st
       let best: T | undefined;
       let least = Infinity;
       open.forEach((i, order) => {
-        // no repeat of a topic, then the ones shown least, then the kind with the most still to come, then the order given
-        const cost = wrong(i) * 1e6 + used.get(i.key)! * 1e4 + (last.includes(i.topic) ? 150 : 0) - (left.get(i.kind) ?? 0) * 100 + order;
+        // no repeat of a topic, then the ones shown least, then those in `last` after the others, then the kind with the most still to come, then the order given
+        const cost = wrong(i) * 1e6 + used.get(i.key)! * 1e4 + (last.includes(i.key) ? 5_000 : 0) + (before.includes(i.topic) ? 150 : 0) - (left.get(i.kind) ?? 0) * 100 + order;
         if (cost < least) [best, least] = [i, cost];
       });
       if (!best) continue;
@@ -55,11 +55,11 @@ function plan<T extends Item>(items: readonly T[], first: readonly (readonly [st
 }
 
 /**
- * The turns of the two cards: each turn has one or two markets, `first` comes first. Every market gets its turn, about five in six are
+ * The turns of the two cards: each turn has one or two markets, `first` comes first and `last` near the end. Every market gets its turn, about five in six are
  * Real World, two Local ones are never together, and no topic is side by side or comes back in the next turn, also from the last turn
  * to the first. When few markets are left and that is not possible, it comes as near as it can.
  */
-export function homeTurns<T extends Item>(items: readonly T[], first: readonly (readonly [string, string])[] = []): T[][] {
+export function homeTurns<T extends Item>(items: readonly T[], first: readonly (readonly [string, string])[] = [], last: readonly string[] = []): T[][] {
   if (!items.length) return [];
   if (items.length === 1) return [[items[0]]];
   const locals = items.filter((i) => i.local).length;
@@ -67,7 +67,7 @@ export function homeTurns<T extends Item>(items: readonly T[], first: readonly (
   const least = locals && world ? Math.max(3 * locals + 1, Math.ceil(items.length / 2)) : world ? Math.ceil(world / 2) : locals;
   let best: Plan<T> | null = null;
   for (let count = least; count <= least + 8; count++) {
-    const p = plan(items, first, count);
+    const p = plan(items, first, last, count);
     if (!best || p.broken < best.broken) best = p;
     if (!p.broken) break;
   }

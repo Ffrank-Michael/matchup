@@ -8,7 +8,7 @@ import { sideOdds, liquidityOf } from "@/lib/event-odds";
 import { shortDay, shortTitle } from "@/lib/event-title";
 import { artOf, phaseOf, placesOf, sourceName, usesTestPrices } from "@/lib/events";
 import { eventHref, previewHref } from "@/lib/market-links";
-import { HOME_FIRST } from "@/lib/market-list";
+import { HOME_FIRST, HOME_LAST } from "@/lib/market-list";
 import { kindOf, type Versus } from "@/lib/previews";
 import { usePreviews } from "@/lib/use-previews";
 import { cn } from "@/lib/utils";
@@ -85,7 +85,7 @@ function Turns({ cards, failed = false }: { cards: Card[] | null; failed?: boole
   const [focused, setFocused] = React.useState(false);
   const lessMotion = useMedia("(prefers-reduced-motion: reduce)", true);
   const wide = useMedia("(min-width: 768px)", true);
-  const pairs = homeTurns(cards ?? [], HOME_FIRST);
+  const pairs = homeTurns(cards ?? [], HOME_FIRST, HOME_LAST);
   const turns = wide ? pairs : pairs.flat().map((c) => [c]); // on a phone the same order, one at a time
   const count = turns.length;
   const stopped = pointed || focused || lessMotion || count < 2;

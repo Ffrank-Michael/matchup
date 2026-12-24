@@ -7,6 +7,8 @@ export const at = (iso: string) => Date.parse(iso) / 1000;
 export const TITLE_MAX = 56;
 /** The contract stores at most this many bytes per text */
 export const TEXT_MAX = 1_000;
+/** A check of the date and the source is good for this many days */
+export const CHECK_DAYS = 14;
 export const MIN_LEFT = { "real-world": 8, local: 4 } as const;
 
 const day = (iso: string) => `${new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}, ${iso.slice(11, 16)} UTC`;
@@ -43,6 +45,7 @@ export function problemsIn(m: Listed, nowSec: number): string[] {
   say(!pair && !/\bYES\b[\s\S]*\bNO\b/.test(`${m.rule} ${m.tie ?? ""}`), "the rule must say what is YES and what is NO");
   say(!(m.trouble ?? "").trim(), "it does not say what happens when something goes wrong");
   say(!m.settles || !(m.why ?? "").trim() || !(m.checked ?? "").trim(), "it needs settles, why and checked");
+  say(!/^\d{4}-\d\d-\d\d$/.test(m.lastChecked ?? "") || Number.isNaN(Date.parse(m.lastChecked)), "it does not say when it was last checked");
   say((m.where === "local") !== (m.country !== null), "a Local market needs a country, a Real World one has none");
   const bytes = (s: string) => new TextEncoder().encode(s).length;
   say(bytes(m.question ?? "") > TEXT_MAX || (!Number.isNaN(result) && !Number.isNaN(deadline) && bytes(fullRule(m)) > TEXT_MAX), `the question or the whole rule is longer than ${TEXT_MAX} bytes`);
@@ -54,6 +57,12 @@ export function problemsIn(m: Listed, nowSec: number): string[] {
 /** Over: the site has stopped showing it. Only a warning, nothing breaks. */
 export const expiredWarnings = (nowSec: number, list: readonly Listed[] = MARKET_LIST): string[] =>
   list.filter((m) => at(m.closes) <= nowSec).map((m) => `${m.key}: its closing time has passed (${m.closes}). The site no longer shows it. Delete it from the list`);
+
+/** Markets still on the site whose date and source were last checked more than 14 days ago. */
+export const staleWarnings = (nowSec: number, list: readonly Pick<Listed, "key" | "closes" | "lastChecked">[]): string[] =>
+  list
+    .filter((m) => at(m.closes) > nowSec && nowSec - Date.parse(m.lastChecked) / 1000 > CHECK_DAYS * DAY)
+    .map((m) => `${m.key}: last checked on ${m.lastChecked}, more than ${CHECK_DAYS} days ago. Check its date and source again before it takes real money`);
 
 /** How many markets with a date still take calls. */
 export const marketsLeft = (nowSec: number, list: readonly Listed[] = MARKET_LIST) => ({

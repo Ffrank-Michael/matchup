@@ -4,8 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { at, expiredWarnings, fullRule, lowWarnings, marketsLeft, problemsIn, TEXT_MAX } from "./market-check.ts";
-import { COINS, HOME_FIRST, MARKET_LIST, WEEKLY, type Listed } from "./market-list.ts";
+import { at, expiredWarnings, fullRule, lowWarnings, marketsLeft, problemsIn, staleWarnings, TEXT_MAX } from "./market-check.ts";
+import { COINS, COINS_CHECKED, HOME_FIRST, MARKET_LIST, WEEKLY, type Listed } from "./market-list.ts";
 import { groupOf, isPreviewKey, nextWeek, previewsNow, PLACES, PREVIEW_KEYS, WORLD_TOPICS } from "./previews.ts";
 
 const ART = path.resolve(import.meta.dirname, "..", "public", "art");
@@ -68,6 +68,8 @@ test("the check finds each mistake", () => {
     [{ deadline: "2027-03-20T17:00Z" }, /at most 30 days/],
     [{ picture: { names: ["A", "A"], icon: "chip" } }, /two different names/],
     [{ trouble: "" }, /goes wrong/],
+    [{ lastChecked: undefined }, /last checked/],
+    [{ lastChecked: "24 Dec 2026" }, /last checked/],
     [{ title: `${"long ".repeat(12)}?` }, /too long/],
     [{ rule: "x".repeat(990) }, /longer than 1000/],
     [{ rule: "The best odds win. A is YES, B is NO." }, /word we do not use/],
@@ -82,6 +84,26 @@ test("a market that is over gives a warning, not a failure", () => {
   assert.match(expiredWarnings(at(m.closes), [m]).join(), /has passed/);
   assert.deepEqual(problemsIn(m, at(m.closes) + 86_400), []);
   for (const w of expiredWarnings(NOW)) console.log(`WARNING: ${w}`);
+});
+
+test("a warning when the last check is older than 14 days, only for markets still on the site", () => {
+  const m = { key: "a", closes: "2027-03-01T00:00Z", lastChecked: "2026-12-24" };
+  assert.deepEqual(staleWarnings(at("2027-01-07T00:00Z"), [m]), []);
+  assert.match(staleWarnings(at("2027-01-07T00:01Z"), [m]).join(), /a: last checked on 2026-12-24, .*before it takes real money/);
+  assert.deepEqual(staleWarnings(at("2027-03-01T00:00Z"), [m]), []);
+  const coins = COINS.map((c) => ({ key: c.key, closes: "2999-01-01T00:00Z", lastChecked: COINS_CHECKED })); // they never end
+  assert.match(COINS_CHECKED, /^\d{4}-\d\d-\d\d$/);
+  for (const w of staleWarnings(NOW, [...EVERY, ...coins])) console.log(`WARNING: ${w}`);
+});
+
+test("a market with one source says so: only that page, the exact time, a dated copy, and the stake back", () => {
+  for (const key of ["fear-and-greed", "arc-defi-total"]) {
+    const m = get(key);
+    if (!m) continue; // over and deleted
+    assert.match(fullRule(m), /Only this page counts, read at \d\d:\d\d UTC on \d+ \w+ \d{4}\. A dated copy of the page is saved/, key);
+    assert.match(fullRule(m), /cannot be read by the deadline, there is no result and everyone gets their full stake back/, key);
+    assert.ok(m.rule.includes(`${m.result.slice(11, 16)} UTC on ${new Date(m.result).getUTCDate()} `), key);
+  }
 });
 
 test("only Chainlink settles: the others are where the result comes from", () => {
