@@ -5,14 +5,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { at, expiredWarnings, fullRule, lowWarnings, marketsLeft, problemsIn, staleWarnings, TEXT_MAX } from "./market-check.ts";
-import { COINS, COINS_CHECKED, CURRENCIES, HOME_FIRST, MARKET_LIST, METALS, WEEKLY, type Listed } from "./market-list.ts";
+import { COINS, COINS_CHECKED, CURRENCIES, HOME_FIRST, MARKET_LIST, METALS, STOCKS, WEEKLY, type Listed } from "./market-list.ts";
 import { groupOf, isPreviewKey, openDay, openDays, nextWeek, previewsNow, PLACES, PREVIEW_KEYS, WORLD_TOPICS } from "./previews.ts";
 
 const ART = path.resolve(import.meta.dirname, "..", "public", "art");
 const USDC = 68_698_532_997; // Circle's number on 24 December 2026
 const NOW = Date.now() / 1000;
 const get = (key: string) => MARKET_LIST.find((m) => m.key === key)!;
-const EVERY: readonly Listed[] = [...MARKET_LIST, ...WEEKLY.map((w) => w.make(nextWeek(NOW), USDC)), ...METALS.map((m) => m.make(openDays(NOW), 42.66)), ...CURRENCIES.map((c) => c.make(openDays(NOW)))];
+const EVERY: readonly Listed[] = [...MARKET_LIST, ...WEEKLY.map((w) => w.make(nextWeek(NOW), USDC)), ...METALS.map((m) => m.make(openDays(NOW), 42.66)), ...CURRENCIES.map((c) => c.make(openDays(NOW))), ...STOCKS.map((s) => s.make(openDays(NOW)))];
 const THEN = at("2026-12-24T12:00Z"); // the day the first list was made, for the tests that change a market
 
 test("every market is complete", () => {
@@ -32,7 +32,7 @@ test("the weekly markets move on by themselves: always a full week from Monday t
   assert.deepEqual([w.from, w.to, w.friday, w.closes, w.end], ["28 Dec", "3 Jan", "1 Jan", "2026-12-27T22:00Z", "2027-01-04T00:00Z"]);
 });
 
-test("the metal and currency markets move on by themselves, and never start or end on a weekend, a holiday or a short day", () => {
+test("the metal, currency and share markets move on by themselves, and never start or end on a weekend, a holiday or a short day", () => {
   // public holidays in the United States and England, from their calendars, and the short days around Christmas and Thanksgiving
   const shut = "2026-12-24 2026-12-25 2026-12-28 2026-12-31 2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-03-29 2027-05-03 2027-05-31 2027-06-18 2027-07-05 2027-08-30 2027-09-06 2027-10-11 2027-11-11 2027-11-25 2027-11-26 2027-12-24 2027-12-27 2027-12-28 2027-12-31 2028-01-03 2028-01-17 2028-02-21 2028-04-14 2028-04-17 2028-05-01 2028-05-29 2028-06-19 2028-07-04 2028-08-28 2028-09-04 2028-10-09 2028-11-10 2028-11-23 2028-11-24".split(" ");
   for (const d of shut) assert.ok(!openDay(at(`${d}T17:00Z`)), d);
@@ -46,7 +46,7 @@ test("the metal and currency markets move on by themselves, and never start or e
     assert.ok(at(d.closes) > now && at(d.dayCloses) > now && at(d.start) - now <= 22 * 86_400, d.start);
     assert.ok(at(d.end) - at(d.start) >= 2 * 86_400 && at(d.end) - at(d.start) <= 4 * 86_400, d.start);
     for (const m of METALS) assert.deepEqual(problemsIn(m.make(d, 42.66), now), [], `${m.key} ${d.start}`);
-    for (const c of CURRENCIES) assert.deepEqual(problemsIn(c.make(d), now), [], `${c.key} ${d.start}`);
+    for (const c of [...CURRENCIES, ...STOCKS]) assert.deepEqual(problemsIn(c.make(d), now), [], `${c.key} ${d.start}`);
   }
   // Christmas week has only two open days, so it is left out; Good Friday ends its week on Thursday
   const d = openDays(THEN);
@@ -188,7 +188,29 @@ test("every picture exists, and every market is under a filter", () => {
 test("numbers that change are saved with a date, and football calls close before kick-off", () => {
   for (const m of EVERY.filter((x) => (x.topic === "Crypto" && x.key !== "eth-or-sol") || x.topic === "AI" && typeof x.picture === "object" || /table$/.test(x.short) || x.topic === "Internet")) assert.match(m.rule, /dated copy/, m.key);
   for (const m of MARKET_LIST.filter((x) => x.short === "Result from Spotify")) assert.match(m.rule, /same minute/, m.key);
-  for (const m of MARKET_LIST.filter((x) => / v /.test(x.title))) assert.ok(at(m.known) - at(m.closes) === 2 * 3600, m.key);
+  for (const m of MARKET_LIST.filter((x) => / v /.test(x.title))) assert.ok(at(m.known) - at(m.closes) >= 2 * 3600, m.key);
+});
+
+test("football: at most 12 markets and 4 single matches, league only, and calls close before the first match that counts", () => {
+  const football = MARKET_LIST.filter((m) => m.topic === "Football");
+  assert.ok(football.length <= 12, String(football.length));
+  assert.ok(football.filter((m) => / v /.test(m.title)).length <= 4);
+  for (const m of football) {
+    assert.match(m.question, /Premier League|La Liga|Serie A/, m.key);
+    assert.ok(at(m.known) - at(m.closes) >= 2 * 3600, m.key);
+    assert.match(m.trouble, /ostponed|moved/, m.key);
+    assert.ok(m.tie, m.key);
+  }
+});
+
+test("shares: official closing prices on trading days, read after the close in New York", () => {
+  for (const m of EVERY.filter((x) => x.topic === "Stocks")) {
+    assert.match(m.rule, /regular closing price in US dollars, not trades after hours/, m.key);
+    assert.ok(openDay(at(`${m.result.slice(0, 10)}T17:00Z`)), m.key);
+    assert.ok(m.result.endsWith("T22:00Z"), m.key); // 16:00 in New York is 21:00 UTC in winter and 20:00 in summer
+    assert.match(m.source.url, /^https:\/\/stockanalysis\.com\//, m.key);
+  }
+  assert.equal(STOCKS[0].make(openDays(THEN)).title, "Amazon or Netflix: which gains more, 4 Jan to 8 Jan?");
 });
 
 test("a short warning when fewer than 8 Real World or 4 Local markets are left", () => {
@@ -199,5 +221,5 @@ test("a short warning when fewer than 8 Real World or 4 Local markets are left",
     "Only 3 Local markets left. Add new ones: docs/ADD_A_MARKET.md",
   ]);
   assert.deepEqual(marketsLeft(at("2028-01-01T00:00Z")), { "real-world": 0, local: 0 });
-  for (const w of lowWarnings(NOW, COINS.length + WEEKLY.length + METALS.length + CURRENCIES.length)) console.log(`WARNING: ${w}`);
+  for (const w of lowWarnings(NOW, COINS.length + WEEKLY.length + METALS.length + CURRENCIES.length + STOCKS.length)) console.log(`WARNING: ${w}`);
 });

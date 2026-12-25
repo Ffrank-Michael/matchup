@@ -48,7 +48,7 @@ function VersusPicture({ names, icon, small }: Versus & { small: boolean }) {
 function Name({ text, small }: { text: string; small: boolean }) {
   const lines = small ? [text] : text.split(" ");
   const longest = Math.max(...lines.map((l) => l.length));
-  const width = Math.max(290, longest * 59); // short names often have wide letters (Rema, Dean)
+  const width = Math.max(310, longest * 64); // short names often have wide letters (Rema, Dean, Amazon)
   return (
     <svg viewBox={`0 0 ${width} ${lines.length * 96}`} className={cn("h-full max-h-[78%] w-full overflow-visible", small && "max-w-[94%]")} fill={INK} fontWeight={800} fontSize={100} textAnchor="middle" letterSpacing={-3}>
       {lines.map((l, i) => (

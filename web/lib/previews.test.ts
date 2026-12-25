@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { COINS, CURRENCIES, MARKET_LIST, METALS, WEEKLY } from "./market-list.ts";
+import { COINS, CURRENCIES, MARKET_LIST, METALS, STOCKS, WEEKLY } from "./market-list.ts";
 import { listedPreview, nextTuesday, previewByKey, previewsNow, targetFor } from "./previews.ts";
 
 const web = path.resolve(import.meta.dirname, "..");
@@ -16,13 +16,13 @@ test("only markets that can still open, soonest first; the coins, metals, curren
     const list = previewsNow(now, PRICES);
     const when = new Date(now * 1000).toISOString();
     assert.equal(list.filter((p) => p.coin).length, COINS.length, when);
-    for (const w of [...WEEKLY, ...METALS, ...CURRENCIES]) assert.ok(list.some((p) => p.key === w.key), `${w.key} ${when}`);
+    for (const w of [...WEEKLY, ...METALS, ...CURRENCIES, ...STOCKS]) assert.ok(list.some((p) => p.key === w.key), `${w.key} ${when}`);
     assert.ok(list.every((p) => p.closes > now && p.resultTime > p.closes && p.deadline > p.resultTime), when);
     const world = list.filter((p) => p.where === "real-world").map((p) => p.resultTime);
     assert.deepEqual(world, [...world].sort((a, b) => a - b), when);
     assert.equal(new Set(list.map((p) => p.key)).size, list.length, when);
   }
-  assert.equal(previewsNow(sec("2026-12-24T12:00:00Z"), {}).length, MARKET_LIST.filter((m) => sec(m.closes) > sec("2026-12-24T12:00:00Z")).length + WEEKLY.length + METALS.length + CURRENCIES.length - 2); // USDC needs its supply, silver its price
+  assert.equal(previewsNow(sec("2026-12-24T12:00:00Z"), {}).length, MARKET_LIST.filter((m) => sec(m.closes) > sec("2026-12-24T12:00:00Z")).length + WEEKLY.length + METALS.length + CURRENCIES.length + STOCKS.length - 2); // USDC needs its supply, silver its price
 });
 
 test("targets come from the live price; without one the coin is left out, not guessed", () => {

@@ -3,14 +3,14 @@
 // has passed.
 //
 // All times are UTC. A market leaves the site by itself when its calls would close. Three kinds never run out and are at the bottom:
-// WEEKLY always asks about the next full week, METALS and CURRENCIES about the next days when their markets are open, and COINS (coins and the gold token)
+// WEEKLY always asks about the next full week, METALS, CURRENCIES and STOCKS about the next days when their markets are open, and COINS (coins and the gold token)
 // about the next Tuesday, with a target from the live Chainlink price.
 // Plain facts only: nothing here may name odds, players or money, or say that a person, club or company supports Matchup.
 
-export type Topic = "AI" | "Music" | "Football" | "Film" | "Internet" | "Economy" | "Election" | "Crypto" | "Metals" | "Currencies";
+export type Topic = "AI" | "Music" | "Football" | "Film" | "Internet" | "Economy" | "Election" | "Crypto" | "Metals" | "Currencies" | "Stocks";
 export type Place = "Nigeria" | "United States" | "United Kingdom";
 export type Art =
-  | "ai" | "arc-total" | "bitcoin" | "economy" | "ethereum" | "etf-flows" | "fear-greed" | "film" | "football" | "gold" | "hyperliquid" | "internet" | "music" | "news" | "nigeria" | "shares" | "silver" | "solana" | "united-kingdom" | "united-states" | "usdc-supply" | "xrp";
+  | "ai" | "arc-total" | "bitcoin" | "box-office" | "economy" | "ethereum" | "etf-flows" | "fear-greed" | "film" | "football" | "gold" | "hyperliquid" | "index-fund" | "internet" | "league-points" | "league-wins" | "music" | "news" | "nigeria" | "shares" | "silver" | "solana" | "tech-fund" | "united-kingdom" | "united-states" | "usdc-supply" | "xrp";
 /** A small drawing in the middle of a "this or that" picture */
 export type Icon = "ballot" | "chart" | "chip" | "bars" | "disc" | "football" | "microphone" | "note" | "swap";
 type Link = { name: string; url: string };
@@ -107,17 +107,78 @@ const grammy = (key: string, name: string, award: string, work: string, title: s
   lastChecked: "2026-12-24", checked: "nominee and ceremony date on grammy.com. The start time is not published yet, so calls close the evening before in Los Angeles",
 });
 
-/** One league match: does `team` win? */
-const match = (key: string, home: string, away: string, team: string, day: string, kickoff: string, closes: string, result: string, deadline: string, title: string): Listed => ({
-  key, where: "real-world", country: null, topic: "Football", picture: "football", title,
-  question: `Will ${team} win the Premier League match ${home} v ${away} on ${day}?`,
-  rule: `The final score after 90 minutes and added time, as published by the Premier League. YES if ${team} wins. NO if ${team} loses.`,
+type League = { name: string; time: string; results: Link; table: Link };
+const PREMIER: League = { name: "Premier League", time: "UK time", results: FIXTURES, table: PL };
+const LALIGA: League = { name: "La Liga", time: "Madrid time", results: { name: "laliga.com", url: "https://www.laliga.com/en-GB/laliga-easports/results" }, table: { name: "laliga.com", url: "https://www.laliga.com/en-GB/laliga-easports/standing" } };
+const SERIE_A: League = { name: "Serie A", time: "Rome time", results: { name: "legaseriea.it", url: "https://en.legaseriea.it/serie-a" }, table: { name: "legaseriea.it", url: "https://www.legaseriea.it/serie-a/classifica" } };
+/** League matches only. A person reads the league's page: ESPN's terms refuse programs, and the Premier League's refuse business use of its data. */
+const FOOTBALL_WHY = "ESPN's terms refuse programs, and the leagues offer no free data a business may read by program.";
+const football = (key: string, league: League) => ({ key, where: "real-world", country: null, topic: "Football", source: league.results, alsoRead: null, settles: "needs me", why: FOOTBALL_WHY, lastChecked: "2026-12-25" }) as const;
+
+/** One league match: does `team` win? `day`: "on 24 January 2027" */
+const match = (league: League, key: string, home: string, away: string, team: string, day: string, known: string, closes: string, result: string, deadline: string, title: string, checked: string): Listed => ({
+  ...football(key, league), picture: "football", title,
+  question: `Will ${team} win the ${league.name} match ${home} v ${away} ${day}?`,
+  rule: `The final score after 90 minutes and added time, as published by ${league === PREMIER ? "the " : ""}${league.name}. YES if ${team} wins. NO if ${team} loses.`,
   tie: "A draw is NO.",
   trouble: "If the match is postponed or stopped, it counts when it is finished before the deadline. If not, there is no result and everyone gets their stake back. If it is moved to an earlier time, Matchup cancels the market before kick-off and everyone gets their stake back.",
-  short: "Result from the Premier League", source: FIXTURES, alsoRead: null,
-  closes, known: kickoff, result, deadline,
-  settles: "automatic", why: "The Premier League's own data and ESPN's scores.",
-  lastChecked: "2026-12-24", checked: "date and kick-off time in the Premier League's own fixture data",
+  short: `Result from ${league === PREMIER ? "the " : ""}${league.name}`,
+  closes, known, result, deadline, checked,
+});
+
+/** Markets about a club's league matches in January: read on 1 February at noon, when every one of them is over */
+const JANUARY = { result: "2027-02-01T12:00Z", deadline: "2027-02-15T12:00Z" };
+const inJanuary = (league: League) => `${league.name} matches that kick off from 1 to 31 January 2027 (${league.time})`;
+const MOVED = `A match moved to February, or stopped and not finished by the deadline, does not count. A match moved into January counts. ${DOWN}`;
+const january = (key: string, league: League, known: string, closes: string, checked: string) => ({ ...football(key, league), ...JANUARY, short: `Result from ${league === PREMIER ? "the " : ""}${league.name}`, trouble: MOVED, closes, known, checked });
+
+/** Two clubs: who takes more points in January? For pairs whose places in the table are too far apart to be close. */
+const januaryRace = (key: string, league: League, names: readonly [string, string], clubs: readonly [string, string], known: string, closes: string, checked: string): Listed => ({
+  ...january(key, league, known, closes, checked), picture: { names, icon: "football" },
+  title: `More points in January: ${names[0]} or ${names[1]}?`,
+  question: `Who will take more points from the ${inJanuary(league)}: ${clubs[0]} or ${clubs[1]}?`,
+  rule: `The points of each club from its ${inJanuary(league)} are added up: 3 points for a win, 1 for a draw. ${clubs[0]} is YES, ${clubs[1]} is NO. Their places in the table do not matter.`,
+  tie: "With the same points, the better goal difference in those matches wins, then more goals in them. If all of that is the same, there is no result and everyone gets their stake back.",
+});
+/** One club: does it take `n` points or more in January? */
+const januaryPoints = (key: string, league: League, club: string, n: number, known: string, closes: string, checked: string): Listed => ({
+  ...january(key, league, known, closes, checked), picture: "league-points",
+  title: `${club} take ${n} or more points in January?`,
+  question: `Will ${club} take ${n} or more points from the ${inJanuary(league)}?`,
+  rule: `The points of ${club} from its ${inJanuary(league)} are added up: 3 points for a win, 1 for a draw. ${n} points or more is YES, ${n - 1} or fewer is NO.`,
+  tie: `Exactly ${n} points is YES.`,
+});
+/** One club: does it win `n` league matches or more in January? */
+const januaryWins = (key: string, league: League, club: string, n: number, title: string, known: string, closes: string, checked: string): Listed => ({
+  ...january(key, league, known, closes, checked), picture: "league-wins", title,
+  question: `Will ${club} win ${n === 1 ? "at least one" : `${n} or more`} of the ${inJanuary(league)}?`,
+  rule: `Only the final scores of ${club}'s ${inJanuary(league)} count. ${n === 1 ? "One win or more is YES, no win is NO" : `${n} wins or more is YES, ${n - 1} or fewer is NO`}.`,
+  tie: "A draw is not a win.",
+});
+/** Two clubs: who is higher in the table at the end of January? Only for pairs a few points apart. */
+const higher = (key: string, league: League, names: readonly [string, string], clubs: readonly [string, string], title: string, known: string, closes: string, result: string, deadline: string, checked: string): Listed => ({
+  ...football(key, league), source: league.table, picture: { names, icon: "football" }, title,
+  question: `Who will be higher in the ${league.name} table at the end of 31 January 2027: ${clubs[0]} or ${clubs[1]}?`,
+  rule: `The ${league.name} table at midnight ${league.time} at the end of 31 January 2027. ${clubs[0]} is YES, ${clubs[1]} is NO. ${COPY}`,
+  tie: "With the same points, the place shown in the table decides. If the table gives both the same place, there is no result and everyone gets their stake back.",
+  trouble: TABLE_TROUBLE, short: `Result from the ${league.name} table`,
+  closes, known, result, deadline, checked,
+});
+
+/** Closing prices of US shares and funds. StockAnalysis lets others quote a number when it is named as the source, and wants people, not
+ * programs, to read it. The S&P 500 and Nasdaq 100 index numbers themselves may not be used without their owners' permission, so the two
+ * biggest funds that follow them are asked about. Chainlink has no share prices on Arc (its list of Arc feeds, 25 December 2026). */
+const stockPage = (path: string): Link => ({ name: "stockanalysis.com", url: `https://stockanalysis.com/${path}/history/` });
+const STOCK_WHY = "StockAnalysis, whose terms allow quoting a number with its name, does not allow programs.";
+const CLOSE = "the regular closing price in US dollars, not trades after hours and not \"Adj. Close\"";
+const closeAt = (key: string, picture: Art, name: string, what: string, page: string, target: number, title: string, day: string, closes: string, known: string, result: string, deadline: string, checked: string): Listed => ({
+  key, where: "real-world", country: null, topic: "Stocks", picture, title,
+  question: `Will ${name} close at or above $${target.toFixed(2)} on ${day}?`,
+  rule: `The "Close" for that day on StockAnalysis: ${CLOSE}. $${target.toFixed(2)} or higher is YES, lower is NO.${what} If the shares are split before then, the price is worked back to the shares of 24 December 2026.`,
+  tie: `Exactly $${target.toFixed(2)} is YES.`,
+  trouble: `If the exchange is closed that day, the next closing price before the deadline counts. ${DOWN}`,
+  short: "Result from StockAnalysis", source: stockPage(page), alsoRead: null,
+  closes, known, result, deadline, settles: "needs me", why: STOCK_WHY, lastChecked: "2026-12-25", checked,
 });
 
 const TABLE_TROUBLE = `Postponed matches change nothing: the table counts as it stands at that time. ${DOWN}`;
@@ -126,18 +187,6 @@ export const MARKET_LIST: readonly Listed[] = [
   // ---------------------------------------------------------------- Real World: AI
   aiRace("google-or-openai", "Google", "OpenAI"),
   aiRace("anthropic-or-openai", "Anthropic", "OpenAI"),
-  {
-    key: "anthropic-shares", where: "real-world", country: null, topic: "AI", picture: "shares",
-    title: "Anthropic shares close at $150 or higher on 29 Jan?",
-    question: "Will Anthropic shares (Nasdaq: ANT) close at or above $150.00 on Friday 29 January 2027?",
-    rule: "The regular closing price on Nasdaq that day, not trades after hours. $150.00 or higher is YES, lower is NO. If the shares are split before then, the price is worked back to the shares of 24 December 2026.",
-    tie: null,
-    trouble: `If Nasdaq is closed or ANT does not trade that day, the next closing price before the deadline counts. ${DOWN}`,
-    short: "Result from the Nasdaq close", source: { name: "stockanalysis.com", url: "https://stockanalysis.com/stocks/ant/history/" }, alsoRead: null,
-    closes: "2027-01-28T21:00Z", known: "2027-01-29T21:00Z", result: "2027-01-29T22:00Z", deadline: "2027-02-12T22:00Z",
-    settles: "automatic", why: "StockAnalysis and Yahoo Finance both publish the closing price.",
-    lastChecked: "2026-12-24", checked: "ticker on anthropic.com, trading days on nyse.com (Nasdaq has the same holidays), last close $152.91",
-  },
   // ---------------------------------------------------------------- Real World: Music
   listeners("wizkid-or-davido", "Wizkid", "Davido", "3tVQdUvClmAT7URs9V3rsp", "0Y3agQaa6g2r0YmHPOO9rh"),
   listeners("burna-boy-or-rema", "Burna Boy", "Rema", "3wcj11K77LjEY1PkEazffa", "46pWGuE3dSwY3bMMXGBvVS"),
@@ -148,37 +197,39 @@ export const MARKET_LIST: readonly Listed[] = [
   grammy("tems-grammy", "Tems", "Best African Music Performance", "\"Big Daddy\"", "Tems wins the African Music Performance Grammy?"),
   grammy("davido-grammy", "Davido", "Best Global Music Album", "\"Oriadé\"", "Davido wins the Global Music Album Grammy?"),
   // ---------------------------------------------------------------- Real World: Football
-  {
-    key: "man-united-bottom-three", where: "real-world", country: null, topic: "Football", picture: "football",
-    title: "Man United in the bottom three on 31 Jan?",
-    question: "Will Manchester United be in the Premier League relegation zone at the end of 31 January 2027?",
-    rule: `The Premier League table at midnight UK time at the end of 31 January 2027. Place 18, 19 or 20 is YES, place 17 or higher is NO. ${COPY}`,
-    tie: "The place shown in the table decides, also when clubs have the same points.",
-    trouble: TABLE_TROUBLE, short: "Result from the Premier League table", source: PL, alsoRead: null,
-    // the soonest it can be certain in points: after three more matches, so not before 2 January, 14:20 UTC
-    closes: "2027-01-02T10:00Z", known: "2027-01-02T14:00Z", result: "2027-02-01T00:00Z", deadline: "2027-02-15T00:00Z",
-    settles: "automatic", why: "The Premier League's own table and ESPN's table.",
-    lastChecked: "2026-12-24", checked: "fixtures and table in the Premier League's own data (Man United 20th, 11 points from 16 matches)",
-  },
-  {
-    key: "arsenal-or-man-city", where: "real-world", country: null, topic: "Football", picture: { names: ["Arsenal", "Man City"], icon: "football" },
-    title: "Higher in the table on 31 Jan: Arsenal or Man City?",
-    question: "Who will be higher in the Premier League table at the end of 31 January 2027: Arsenal or Manchester City?",
-    rule: `The Premier League table at midnight UK time at the end of 31 January 2027. Arsenal is YES, Manchester City is NO. ${COPY}`,
-    tie: "With the same points, the place shown in the table decides. If the table gives both the same place, there is no result and everyone gets their stake back.",
-    trouble: TABLE_TROUBLE, short: "Result from the Premier League table", source: PL, alsoRead: null,
-    // the soonest it can be certain in points: after Man City's match of 3 January, 16:30 UTC
-    closes: "2027-01-02T10:00Z", known: "2027-01-03T18:00Z", result: "2027-02-01T00:00Z", deadline: "2027-02-15T00:00Z",
-    settles: "automatic", why: "The Premier League's own table and ESPN's table.",
-    lastChecked: "2026-12-24", checked: "fixtures and table in the Premier League's own data (Arsenal 37 points, Man City 31)",
-  },
-  match("man-city-tottenham", "Manchester City", "Tottenham Hotspur", "Manchester City", "3 January 2027", "2027-01-03T16:30Z", "2027-01-03T14:30Z", "2027-01-03T19:30Z", "2027-01-17T19:30Z", "Man City v Tottenham, 3 Jan: does Man City win?"),
-  match("man-united-newcastle", "Manchester United", "Newcastle United", "Manchester United", "7 January 2027", "2027-01-07T20:00Z", "2027-01-07T18:00Z", "2027-01-07T23:00Z", "2027-01-21T23:00Z", "Man United v Newcastle, 7 Jan: does United win?"),
-  match("aston-villa-man-united", "Aston Villa", "Manchester United", "Aston Villa", "16 January 2027", "2027-01-16T17:30Z", "2027-01-16T15:30Z", "2027-01-16T20:30Z", "2027-01-30T20:30Z", "Aston Villa v Man United, 16 Jan: does Villa win?"),
-  match("man-united-liverpool", "Manchester United", "Liverpool", "Liverpool", "24 January 2027", "2027-01-24T16:30Z", "2027-01-24T14:30Z", "2027-01-24T19:30Z", "2027-02-07T19:30Z", "Man United v Liverpool, 24 Jan: does Liverpool win?"),
-  match("man-city-arsenal", "Manchester City", "Arsenal", "Arsenal", "31 January 2027", "2027-01-31T16:30Z", "2027-01-31T14:30Z", "2027-01-31T19:30Z", "2027-02-14T19:30Z", "Man City v Arsenal, 31 Jan: does Arsenal win?"),
-  match("arsenal-liverpool", "Arsenal", "Liverpool", "Arsenal", "7 February 2027", "2027-02-07T16:30Z", "2027-02-07T14:30Z", "2027-02-07T19:30Z", "2027-02-21T19:30Z", "Arsenal v Liverpool, 7 Feb: does Arsenal win?"),
-  match("tottenham-man-city", "Tottenham Hotspur", "Manchester City", "Manchester City", "10 February 2027", "2027-02-10T20:15Z", "2027-02-10T18:15Z", "2027-02-10T23:15Z", "2027-02-24T23:15Z", "Tottenham v Man City, 10 Feb: does Man City win?"),
+  // At most 12, league matches only (lib/market-list.test.ts). Tables and fixtures read on 25 December 2026.
+  januaryWins("man-united-win-january", PREMIER, "Manchester United", 1, "Man United win a league match in January?", "2027-01-02T12:30Z", "2027-01-02T10:30Z",
+    "last with 2 wins in 16. Four matches: Brighton (away), Newcastle, Aston Villa (away), Liverpool. Three wins would be far from close"),
+  // Arsenal are 6 points ahead in the table, so places are not close
+  januaryRace("arsenal-or-man-city", PREMIER, ["Arsenal", "Man City"], ["Arsenal", "Manchester City"], "2027-01-02T15:00Z", "2027-01-02T13:00Z",
+    "37 and 31 points. Five matches each in January, the last one against each other"),
+  januaryWins("chelsea-three-wins", PREMIER, "Chelsea", 3, "Chelsea win 3 or more league matches in January?", "2027-01-03T14:00Z", "2027-01-03T12:00Z",
+    "7 wins in 16. Five matches: Newcastle, Crystal Palace (away), Sunderland, Leeds (away), Nottingham Forest"),
+  higher("chelsea-or-newcastle", PREMIER, ["Chelsea", "Newcastle"], ["Chelsea", "Newcastle United"], "Higher in the table on 31 Jan: Chelsea or Newcastle?", "2027-01-03T14:00Z", "2027-01-03T12:00Z", "2027-02-01T00:00Z", "2027-02-15T00:00Z",
+    "23 and 25 points after 16 matches. They meet on 3 January, and calls close before that"),
+  // Barcelona are 8 points ahead in the table, so places are not close
+  januaryRace("real-madrid-or-barcelona", LALIGA, ["Real Madrid", "Barcelona"], ["Real Madrid", "Barcelona"], "2027-01-02T20:00Z", "2027-01-02T18:00Z",
+    "43 and 51 points after 18 matches. Five matches each in January; the times from 17 January are not set yet"),
+  januaryPoints("real-madrid-points", LALIGA, "Real Madrid", 12, "2027-01-03T15:15Z", "2027-01-03T13:15Z",
+    "43 points in 18 matches, 12 for five. Five matches: Getafe, Levante, Málaga (away), Betis, Rayo Vallecano (away)"),
+  januaryPoints("barcelona-points", LALIGA, "Barcelona", 12, "2027-01-02T20:00Z", "2027-01-02T18:00Z",
+    "51 points in 18 matches, 14 for five. Five matches: Espanyol (away), Osasuna (away), Elche, Alavés (away), Valencia"),
+  higher("inter-or-ac-milan", SERIE_A, ["Inter", "AC Milan"], ["Inter", "AC Milan"], "Higher in Serie A on 31 Jan: Inter or AC Milan?", "2027-01-02T19:45Z", "2027-01-02T17:45Z", "2027-01-31T23:00Z", "2027-02-14T23:00Z",
+    "37 and 35 points after 16 matches, six matches each in January"),
+  // Roma are 6 points ahead in the table, so places are not close
+  januaryRace("juventus-or-roma", SERIE_A, ["Juventus", "Roma"], ["Juventus", "Roma"], "2027-01-02T17:00Z", "2027-01-02T15:00Z",
+    "27 and 33 points after 16 matches, six matches each in January"),
+  match(PREMIER, "man-united-liverpool", "Manchester United", "Liverpool", "Liverpool", "on 24 January 2027", "2027-01-24T16:30Z", "2027-01-24T14:30Z", "2027-01-24T19:30Z", "2027-02-07T19:30Z", "Man United v Liverpool, 24 Jan: does Liverpool win?", "date and kick-off time in ESPN's and the Premier League's fixtures"),
+  match(PREMIER, "man-city-arsenal", "Manchester City", "Arsenal", "Arsenal", "on 31 January 2027", "2027-01-31T16:30Z", "2027-01-31T14:30Z", "2027-01-31T19:30Z", "2027-02-14T19:30Z", "Man City v Arsenal, 31 Jan: does Arsenal win?", "date and kick-off time in ESPN's and the Premier League's fixtures"),
+  // The day and time are not set yet (a weekend round, 12 to 15 February), so calls close before the first day it can be on
+  match(SERIE_A, "inter-ac-milan", "Inter", "AC Milan", "Inter", "of round 24, planned for 14 February 2027", "2027-02-12T17:00Z", "2027-02-12T12:00Z", "2027-02-15T23:00Z", "2027-03-01T23:00Z", "Inter v AC Milan, 14 Feb: does Inter win?", "round 24 at BBC Sport and ESPN, kick-off time to be confirmed. Check it again when Serie A sets the time"),
+  // ---------------------------------------------------------------- Real World: Stocks on a set day (Amazon or Netflix is in STOCKS)
+  closeAt("sp-500", "index-fund", "SPY, the biggest S&P 500 fund,", " SPY holds the shares of the S&P 500, and its price is about a tenth of the index.", "etf/spy", 740, "S&P 500 fund SPY at $740 or higher on 15 Jan?", "Friday 15 January 2027",
+    "2027-01-14T21:00Z", "2027-01-15T21:00Z", "2027-01-15T22:00Z", "2027-01-29T22:00Z", "last close $740.23 on 24 December (S&P 500: 7,430.90). A trading day"),
+  closeAt("nasdaq-100", "tech-fund", "QQQ, the biggest Nasdaq 100 fund,", " QQQ holds the shares of the Nasdaq 100. Its price is a small part of the index.", "etf/qqq", 680, "Nasdaq 100 fund QQQ at $680 or higher on 22 Jan?", "Friday 22 January 2027",
+    "2027-01-21T21:00Z", "2027-01-22T21:00Z", "2027-01-22T22:00Z", "2027-02-05T22:00Z", "last close $680.84 on 24 December (Nasdaq 100: 28,003.51). A trading day"),
+  closeAt("anthropic-shares", "shares", "Anthropic shares (Nasdaq: ANT)", "", "stocks/ant", 150, "Anthropic shares close at $150 or higher on 29 Jan?", "Friday 29 January 2027",
+    "2027-01-28T21:00Z", "2027-01-29T21:00Z", "2027-01-29T22:00Z", "2027-02-12T22:00Z", "last close $157.05 on 24 December, between $82 and $157 in the last month"),
   // ---------------------------------------------------------------- Real World: Film
   {
     key: "odyssey-best-picture", where: "real-world", country: null, topic: "Film", picture: "film",
@@ -191,6 +242,19 @@ export const MARKET_LIST: readonly Listed[] = [
     closes: "2027-01-20T12:00Z", known: "2027-01-21T12:00Z", result: "2027-03-15T12:00Z", deadline: "2027-03-29T12:00Z",
     settles: "needs me", why: "The winner appears on one official page as text for people.",
     lastChecked: "2026-12-24", checked: "nominations on 21 January and ceremony on 14 March, press.oscars.org",
+  },
+  {
+    key: "avengers-doomsday-900", where: "real-world", country: null, topic: "Film", picture: "box-office",
+    title: "Avengers: Doomsday at $900 million in the US by 31 Jan?",
+    question: "Will Avengers: Doomsday have earned $900 million or more in cinemas in the United States and Canada by the end of 31 January 2027?",
+    rule: "The film's total \"domestic box office\" (US and Canada together) through Sunday 31 January 2027 in the daily table of The Numbers, not worldwide. $900,000,000 or more is YES, less is NO. A final number counts before an estimate. The total is read on 2 February 2027 at 18:00 UTC. " + COPY,
+    tie: "Exactly $900,000,000 is YES.",
+    trouble: "If the number for 31 January is still missing or an estimate, the first final one before the deadline counts. " + DOWN,
+    short: "Result from The Numbers", source: { name: "the-numbers.com", url: "https://www.the-numbers.com/movie/Avengers-Doomsday-(2026)" }, alsoRead: null,
+    // even as strong as The Force Awakens after Christmas it cannot be there by 8 January
+    closes: "2027-01-07T17:00Z", known: "2027-01-09T00:00Z", result: "2027-02-02T18:00Z", deadline: "2027-02-16T18:00Z",
+    settles: "needs me", why: "Box Office Mojo, the second source, refuses programs.",
+    lastChecked: "2026-12-25", checked: "$495.0 million through 23 December, the same at Box Office Mojo. The pace of Star Wars (2015) and Spider-Man (2021), with a weaker second weekend, gives about $900 to $950 million",
   },
   // ---------------------------------------------------------------- Real World: Internet
   {
@@ -398,6 +462,8 @@ export type OpenDays = {
   from: string; to: string; fromLong: string; toLong: string; closes: string; start: string; end: string; deadline: string;
   /** 26 and 25 hours before the end, for a price that may be a day old when it decides */
   lateCloses: string; lateKnown: string;
+  /** 22:00 UTC on the last open day: US shares have their closing price */
+  usClose: string;
   /** One open day, for a market with a target */
   day: string; dayLong: string; dayCloses: string; dayAt: string; dayDeadline: string;
 };
@@ -475,14 +541,33 @@ export const CURRENCIES = [
     "all 64 prices of the feed since October read on Arc. In 7 weeks the pound was stronger 2 times and the dollar 5 times"),
 ] as const;
 
+/** Two shares over the same open days, from closing price to closing price: it moves on by itself and needs no target. */
+export const STOCKS: readonly { key: string; make: (d: OpenDays) => Listed }[] = [
+  {
+    key: "amazon-or-netflix",
+    make: (d) => ({
+      key: "amazon-or-netflix", where: "real-world", country: null, topic: "Stocks", picture: { names: ["Amazon", "Netflix"], icon: "chart" },
+      title: `Amazon or Netflix: which gains more, ${d.from} to ${d.to}?`,
+      question: `Which share will gain more from the close on ${d.fromLong} to the close on ${d.toLong}: Amazon (AMZN) or Netflix (NFLX)?`,
+      rule: `The "Close" for both days on StockAnalysis: ${CLOSE}. The change in percent is worked out for each share and not rounded. Amazon is YES, Netflix is NO. If both fall, the smaller fall wins. If a share is split in between, its first price is worked back.`,
+      tie: "If both changes are exactly the same, there is no result and everyone gets their stake back.",
+      trouble: `If the exchange is closed on one of the two days, the next closing price counts for both. ${DOWN}`,
+      short: "Result from StockAnalysis", source: stockPage("stocks/amzn"), alsoRead: stockPage("stocks/nflx"),
+      closes: d.closes, known: d.start, result: d.usClose, deadline: d.deadline,
+      settles: "needs me", why: STOCK_WHY,
+      lastChecked: "2026-12-25", checked: "both pages show the close. In 14 weeks Amazon did better 8 times and Netflix 6 times",
+    }),
+  },
+];
+
 /** The first turns of the two cards on the home page. The others follow by themselves (lib/big-markets.ts). */
 export const HOME_FIRST: readonly (readonly [string, string])[] = [
   ["bitcoin", "google-or-openai"],
-  ["man-united-bottom-three", "solana-or-base"],
+  ["real-madrid-or-barcelona", "euro-or-dollar"],
   ["wizkid-or-davido", "eth-or-sol"],
-  ["odyssey-best-picture", "tinubu-or-obi-lagos"],
+  ["avengers-doomsday-900", "tinubu-or-obi-lagos"],
   ["gold-or-silver", "elon-musk-posts"],
-  ["euro-or-dollar", "anthropic-or-openai"],
+  ["sp-500", "anthropic-or-openai"],
 ];
 /** These come near the end: a Local one after all other Local ones. */
 export const HOME_LAST: readonly string[] = ["us-jobs"];

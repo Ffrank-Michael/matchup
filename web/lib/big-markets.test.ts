@@ -5,35 +5,43 @@ import fs from "node:fs";
 import path from "node:path";
 import { homeTurns, TURN_MS } from "./big-markets.ts";
 import { HOME_FIRST, HOME_LAST } from "./market-list.ts";
-import { isPrice, kindOf, previewsNow } from "./previews.ts";
+import { isPrice, previewsNow } from "./previews.ts";
 import { timeLeft, timeLeftWords } from "./time-left.ts";
 
 const src = fs.readFileSync(path.resolve(import.meta.dirname, "..", "components", "kairo", "big-market.tsx"), "utf8");
-type M = { key: string; topic: string; kind: string; local: boolean; price?: boolean };
+type M = { key: string; topic: string; local: boolean; price?: boolean };
 const PRICES = { BTC: 47_000, ETH: 1_500, SOL: 59, HYPE: 68, XRP: 0.77, PAXG: 3_600, XAG: 42.66, EUR: 1.067, GBP: 1.277, JPY: 0.00617, USDC_SUPPLY: 68.7e9 };
-const onDay = (iso: string): M[] => previewsNow(Date.parse(iso) / 1000, PRICES).map((p) => ({ key: p.key, topic: p.topic, kind: kindOf(p), local: p.where === "local", price: isPrice(p) }));
+const onDay = (iso: string): M[] => previewsNow(Date.parse(iso) / 1000, PRICES).map((p) => ({ key: p.key, topic: p.topic, local: p.where === "local", price: isPrice(p) }));
 const keys = (turns: M[][]) => turns.map((t) => t.map((c) => c.key));
-/** Never two Local side by side, never the same topic side by side or the same kind in the next turn, also when it starts again */
+/** Never two Local side by side, never the same topic side by side or in the next turn, football in at most one turn in five, also when it starts again */
 function check(turns: M[][], all: M[], what: string) {
-  assert.deepEqual(new Set(turns.flat().map((c) => c.key)), new Set(all.map((c) => c.key)), `${what}: every market gets its turn`);
+  const calm = (list: M[]) => new Set(list.filter((c) => c.topic !== "Football").map((c) => c.key));
+  assert.deepEqual(calm(turns.flat()), calm(all), `${what}: every market gets its turn, football as far as there is room`);
+  const football = turns.flatMap((t, i) => (t.some((c) => c.topic === "Football") ? [i] : []));
+  football.forEach((t, i) => assert.ok(football.length < 2 || (i ? t - football[i - 1] : t + turns.length - football.at(-1)!) >= 5, `${what}: football in turn ${t + 1}`));
   turns.forEach((t, i) => {
     assert.equal(t.length, 2, what);
     assert.ok(!(t[0].local && t[1].local), `${what}: two Local in turn ${i + 1}`);
     assert.notEqual(t[0].topic, t[1].topic, `${what}: turn ${i + 1}`);
     assert.ok(!(t[0].price && t[1].price), `${what}: two prices in turn ${i + 1}`);
-    for (const next of turns[(i + 1) % turns.length]) assert.ok(!t.some((c) => c.kind === next.kind), `${what}: ${next.kind} in turns ${i + 1} and ${i + 2}`);
+    for (const next of turns[(i + 1) % turns.length]) assert.ok(!t.some((c) => c.topic === next.topic), `${what}: ${next.topic} in turns ${i + 1} and ${i + 2}`);
   });
 }
 
 test("the first turns are the chosen ones", () => {
   assert.deepEqual(keys(homeTurns(onDay("2026-12-24T10:00:00Z"), HOME_FIRST, HOME_LAST)).slice(0, 6), [
     ["bitcoin", "google-or-openai"],
-    ["man-united-bottom-three", "solana-or-base"],
+    ["real-madrid-or-barcelona", "euro-or-dollar"],
     ["wizkid-or-davido", "eth-or-sol"],
-    ["odyssey-best-picture", "tinubu-or-obi-lagos"],
+    ["avengers-doomsday-900", "tinubu-or-obi-lagos"],
     ["gold-or-silver", "elon-musk-posts"],
-    ["euro-or-dollar", "anthropic-or-openai"],
+    ["sp-500", "anthropic-or-openai"],
   ]);
+});
+
+test("the four chosen markets are in the first eight turns", () => {
+  const early = keys(homeTurns(onDay("2026-12-25T10:00:00Z"), HOME_FIRST, HOME_LAST)).slice(0, 8).flat();
+  for (const key of ["euro-or-dollar", "gold-or-silver", "real-madrid-or-barcelona", "sp-500"]) assert.ok(early.includes(key), key);
 });
 
 test("Gold or Silver and Euro or Dollar are in the first six turns on every day, and never beside another price market", () => {
@@ -74,10 +82,11 @@ test("a list that has run out, one side only or one topic only still works", () 
   for (let now = Date.parse("2027-01-30T00:00:00Z"); now < Date.parse("2027-04-01T00:00:00Z"); now += 43_201_000) {
     const all = onDay(new Date(now).toISOString());
     const turns = homeTurns(all, HOME_FIRST, HOME_LAST);
-    assert.equal(new Set(turns.flat().map((c) => c.key)).size, all.length);
+    const calm = (list: M[]) => new Set(list.filter((c) => c.topic !== "Football").map((c) => c.key));
+    assert.deepEqual(calm(turns.flat()), calm(all)); // football has at most one turn in five
     assert.ok(turns.every((t) => t.length === 2 && t[0].key !== t[1].key && !(t[0].local && t[1].local)));
   }
-  const one = (key: string, topic: string, local = false): M => ({ key, topic, kind: topic, local });
+  const one = (key: string, topic: string, local = false): M => ({ key, topic, local });
   assert.deepEqual(homeTurns([]), []);
   assert.deepEqual(keys(homeTurns([one("a", "AI")])), [["a"]]);
   assert.deepEqual(keys(homeTurns([one("a", "AI"), one("b", "AI")])), [["a", "b"]]);

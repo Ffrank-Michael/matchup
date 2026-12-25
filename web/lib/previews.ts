@@ -3,17 +3,17 @@
 // here can reach a wallet (lib/previews.test.ts checks the pages too).
 //
 // They never go stale: one with a date is gone when its calls would close, the weekly ones always ask about the next full week, the
-// metal and currency ones about the next days when their markets are open, and the coins and the gold token about the next Tuesday, with a target from
+// metal, currency and share ones about the next days when their markets are open, and the coins and the gold token about the next Tuesday, with a target from
 // the live price. No React and no network, so it can be tested.
 import { at } from "./market-check.ts";
-import { COINS, CURRENCIES, MARKET_LIST, METALS, WEEKLY, type Art, type CoinKey, type Icon, type Listed, type OpenDays, type Place, type Topic, type Week } from "./market-list.ts";
+import { COINS, CURRENCIES, MARKET_LIST, METALS, STOCKS, WEEKLY, type Art, type CoinKey, type Icon, type Listed, type OpenDays, type Place, type Topic, type Week } from "./market-list.ts";
 
 const DAY = 86_400;
 
 const utc = (sec: number) => new Date(sec * 1000);
 
 /** The filters of the Real World tab, in this order */
-export const WORLD_TOPICS = ["AI", "Music", "Football", "Film", "Internet", "Crypto", "Metals", "Currencies"] as const;
+export const WORLD_TOPICS = ["AI", "Music", "Football", "Film", "Internet", "Crypto", "Metals", "Currencies", "Stocks"] as const;
 /** The filters of the Local tab */
 export const PLACES: readonly Place[] = ["Nigeria", "United States", "United Kingdom"];
 
@@ -81,7 +81,7 @@ function easter(y: number): number {
   return Date.UTC(y, Math.floor(n / 31) - 1, (n % 31) + 1) / 1000 / DAY;
 }
 /**
- * Is this a normal day for metal and currency markets? Not on a weekend, not from 24 to 28 December or from 31 December to 3 January, and not on a
+ * Is this a normal day for metal, currency and share markets? Not on a weekend, not from 24 to 28 December or from 31 December to 3 January, and not on a
  * public holiday in the United States or England, when trade is thin or stops early (Chainlink also
  * warns that currency prices can be worse on US bank holidays). Japanese holidays are not left out: the yen trades all over the world. Rather a day too many than one too few.
  */
@@ -120,7 +120,7 @@ export function openDays(nowSec: number): OpenDays {
   return {
     from: short(start), to: short(end), fromLong: weekDay(start), toLong: weekDay(end),
     closes: iso(start - 2 * 3600), start: iso(start), end: iso(end), deadline: iso(end + 14 * DAY),
-    lateCloses: iso(end - 26 * 3600), lateKnown: iso(end - 25 * 3600),
+    lateCloses: iso(end - 26 * 3600), lateKnown: iso(end - 25 * 3600), usClose: iso(end + 5 * 3600),
     day: short(day), dayLong: weekDay(day), dayCloses: iso(day - DAY), dayAt: iso(day), dayDeadline: iso(day + 14 * DAY),
   };
 }
@@ -137,10 +137,8 @@ export type Prices = Partial<Record<PriceKey, number | null>>;
 /** The groups a card belongs to: Real World by topic, Local by country */
 export const groupOf = (p: Pick<Preview, "where" | "country" | "topic">): string => (p.where === "local" ? p.country! : p.topic);
 
-/** For the turns on the home page: coin prices and other crypto are two kinds, every other topic is one. */
-export const kindOf = (p: Pick<Preview, "key" | "topic" | "coin">): string => (p.topic === "Crypto" && (p.coin || p.key === "eth-or-sol") ? "Coin prices" : p.topic);
 /** Asks about the price of a coin, a metal, a currency or a share: never two of these side by side on the home page. */
-export const isPrice = (p: Pick<Preview, "key" | "topic" | "coin">): boolean => p.coin !== null || p.topic === "Metals" || p.topic === "Currencies" || p.key === "eth-or-sol" || p.key === "anthropic-shares";
+export const isPrice = (p: Pick<Preview, "key" | "topic" | "coin">): boolean => p.coin !== null || p.topic === "Metals" || p.topic === "Currencies" || p.topic === "Stocks" || p.key === "eth-or-sol";
 
 function fromList(m: Listed, prices: Prices = {}): Preview {
   const versus = typeof m.picture === "object" ? m.picture : null;
@@ -174,7 +172,7 @@ function coinPreview(c: (typeof COINS)[number], nowSec: number, prices: Prices):
 }
 
 /** Every address a preview page can have. */
-export const PREVIEW_KEYS: readonly string[] = [...COINS.map((c) => c.key), ...WEEKLY.map((w) => w.key), ...METALS.map((m) => m.key), ...CURRENCIES.map((c) => c.key), ...MARKET_LIST.map((m) => m.key)];
+export const PREVIEW_KEYS: readonly string[] = [...COINS.map((c) => c.key), ...WEEKLY.map((w) => w.key), ...METALS.map((m) => m.key), ...CURRENCIES.map((c) => c.key), ...STOCKS.map((s) => s.key), ...MARKET_LIST.map((m) => m.key)];
 export const isPreviewKey = (key: string) => PREVIEW_KEYS.includes(key);
 export const isCoinKey = (key: string) => COINS.some((c) => c.key === key);
 
@@ -188,8 +186,9 @@ export function previewsNow(nowSec: number, prices: Prices): Preview[] {
   const silver = prices.XAG || null;
   const metals = METALS.filter((m) => m.key !== "silver" || silver).map((m) => fromList(m.make(days, silver)));
   const currencies = CURRENCIES.map((c) => fromList(c.make(days), prices));
+  const stocks = STOCKS.map((s) => fromList(s.make(days)));
   const when = (p: Preview) => (p.where === "local" ? p.closes : p.resultTime);
-  return [...COINS.map((c) => coinPreview(c, nowSec, prices)), ...weekly, ...metals, ...currencies, ...DATED]
+  return [...COINS.map((c) => coinPreview(c, nowSec, prices)), ...weekly, ...metals, ...currencies, ...stocks, ...DATED]
     .filter((p): p is Preview => p !== null && p.closes > nowSec)
     .sort((a, b) => when(a) - when(b));
 }

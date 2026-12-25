@@ -9,7 +9,7 @@ import { shortDay, shortTitle } from "@/lib/event-title";
 import { artOf, phaseOf, placesOf, sourceName, usesTestPrices } from "@/lib/events";
 import { eventHref, previewHref } from "@/lib/market-links";
 import { HOME_FIRST, HOME_LAST } from "@/lib/market-list";
-import { isPrice, kindOf, type Versus } from "@/lib/previews";
+import { isPrice, type Versus } from "@/lib/previews";
 import { usePreviews } from "@/lib/use-previews";
 import { cn } from "@/lib/utils";
 import { EVENT_CONTRACT } from "@/onchain";
@@ -17,7 +17,7 @@ import { EVENT_CONTRACT } from "@/onchain";
 import { Picture } from "./picture";
 import { useSite } from "./site-data";
 
-type Card = { key: string; topic: string; kind: string; local: boolean; price?: boolean; href: string; art: string | null; versus: Versus | null; type: string; question: string; settled: string; state: string };
+type Card = { key: string; topic: string; local: boolean; price?: boolean; href: string; art: string | null; versus: Versus | null; type: string; question: string; settled: string; state: string };
 
 /** The two cards at the top of the home page: any Real World or Local market. Where they are not open yet, their previews. */
 export const BigMarket = () => (EVENT_CONTRACT ? <OpenMarkets /> : <PreviewMarkets />);
@@ -27,7 +27,6 @@ function PreviewMarkets() {
   const cards = previews?.map((p): Card => ({
     key: p.key,
     topic: p.topic,
-    kind: kindOf(p),
     local: p.where === "local",
     price: isPrice(p),
     href: previewHref(p.key),
@@ -51,7 +50,6 @@ function OpenMarkets() {
     return {
       key: `event-${e.id}`,
       topic: e.topic,
-      kind: e.topic,
       local: country !== null,
       href: eventHref(e.id),
       art: artOf(e, country),

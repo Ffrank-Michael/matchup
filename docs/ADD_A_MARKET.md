@@ -8,7 +8,7 @@ Copy this and fill it in. If you do not know a line, write "find out".
 
 ```
 Tab: Real World or Local (and the country)
-Topic: AI, Music, Football, Film, Internet, Economy or Election
+Topic: AI, Music, Football, Film, Internet, Economy, Election, Crypto, Metals, Currencies or Stocks
 Question: one short question with exactly two answers
 This or that: the two names (or: YES and NO)
 When: the day it happens
@@ -90,9 +90,17 @@ These never run out. They are at the bottom of the same file:
   opens, and it is the contract's one target price. At or above it is YES, so YES is the currency the feed gives the price of (euro,
   pound, yen), and it also wins when both prices are equal. The feeds write once a day or after a move of 0.3% to 0.5%, so the deciding
   price can be a day old: calls close 26 hours before the end.
+- The share market (`STOCKS`), "Amazon or Netflix", uses the same days as "Gold or Silver", from closing price to closing price.
+
+"S&P 500", "Nasdaq 100" and Anthropic have a fixed day and target, because no source lets a program read their price for free. When one is over, write a new
+one with the last close as its target. The index numbers themselves need their owners' permission, so the funds SPY and QQQ are asked about.
+
+## Football
+
+At most 12 markets, at most 4 of them single matches, league matches only. When two clubs are far apart in the table, ask who takes more points in a month.
 
 ## The two cards on the home page
 
-`HOME_FIRST` in the same file names the first turns, and `HOME_LAST` the ones that come near the end. All other markets follow by themselves: about one card in six is Local, and the same
-topic is never side by side or in the next turn. Coin prices and other crypto count as two topics there. Two markets
+`HOME_FIRST` in the same file names the first turns, and `HOME_LAST` the ones that come near the end. All other markets follow by themselves: about one card in six is Local, football is in
+at most one turn in five (the football left over is only in its list), and the same topic is never side by side or in the next turn. Two markets
 about a price (a coin, a metal, a currency or a share) are never side by side.

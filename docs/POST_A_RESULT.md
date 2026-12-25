@@ -69,8 +69,8 @@ the desk already uses. A message never holds a key and a reply can never post a 
 ## What the desk still needs
 
 1. The reminders above. Today it only says that a result is due, or more than a day late.
-2. Readers for the "automatic" markets that are not US economy numbers: Premier League table and matches, the Anthropic share price,
-   the US film chart and the Bank of England. Until then these need you too.
+2. Readers for the "automatic" markets that are not US economy numbers: the US film chart and the Bank of England. Until then these need you
+   too. Football and closing prices of shares always need you: their free sources do not allow programs.
 3. A `--post` command for any market, showing the rule and asking twice.
 4. A dated copy of the source at the result time, both sides in the same minute.
 5. A reader for "ETH or SOL": Chainlink's prices on Arc and on Ethereum at the start and the end of the week.
