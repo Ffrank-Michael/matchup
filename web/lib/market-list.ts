@@ -329,7 +329,7 @@ export const MARKET_LIST: readonly Listed[] = [
     trouble: `If the meeting is moved, the statement of the moved meeting counts. ${DOWN}`,
     short: "Result from federalreserve.gov", source: { name: "federalreserve.gov", url: "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm" }, alsoRead: null,
     closes: "2027-01-26T14:00Z", known: "2027-01-27T19:00Z", result: "2027-01-27T19:00Z", deadline: "2027-02-10T19:00Z",
-    settles: "automatic", why: "The New York Fed and FRED. The desk can already read this one.",
+    settles: "needs me", why: "FRED, the second source, does not clearly allow programs. The New York Fed does.",
     lastChecked: "2026-12-24", checked: "meeting days on federalreserve.gov",
   },
   {
@@ -341,7 +341,7 @@ export const MARKET_LIST: readonly Listed[] = [
     trouble: `If the release is late, the first one published counts. ${DOWN}`,
     short: "Result from bls.gov", source: { name: "bls.gov", url: "https://www.bls.gov/news.release/cpi.htm" }, alsoRead: null,
     closes: "2027-01-12T13:30Z", known: "2027-01-13T13:30Z", result: "2027-01-13T13:30Z", deadline: "2027-02-10T13:30Z",
-    settles: "automatic", why: "BLS and FRED. The desk can already read this one.",
+    settles: "needs me", why: "FRED, the second source, does not clearly allow programs. BLS does.",
     lastChecked: "2026-12-23", checked: "release day on bls.gov",
   },
   {
@@ -353,7 +353,7 @@ export const MARKET_LIST: readonly Listed[] = [
     trouble: `If the release is late, the first one published counts. ${DOWN}`,
     short: "Result from bls.gov", source: { name: "bls.gov", url: "https://www.bls.gov/news.release/empsit.htm" }, alsoRead: null,
     closes: "2027-01-07T13:30Z", known: "2027-01-08T13:30Z", result: "2027-01-08T13:30Z", deadline: "2027-02-05T13:30Z",
-    settles: "automatic", why: "BLS and FRED. The desk can already read this one.",
+    settles: "needs me", why: "FRED, the second source, does not clearly allow programs. BLS does.",
     lastChecked: "2026-12-23", checked: "release day on bls.gov",
   },
   {
@@ -365,7 +365,7 @@ export const MARKET_LIST: readonly Listed[] = [
     trouble: `If the film is not in cinemas that weekend, there is no result and everyone gets their stake back. ${DOWN}`,
     short: "Result from Box Office Mojo", source: { name: "boxofficemojo.com", url: "https://www.boxofficemojo.com/weekend/" }, alsoRead: null,
     closes: "2027-01-14T17:00Z", known: "2027-01-15T06:00Z", result: "2027-01-20T18:00Z", deadline: "2027-02-03T18:00Z",
-    settles: "automatic", why: "Box Office Mojo and The Numbers both publish the weekend chart.",
+    settles: "needs me", why: "Box Office Mojo refuses programs. The Numbers is the second source to compare.",
     lastChecked: "2026-12-24", checked: "release on 15 January at Box Office Mojo and The Numbers",
   },
   // ---------------------------------------------------------------- Local: United Kingdom
@@ -378,7 +378,7 @@ export const MARKET_LIST: readonly Listed[] = [
     trouble: `If the decision is moved, the moved decision counts. ${DOWN}`,
     short: "Result from bankofengland.co.uk", source: { name: "bankofengland.co.uk", url: "https://www.bankofengland.co.uk/monetary-policy/the-interest-rate-bank-rate" }, alsoRead: null,
     closes: "2027-02-03T12:00Z", known: "2027-02-04T12:00Z", result: "2027-02-04T12:00Z", deadline: "2027-02-18T12:00Z",
-    settles: "automatic", why: "Two separate pages of the Bank of England: the rate page and its rate history.",
+    settles: "needs me", why: "The Bank of England allows business use of its rate history, but not of its rate page.",
     lastChecked: "2026-12-24", checked: "decision day and today's 4% on bankofengland.co.uk",
   },
   {
