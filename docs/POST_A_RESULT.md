@@ -56,13 +56,17 @@ for weeks, not for ever. It needs the computer. It only reads: no key, no wallet
    - finds the last block at or before every full minute from 20:00 to 21:00 UTC, both included: 61 blocks
    - finds every Uniswap v3 and v4 pool of VAR with USDC, and how much USDC each one held at 20:00 UTC. In v4, USDC can be the coin of the chain
      or its ERC-20 address, and both count
-   - reads the price in the pool with the most USDC at those 61 blocks, and takes the average
+   - leaves out every pool with a hook or a fee above 1%
+   - takes the pool with the most USDC, at least $250,000, and asks Uniswap's own quoter at each of the 61 blocks: could $10,000 of VAR be bought
+     there, and $10,000 sold, each at an average price within 5% of the pool's price, fee included? If not at even one of them, the pool does not count and
+     the next one is tried
+   - takes the average of the 61 prices of the first pool that counts
 3. **Look at the last lines.**
    - "Both providers agree" must be there. If it says **STOP**, post nothing and run it again later.
-   - "NO RESULT": no pool held $250,000 of USDC at 20:00 UTC. Post nothing. After the deadline everyone gets their full stake back.
-   - "LOOK FIRST": the pool has a hook or a fee above 1%, so its price may not be a real one. Ask Claude before you post.
+   - "NO RESULT": no pool that counts held $250,000 of USDC at 20:00 UTC. Post nothing. After the deadline everyone gets their full stake back.
+   - In the list of pools, one says **USED**. The others say why they do not count, or that they hold too little USDC.
    - Otherwise: an average of **$1.00 or more is YES**, lower is NO. The supply is always 1 billion, also after tokens are burned.
-4. **Compare by eye** with the pool's page on app.uniswap.org. If the price there was very different in that hour, do not post.
+4. **Compare by eye** with the page of the pool marked USED on app.uniswap.org. If the price there was very different in that hour, do not post.
 5. **Save the evidence:** put the whole text the command printed on a public page, with the date and the token address. That link is the `evidence`.
 6. Post it as above, before **4 February 2027, 21:00 UTC**.
 

@@ -1,5 +1,6 @@
 // Reads the average price of a token in USDC from Uniswap on Arc, one reading at each full minute of an hour, from two RPC providers.
-// It only reads: no key, no wallet, no transaction. Used for the market "variational-fdv", see docs/POST_A_RESULT.md.
+// A pool counts only when it has no hook, a fee of at most 1%, and $10,000 of the token could be bought and sold there near its price at every
+// reading. It only reads: no key, no wallet, no transaction; the quotes are questions to Uniswap's own quoters about a past block. Used for the market "variational-fdv", see docs/POST_A_RESULT.md.
 //   node scripts/read-pool-price.mjs --token 0x... --end 2027-01-21T21:00Z [--first-block N]
 // --first-block: where to start looking for pools. Without it: the block in which the token was made.
 import { pathToFileURL } from 'node:url';
@@ -12,23 +13,30 @@ const V3_FACTORY = '0xf0db7b58379503491d857dB50AC9ece64c653918';
 const V4_MANAGER = '0x8366a39CC670B4001A1121B8F6A443A643e40951';
 const V4_VIEW = '0xF3334192D15450CdD385c8B70e03f9A6bD9E673b';
 const V4_LENS = '0x0000001b173C3bbF3984D417d8614E3eed34865B';
+const V3_QUOTER = '0x7DfD4F31be6814D2906BDE155c3e1B146EAc1468';
+const V4_QUOTER = '0x8Dc178eFB8111BB0973Dd9d722ebeFF267c98F94';
 /** USDC on Arc has two faces for the same money: the coin of the chain (18 decimals) and an ERC-20 address (6 decimals) */
 const NATIVE = '0x0000000000000000000000000000000000000000';
 const USDC = '0x3600000000000000000000000000000000000000';
 const ZERO = NATIVE;
 const LEAST_USDC = 250_000;
+const MOST_FEE = 10_000; // 1%, in Uniswap's millionths
+const TRADE = 10_000n; // dollars bought and sold in the test
+const TOO_MUCH = 1n << 127n; // more than a quoter takes: no real pool needs it
 const ONE = 10n ** 30n; // prices are whole numbers of 1e-30 dollars, so nothing is rounded before the end
 
 const ABI = parseAbi([
   'struct PoolKey { address currency0; address currency1; uint24 fee; int24 tickSpacing; address hooks; }',
-  'struct PoolTVL { uint256 coreAmount0; uint256 coreAmount1; uint256 hookReserves0; uint256 hookReserves1; uint256 hookEffective0; uint256 hookEffective1; uint160 sqrtPriceX96; int24 tick; uint128 activeLiquidity; uint256 blockNumber; }',
+  'struct PoolTVL { uint256 coreAmount0; uint256 coreAmount1; uint256 hookReserves0; uint256 hookReserves1; uint256 hookEffective0; uint256 hookEffective1; uint160 sqrtPriceX96; int24 tick; uint128 activeLiquidity; uint256 blockNumber; address statsProvider; uint16 hookPermissions; bool hasCustomAccounting; uint8 statsStatus; }',
   'function decimals() view returns (uint8)',
   'function balanceOf(address) view returns (uint256)',
   'function getPool(address, address, uint24) view returns (address)',
   'function slot0() view returns (uint160 sqrtPriceX96, int24 tick)',
   'function getSlot0(bytes32) view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)',
-  'function getPoolTVL(address manager, PoolKey key) view returns (PoolTVL)',
+  'function getPoolTVLPaged(address manager, PoolKey key, bytes cursor) view returns (PoolTVL result, bytes next, bool done)',
 ]);
+const V3_QUOTE = parseAbi(['struct Ask { address tokenIn; address tokenOut; uint256 amountIn; uint24 fee; uint160 limit; }', 'function quoteExactInputSingle(Ask) returns (uint256 amountOut, uint160 sqrtAfter, uint32 ticks, uint256 gas)']);
+const V4_QUOTE = parseAbi(['struct PoolKey { address currency0; address currency1; uint24 fee; int24 tickSpacing; address hooks; }', 'struct Ask { PoolKey poolKey; bool zeroForOne; uint128 exactAmount; bytes hookData; }', 'function quoteExactInputSingle(Ask) returns (uint256 amountOut, uint256 gas)']);
 const POOL_CREATED = parseAbiItem('event PoolCreated(address indexed token0, address indexed token1, uint24 indexed fee, int24 tickSpacing, address pool)');
 const INITIALIZE = parseAbiItem('event Initialize(bytes32 indexed id, address indexed currency0, address indexed currency1, uint24 fee, int24 tickSpacing, address hooks, uint160 sqrtPriceX96, int24 tick)');
 
@@ -44,6 +52,14 @@ export function priceOf(sqrtPriceX96, tokenIsFirst, tokenDecimals, moneyDecimals
 export const average = (list) => list.reduce((a, b) => a + b, 0n) / BigInt(list.length);
 /** "1.234567": cut, never rounded up */
 export const show = (p) => `${p / ONE}.${((p % ONE) + ONE).toString().slice(1, 9)}`;
+/** Why a pool can never count, or null */
+export const barred = (p) => (p.hooks !== ZERO ? 'it has a hook' : p.fee > MOST_FEE ? 'its fee is above 1%' : null);
+/** $10,000 of the token at the pool's price, in the token's smallest unit */
+export const tokensFor = (price, tokenDecimals) => (TRADE * ONE * 10n ** BigInt(tokenDecimals)) / price;
+/** $10,000 paid for `tokensOut`: at most 5% above the pool's price? A pool that runs dry gives too few tokens, and fails. */
+export const buyIsFair = (price, tokensOut, tokenDecimals) => TRADE * ONE * 10n ** BigInt(tokenDecimals) * 100n <= tokensOut * price * 105n;
+/** `usdcOut` for $10,000 of the token: at most 5% below the pool's price? */
+export const sellIsFair = (usdcOut, moneyDecimals) => usdcOut * 100n >= TRADE * 10n ** BigInt(moneyDecimals) * 95n;
 /** The full minutes of the last hour, both ends included: 61 */
 export const minutesUntil = (end) => Array.from({ length: 61 }, (_, i) => end - 3600 + i * 60);
 /** The last block at or before a time. `timeOf(block)` gives a block's time; `low` must be at or before `t`, `high` after it. */
@@ -71,6 +87,8 @@ export async function lastBlockAt(t, low, high, timeOf) {
   return low;
 }
 
+const keyOf = (p) => ({ currency0: p.c0, currency1: p.c1, fee: p.fee, tickSpacing: p.tickSpacing, hooks: p.hooks });
+
 /** Runs `job` on every item, a few at a time, in order of the list */
 async function each(list, job, atOnce = 4) {
   const out = [];
@@ -84,12 +102,29 @@ async function each(list, job, atOnce = 4) {
   return out;
 }
 
-async function readFrom(url, token, end, firstBlock) {
+/** Everything one provider says. `least`: the USDC a pool must hold; only a test asks for less. */
+export async function readFrom(url, token, end, firstBlock, least = LEAST_USDC) {
   const client = createPublicClient({ transport: http(url, { retryCount: 8, retryDelay: 400, timeout: 20_000 }) });
   if ((await client.getChainId()) !== 5042) throw new Error('not Arc mainnet');
   const call = async (to, functionName, args, blockNumber) => {
     const { data } = await client.call({ to, data: encodeFunctionData({ abi: ABI, functionName, args }), blockNumber });
     return decodeFunctionResult({ abi: ABI, functionName, data: data ?? '0x' });
+  };
+  /** What a quoter gives for an amount, or null when the pool cannot make that trade. Any other error is a problem of the provider and stops everything. */
+  const quote = async (p, tokenIn, amount, blockNumber) => {
+    if (amount <= 0n || amount >= TOO_MUCH) return null;
+    const abi = p.version === 3 ? V3_QUOTE : V4_QUOTE;
+    const first = tokenIn === p.c0;
+    const ask = p.version === 3
+      ? { tokenIn, tokenOut: first ? p.c1 : p.c0, amountIn: amount, fee: p.fee, limit: 0n }
+      : { poolKey: keyOf(p), zeroForOne: first, exactAmount: amount, hookData: '0x' };
+    try {
+      const { data } = await client.call({ to: p.version === 3 ? V3_QUOTER : V4_QUOTER, data: encodeFunctionData({ abi, functionName: 'quoteExactInputSingle', args: [ask] }), blockNumber });
+      return decodeFunctionResult({ abi, functionName: 'quoteExactInputSingle', data: data ?? '0x' })[0];
+    } catch (e) {
+      if (e.walk?.((x) => x.name === 'ExecutionRevertedError')) return null;
+      throw e;
+    }
   };
   const times = new Map();
   const timeOf = async (n) => {
@@ -142,25 +177,41 @@ async function readFrom(url, token, end, firstBlock) {
 
   const decimals = await call(token, 'decimals', [], first);
   const list = await each([...pools.values()], async (p) => {
-    const money = isUsdc(p.c0) ? p.c0 : p.c1;
-    let amount;
-    if (p.version === 3) amount = await call(USDC, 'balanceOf', [p.id], first);
-    else {
-      const key = { currency0: p.c0, currency1: p.c1, fee: p.fee, tickSpacing: p.tickSpacing, hooks: p.hooks };
-      const tvl = await call(V4_LENS, 'getPoolTVL', [V4_MANAGER, key], first);
-      amount = isUsdc(p.c0) ? tvl.coreAmount0 : tvl.coreAmount1;
-    }
-    return { ...p, usdc: Number(amount) / 10 ** (p.version === 3 ? 6 : usdcDecimals(money)) };
+    const no = barred(p);
+    if (no) return { ...p, usdc: null, no };
+    if (p.version === 3) return { ...p, usdc: Number(await call(USDC, 'balanceOf', [p.id], first)) / 1e6, no };
+    let [tvl, cursor, done] = [null, '0x', false];
+    while (!done) [tvl, cursor, done] = await call(V4_LENS, 'getPoolTVLPaged', [V4_MANAGER, keyOf(p), cursor], first);
+    return { ...p, usdc: isUsdc(p.c0) ? Number(tvl.coreAmount0) / 10 ** usdcDecimals(p.c0) : Number(tvl.coreAmount1) / 10 ** usdcDecimals(p.c1), no };
   });
-  list.sort((a, b) => b.usdc - a.usdc || (a.id < b.id ? -1 : 1));
-  const pool = list[0];
-  const prices = pool
-    ? await each(blocks, async (n) => {
-        const [sqrt] = pool.version === 3 ? await call(pool.id, 'slot0', [], n) : await call(V4_VIEW, 'getSlot0', [pool.id], n);
-        return priceOf(sqrt, !isUsdc(pool.c0), decimals, usdcDecimals(isUsdc(pool.c0) ? pool.c0 : pool.c1));
-      })
-    : [];
-  return { minutes, blocks, pools: list, prices };
+  list.sort((a, b) => (b.usdc ?? -1) - (a.usdc ?? -1) || (a.id < b.id ? -1 : 1));
+
+  /** One reading: the price, and why the pool does not count at this block, or null */
+  const readAt = async (p, n) => {
+    const tokenIsFirst = !isUsdc(p.c0);
+    const [token_, money] = tokenIsFirst ? [p.c0, p.c1] : [p.c1, p.c0];
+    const m = usdcDecimals(money);
+    const [sqrt] = p.version === 3 ? await call(p.id, 'slot0', [], n) : await call(V4_VIEW, 'getSlot0', [p.id], n);
+    const price = sqrt === 0n ? 0n : priceOf(sqrt, tokenIsFirst, decimals, m);
+    if (price === 0n) return { price, no: 'it has no price' };
+    const [bought, sold] = await Promise.all([quote(p, money, TRADE * 10n ** BigInt(m), n), quote(p, token_, tokensFor(price, decimals), n)]);
+    const no = [(bought === null || !buyIsFair(price, bought, decimals)) && 'bought', (sold === null || !sellIsFair(sold, m)) && 'sold'].filter(Boolean);
+    return { price, no: no.length ? `$10,000 could not be ${no.join(' or ')} within 5% of its price` : null };
+  };
+  // the pool with the most USDC that counts; the first and the last minute are tried before the others, to be done sooner with a bad pool
+  for (const p of list) {
+    if (p.no || p.usdc < least) continue;
+    const got = [];
+    for (const some of [[0], [blocks.length - 1], blocks.map((_, i) => i).slice(1, -1)]) {
+      await each(some, async (i) => { got[i] = await readAt(p, blocks[i]); });
+      const bad = some.find((i) => got[i].no);
+      if (bad === undefined) continue;
+      p.no = `${new Date(minutes[bad] * 1000).toISOString().slice(11, 16)} UTC: ${got[bad].no}`;
+      break;
+    }
+    if (!p.no) return { minutes, blocks, pools: list, pool: p, prices: got.map((g) => g.price) };
+  }
+  return { minutes, blocks, pools: list, pool: null, prices: [] };
 }
 
 async function main() {
@@ -173,15 +224,16 @@ async function main() {
   const text = (r) => JSON.stringify(r, (_, v) => (typeof v === 'bigint' ? String(v) : v));
   const [a, b] = read;
   console.log(`Token ${token}, the hour to ${new Date(end * 1000).toISOString()}\n\nPools with USDC at the start of the hour (${names[0]}):`);
-  for (const p of a.pools.slice(0, 5)) console.log(`  v${p.version} ${p.id}  $${Math.round(p.usdc).toLocaleString('en-US')}  fee ${p.fee / 10_000}%${p.hooks === ZERO ? '' : `  HOOK ${p.hooks}`}`);
+  const why = (p) => (p === a.pool ? 'USED' : p.no ? `does not count: ${p.no}` : p.usdc < LEAST_USDC ? 'too little USDC' : 'not needed');
+  for (const p of a.pools.slice(0, 12)) console.log(`  v${p.version} ${p.id}  ${p.usdc === null ? '' : `$${Math.floor(p.usdc).toLocaleString('en-US')}  `}fee ${p.fee === 0x800000 ? 'changes' : `${p.fee / 10_000}%`}  ${why(p)}`);
   console.log(`  ${a.pools.length} in all\n`);
   a.prices.forEach((p, i) => console.log(`${new Date(a.minutes[i] * 1000).toISOString().slice(11, 16)}  block ${a.blocks[i]}  ${names[0]} ${show(p)}  ${names[1]} ${b.prices[i] === undefined ? 'none' : show(b.prices[i])}`));
   if (text(a) !== text(b)) throw new Error('the two providers do NOT agree: do not post. Run it again later');
   console.log(`\nBoth providers agree on every pool, block and price.`);
-  if (!a.pools.length || a.pools[0].usdc < LEAST_USDC) return console.log(`No pool holds $${LEAST_USDC.toLocaleString('en-US')} of USDC: NO RESULT. Post nothing.`);
+  if (!a.pool) return console.log(`No pool that counts holds $${LEAST_USDC.toLocaleString('en-US')} of USDC: NO RESULT. Post nothing.`);
+  console.log('No hook, a fee of at most 1%, and $10,000 bought and sold within 5% of the price at all 61 readings.');
   const mean = average(a.prices);
   console.log(`Average of ${a.prices.length} readings: $${show(mean)}. At $1.00 or more it is YES: ${mean >= ONE ? 'YES' : 'NO'}`);
-  if (a.pools[0].hooks !== ZERO || a.pools[0].fee > 10_000) console.log('LOOK FIRST: this pool has a hook or a fee above 1%, so its price may not be a real one. Do not post before you have checked it.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((e) => { console.error(`STOP: ${e.message}`); process.exitCode = 1; });

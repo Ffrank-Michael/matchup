@@ -297,14 +297,14 @@ export const MARKET_LIST: readonly Listed[] = [
     key: "variational-fdv", where: "real-world", country: null, topic: "Crypto", picture: "var-token",
     title: "Variational (VAR) worth $1 billion a day after launch?",
     question: "Will the fully diluted value of Variational's VAR token be $1 billion or more on 21 January 2027 at 21:00 UTC?",
-    rule: "The average VAR price in USDC from 20:00 to 21:00 UTC on 21 January 2027, one reading at each full minute (61), in the Uniswap VAR/USDC pool on Arc that holds the most USDC at 20:00 UTC. That price times 1 billion VAR, fixed, even if tokens are burned. $1.00 or more is YES, lower is NO. Only the VAR token address published by Variational counts. A dated copy of the readings is saved.",
+    rule: "The average VAR price in USDC from 20:00 to 21:00 UTC on 21 January 2027, one reading at each full minute (61), in the Uniswap VAR/USDC pool on Arc that holds the most USDC at 20:00 UTC. That price times 1 billion VAR, fixed, even if tokens are burned. $1.00 or more is YES, lower is NO. Pools with a hook or a fee above 1% do not count. A pool counts only if, at every reading, $10,000 of VAR could be bought there and $10,000 of VAR sold there, each at an average price within 5% of the pool's price, fee included. If a pool does not count, the one with the next most USDC is used. Only the VAR token address published by Variational counts. A dated copy of the readings is saved.",
     tie: "Exactly $1.00 is YES.",
-    trouble: "If VAR has not launched, or no such pool holds at least $250,000 of USDC at 20:00 UTC that day, there is no result and everyone gets their full stake back.",
+    trouble: "If VAR has not launched, or no pool that counts holds at least $250,000 of USDC at 20:00 UTC that day, there is no result and everyone gets their full stake back.",
     short: "Result from Uniswap on Arc", source: { name: "app.uniswap.org", url: "https://app.uniswap.org/explore/pools/arc" }, alsoRead: null,
     // VAR is handed out on 20 January, and Variational names no hour
     closes: "2027-01-19T12:00Z", known: "2027-01-20T00:00Z", result: "2027-01-21T21:00Z", deadline: "2027-02-04T21:00Z",
     settles: "needs me", why: "For now a person runs the reading (docs/POST_A_RESULT.md). The price is public data on the Arc blockchain, and two different Arc RPC providers are compared.",
-    lastChecked: "2026-12-26", checked: "docs.variational.io: VAR on Arc on 20 January 2027, 1,000,000,000 in all, no hour and no token address yet. Uniswap's own list has v3 and v4 on Arc. An hour of another USDC pool was read minute by minute, the same at both providers",
+    lastChecked: "2026-12-26", checked: "docs.variational.io: VAR on Arc on 20 January 2027, 1,000,000,000 in all, no hour and no token address yet. Uniswap's own list has v3 and v4 on Arc. An hour of another USDC pool was read minute by minute, with $10,000 bought and sold in Uniswap's quoters, the same at both providers",
   },
 
   // ---------------------------------------------------------------- Local: Nigeria
