@@ -89,6 +89,9 @@ ${coin(346, 132, 78, G, `<path d="M306 152l24-26 20 16 36-42" fill="none" stroke
   // a coin beside two equal stacks and a line to compare them with
   'usdc-supply': frame('us', `${grid}${[[278, P], [326, G]].map(([x, c]) => rep(5, (i) => `<rect x="${x}" y="${192 - i * 22}" width="42" height="17" rx="6" fill="${c}" opacity=".85"/>`)).join('')}
 <path d="M274 88h98" stroke="#f4f5ef" stroke-opacity=".8" stroke-width="5" stroke-linecap="round" stroke-dasharray="4 11"/>${coin(190, 135, 70, G, `<text x="190" y="149" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="38" fill="${INK}">USDC</text>`)}`),
+  // a new coin on its way up to a line
+  'var-token': frame('vt', `${grid}<path d="M54 52h372" stroke="#f4f5ef" stroke-opacity=".75" stroke-width="5" stroke-linecap="round" stroke-dasharray="4 14"/><g stroke="${G}" stroke-width="9" stroke-linecap="round" opacity=".7"><path d="M200 232v14M240 238v18M280 232v14"/></g>
+<g fill="none" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M92 206v-92M66 140l26-26 26 26" stroke="${P}"/><path d="M388 206v-92M362 140l26-26 26 26" stroke="${G}"/></g>${coin(240, 146, 72, P, `<text x="240" y="162" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="46" fill="${INK}">VAR</text>`)}`, P, G),
   // a share price climbing over bars
   shares: frame('sh', `${grid}<g>${[[96, 58], [146, 86], [196, 72], [246, 112], [296, 130], [346, 158]].map(([x, h], i) => `<rect x="${x}" y="${232 - h}" width="34" height="${h}" rx="8" fill="${P}" opacity="${.35 + i * .1}"/>`).join('')}</g>
 <path d="M92 156l56-34 50 16 54-46 50 6 70-54" fill="none" stroke="${G}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M340 38h38v38" fill="none" stroke="${G}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`),

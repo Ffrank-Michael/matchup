@@ -10,7 +10,7 @@
 export type Topic = "AI" | "Music" | "Football" | "Film" | "Internet" | "Economy" | "Election" | "Crypto" | "Metals" | "Currencies" | "Stocks";
 export type Place = "Nigeria" | "United States" | "United Kingdom";
 export type Art =
-  | "ai" | "arc-total" | "bitcoin" | "box-office" | "economy" | "ethereum" | "etf-flows" | "fear-greed" | "film" | "football" | "gold" | "hyperliquid" | "index-fund" | "internet" | "league-points" | "league-wins" | "music" | "news" | "nigeria" | "shares" | "silver" | "solana" | "tech-fund" | "united-kingdom" | "united-states" | "usdc-supply" | "xrp";
+  | "ai" | "arc-total" | "bitcoin" | "box-office" | "economy" | "ethereum" | "etf-flows" | "fear-greed" | "film" | "football" | "gold" | "hyperliquid" | "index-fund" | "internet" | "league-points" | "league-wins" | "music" | "news" | "nigeria" | "shares" | "silver" | "solana" | "tech-fund" | "united-kingdom" | "united-states" | "usdc-supply" | "var-token" | "xrp";
 /** A small drawing in the middle of a "this or that" picture */
 export type Icon = "ballot" | "chart" | "chip" | "bars" | "disc" | "football" | "microphone" | "note" | "swap";
 type Link = { name: string; url: string };
@@ -293,6 +293,19 @@ export const MARKET_LIST: readonly Listed[] = [
     settles: "needs me", why: "DefiLlama's terms ask for its permission before a business uses its data by program, and no second source has this total.",
     lastChecked: "2026-12-24", checked: "$576.66 million, between 528 and 643 in the last 35 days",
   },
+  {
+    key: "variational-fdv", where: "real-world", country: null, topic: "Crypto", picture: "var-token",
+    title: "Variational (VAR) worth $1 billion a day after launch?",
+    question: "Will the fully diluted value of Variational's VAR token be $1 billion or more on 21 January 2027 at 21:00 UTC?",
+    rule: "The average VAR price in USDC from 20:00 to 21:00 UTC on 21 January 2027, one reading at each full minute (61), in the Uniswap VAR/USDC pool on Arc that holds the most USDC at 20:00 UTC. That price times 1 billion VAR, fixed, even if tokens are burned. $1.00 or more is YES, lower is NO. Only the VAR token address published by Variational counts. A dated copy of the readings is saved.",
+    tie: "Exactly $1.00 is YES.",
+    trouble: "If VAR has not launched, or no such pool holds at least $250,000 of USDC at 20:00 UTC that day, there is no result and everyone gets their full stake back.",
+    short: "Result from Uniswap on Arc", source: { name: "app.uniswap.org", url: "https://app.uniswap.org/explore/pools/arc" }, alsoRead: null,
+    // VAR is handed out on 20 January, and Variational names no hour
+    closes: "2027-01-19T12:00Z", known: "2027-01-20T00:00Z", result: "2027-01-21T21:00Z", deadline: "2027-02-04T21:00Z",
+    settles: "needs me", why: "For now a person runs the reading (docs/POST_A_RESULT.md). The price is public data on the Arc blockchain, and two different Arc RPC providers are compared.",
+    lastChecked: "2026-12-26", checked: "docs.variational.io: VAR on Arc on 20 January 2027, 1,000,000,000 in all, no hour and no token address yet. Uniswap's own list has v3 and v4 on Arc. An hour of another USDC pool was read minute by minute, the same at both providers",
+  },
 
   // ---------------------------------------------------------------- Local: Nigeria
   {
@@ -441,9 +454,9 @@ export const WEEKLY = [
     question: `Will the USDC supply be ${usdcTarget(usdc)} or more at 00:00 UTC on Monday ${w.endDayLong}?`,
     rule: `The amount in circulation on DefiLlama's page for USDC at that time. ${usdcTarget(usdc)} or more is YES, less is NO. The target is the supply before the week starts, minus $500 million, rounded to $0.1 billion. ${COPY}`,
     tie: "Exactly the target is YES.", trouble: LATE, short: "Result from DefiLlama", source: llama("stablecoin/usd-coin"), alsoRead: null,
-    settles: "needs me", why: `${LLAMA} CoinGecko is the second source to compare.`,
+    settles: "needs me", why: `${LLAMA} Circle's own stablecoin API is the second source to compare.`,
     // the middle of the 8 weeks to 21 December is a fall of about $470 million: that is why the target is $500 million lower
-    lastChecked: "2026-12-24", checked: "it would have been YES in 4 of the last 8 weeks and NO in 4, the same ones at DefiLlama and CoinGecko",
+    lastChecked: "2026-12-24", checked: "DefiLlama: it would have been YES in 4 of the last 8 weeks and NO in 4. Circle's API was read on 26 December ($69.36 billion). It has no past numbers, so those weeks were not compared with it, and it must be read at the result time",
   })),
   weekly("bitcoin-etf-flows", (w) => ({
     picture: "etf-flows",

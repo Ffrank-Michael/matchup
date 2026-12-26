@@ -60,7 +60,8 @@ test("Gold or Silver and Euro or Dollar are in the first six turns on every day,
 test("US unemployment comes near the end, after every other Local market", () => {
   const turns = homeTurns(onDay("2026-12-24T10:00:00Z"), HOME_FIRST, HOME_LAST);
   const at = (key: string) => turns.findIndex((t) => t.some((c) => c.key === key));
-  assert.ok(at("us-jobs") >= turns.length - 3, String(at("us-jobs")));
+  // a Local market comes in every third turn, so the last new one can be four turns from the end, before the first Local one comes again
+  assert.ok(at("us-jobs") >= turns.length - 4, String(at("us-jobs")));
   for (const c of turns.flat().filter((x) => x.local && x.key !== "us-jobs")) assert.ok(at(c.key) < at("us-jobs"), c.key);
 });
 

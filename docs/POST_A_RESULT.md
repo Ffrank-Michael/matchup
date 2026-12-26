@@ -38,6 +38,36 @@ Each time:
 
 If the wallet asks for a USDC permission or wants to send USDC to somebody, stop. Posting a result needs neither.
 
+## Variational (VAR) at $1 billion: how to read it
+
+The market `variational-fdv`. Read it on **21 January 2027 after 21:05 UTC**, and at the latest one week later: the two providers keep old blocks
+for weeks, not for ever. It needs the computer. It only reads: no key, no wallet, no fee.
+
+1. **Find the VAR token address** on Variational's own page, docs.variational.io/token/usdvar, and on its X account, @variational_io. Both must show the
+   same address on **Arc**. Never take it from Uniswap, a search, a message or a reply: anyone can make a false token called VAR. If VAR has not launched, there
+   is no result: post nothing.
+2. In the project folder run this, with the real address:
+
+   ```
+   node scripts/read-pool-price.mjs --token 0x... --end 2027-01-21T21:00Z
+   ```
+
+   It asks two Arc providers, Circle and QuickNode, each by itself. For each one it:
+   - finds the last block at or before every full minute from 20:00 to 21:00 UTC, both included: 61 blocks
+   - finds every Uniswap v3 and v4 pool of VAR with USDC, and how much USDC each one held at 20:00 UTC. In v4, USDC can be the coin of the chain
+     or its ERC-20 address, and both count
+   - reads the price in the pool with the most USDC at those 61 blocks, and takes the average
+3. **Look at the last lines.**
+   - "Both providers agree" must be there. If it says **STOP**, post nothing and run it again later.
+   - "NO RESULT": no pool held $250,000 of USDC at 20:00 UTC. Post nothing. After the deadline everyone gets their full stake back.
+   - "LOOK FIRST": the pool has a hook or a fee above 1%, so its price may not be a real one. Ask Claude before you post.
+   - Otherwise: an average of **$1.00 or more is YES**, lower is NO. The supply is always 1 billion, also after tokens are burned.
+4. **Compare by eye** with the pool's page on app.uniswap.org. If the price there was very different in that hour, do not post.
+5. **Save the evidence:** put the whole text the command printed on a public page, with the date and the token address. That link is the `evidence`.
+6. Post it as above, before **4 February 2027, 21:00 UTC**.
+
+If it stops because it takes too long to find the pools, add `--first-block` with a block from just before the token was made.
+
 ## From the computer (testnet, today)
 
 Markets made by the desk have the desk's wallet as resolver, so only the computer with the desk can post them. For the first test markets:
